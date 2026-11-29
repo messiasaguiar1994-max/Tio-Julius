@@ -105,7 +105,7 @@ async function respostaIA(nome, texto, tipo, it = {}) {
   let pedido = tipo === 'monologo'
     ? `Ninguém comentou agora. Fale sozinho, como quem comenta enquanto anda pela rua do bairro, UMA frase curta (até 25 palavras) sobre como você economiza no dia a dia. Assunto desta vez: ${texto}. Pode ser uma gambiarra caseira, um truque de pão-duro, uma reclamação engraçada de preço ou um conselho de economia. Não cumprimente ninguém e não fale com o chat. Não repita nenhuma destas falas recentes: ${sessao.monologos.join(' | ') || 'nenhuma'}`
     : tipo === 'presente'
-    ? (it.historia ? `${limpaNome(nome)} mandou um presente (${texto}${it.valioso ? ', um presente valioso' : ''}).${it.acao === 'cambalhota' ? ' Você está dando uma cambalhota de alegria agora mesmo: pode mencionar isso.' : it.acao === 'danca' ? ' Você está fazendo uma dancinha de alegria agora mesmo: pode mencionar isso.' : ''} A sua fala tem que COMEÇAR exatamente com: "${it.abertura}" (escreva essa abertura UMA única vez e não agradeça de novo depois dela). Depois da abertura, continue: o presente despertou uma LEMBRANÇA do seu passado e você conta como numa conversa espontânea, nunca como leitura: pode puxar a lembrança pelo presente (ex.: "Uma rosa... isso me lembra 1987..."), interromper pra se lembrar de um detalhe, se orgulhar seriamente da sua mesquinharia e se indignar com qualquer gasto. Tem que ter começo, meio e um final engraçado. Entre 45 e 85 palavras, em 3 a 6 frases curtas. Não use nomes da esposa ou dos filhos. ${it.historia === 'improviso' ? `INVENTE uma história nova, com ano, objeto e situação absurda de mesquinharia (economia absurda, reaproveitar coisas, negociação vergonhosa, aproveitar algo de graça), diferente destas que você já contou: ${sessao.historiasContadas.join(' | ') || 'nenhuma'}.` : `A lembrança é esta (adapte as palavras, mantenha a ideia, o absurdo e o final): «${it.historia.texto}»`}` : `${limpaNome(nome)} mandou um presente (${texto}).${it.acao === 'cambalhota' ? ' Você está dando uma cambalhota de alegria agora mesmo: pode mencionar isso.' : it.acao === 'danca' ? ' Você está fazendo uma dancinha de alegria agora mesmo: pode mencionar isso.' : ''} A sua fala tem que COMEÇAR exatamente com: "${it.abertura}" (escreva essa abertura UMA única vez). Depois da abertura, continue com uma frase (até 25 palavras) com um fato absurdo de pão-duro sobre o que você vai fazer com o presente. Não agradeça de novo (sem "obrigado" ou "valeu") e não comece com o nome da pessoa. Pode falar da emoção e de chorar, desde que seja de um jeito diferente das falas recentes e termine num fato absurdo (ex.: "Deu até vontade de chorar, mas vou chorar num copo pra aproveitar a água nas plantas."). Ideia desta vez: ${it.angulo}. NUNCA diga que o presente vai pagar contas, ajudar nas despesas ou que você precisa de presentes. Não repita nem imite estes agradecimentos recentes: ${sessao.presentes.join(' | ') || 'nenhum'}`)
+    ? (it.historia ? `${limpaNome(nome)} mandou um presente (${texto}${it.valioso ? ', um presente valioso' : ''}).${it.acao === 'cambalhota' ? ' Você está dando uma cambalhota de alegria agora mesmo: pode mencionar isso.' : it.acao === 'danca' ? ' Você está fazendo uma dancinha de alegria agora mesmo: pode mencionar isso.' : ''} A sua fala tem que COMEÇAR exatamente com: "${it.abertura}" (escreva essa abertura UMA única vez e não agradeça de novo depois dela). Depois da abertura, continue: o presente despertou uma LEMBRANÇA do seu passado e você conta como numa conversa espontânea, nunca como leitura: pode puxar a lembrança pelo presente (ex.: "Uma rosa... isso me lembra 1987..."), interromper pra se lembrar de um detalhe, se orgulhar seriamente da sua mesquinharia e se indignar com qualquer gasto. Tem que ter começo, meio e um final engraçado. Entre 45 e 85 palavras, em 3 a 6 frases curtas. Não use nomes da esposa ou dos filhos. ${it.historia === 'improviso' ? `INVENTE uma história nova, com ano, objeto e situação absurda de mesquinharia (economia absurda, reaproveitar coisas, negociação vergonhosa, aproveitar algo de graça), diferente destas que você já contou: ${sessao.historiasContadas.join(' | ') || 'nenhuma'}.` : `A lembrança é esta (adapte as palavras, mantenha a ideia, o absurdo e o final): «${it.historia.texto}»`}` : `${limpaNome(nome)} mandou um presente (${texto}).${it.acao === 'cambalhota' ? ' Você está dando uma cambalhota de alegria agora mesmo: pode mencionar isso.' : it.acao === 'danca' ? ' Você está fazendo uma dancinha de alegria agora mesmo: pode mencionar isso.' : ''} A sua fala tem que COMEÇAR exatamente com: "${it.abertura}" (escreva essa abertura UMA única vez). Depois da abertura, continue com UMA frase curta e engraçada (no máximo 30 palavras contando a abertura): você vai COMEMORAR o presente, mas do seu jeito pão-duro, com um truque de economia absurdo contado como se fosse sabedoria. Exemplos do estilo (não copie, crie no mesmo jeito): "Vou até tomar um banho pra comemorar... mas toalha não precisa lavar todo dia, você sai do banho limpo, a toalha só secou gente limpa."; "Vou fazer um lanche pra comemorar: vou passar na padaria e ver se tem pão dormido de três dias, que sempre fica mais barato."; "Vou colocar água no shampoo, chacoalhar, e ainda dura mais umas três lavadas." Não agradeça de novo (sem "obrigado" ou "valeu") e não conte história longa. Ideia desta vez: ${it.angulo}. NUNCA diga que o presente vai pagar contas, ajudar nas despesas ou que você precisa de presentes. Não repita nem imite estes agradecimentos recentes: ${sessao.presentes.join(' | ') || 'nenhum'}`)
     : tipo === 'chegada'
       ? `${limpaNome(nome)} acabou de entrar na live. Dê boas-vindas curtinha e engraçada, numa frase só.`
       : `Comentário de ${limpaNome(nome)}: "${texto}"` + (it.danca
@@ -266,6 +266,9 @@ function frasePronta(nome, texto, tipo) {
     `${n}, quase acendi a luz da sala pra comemorar... mas me segurei. Muito obrigado!`,
     `Obrigado, ${n}! Vai pra caixa de sapato debaixo da cama, com três cadeados.`,
     `Ô ${n}, meu coração bateu tão forte que gastou energia... mas por você valeu a pena!`,
+    `${n}, vou até tomar um banho pra comemorar! Mas toalha não precisa lavar todo dia: você sai do banho limpo, a toalha só secou gente limpa.`,
+    `Obrigado, ${n}! Vou fazer um lanche pra comemorar: pão dormido de três dias, que sempre fica mais barato.`,
+    `${n}, vou comemorar lavando o cabelo! Coloco água no shampoo, chacoalho, e ainda dura mais umas três lavadas.`,
   ]);
   if (tipo === 'chegada') return sorteia([`Chegou o ${n}! Entra, mas apaga a luz do corredor pra gente economizar.`, `Bem-vindo, ${n}! Puxa uma cadeira; é de graça e já estava aqui.`, `Olha o ${n} aí! Senta na calçada, que o aluguel desse pedaço já está pago.`]);
   if (/\b(oi|ola|olá|eae|e ai|e aí|salve|fala)\b/.test(t)) return sorteia([`Oi, ${n}! Chega mais; conversa boa não gasta energia.`, `Salve, ${n}! Tudo em paz? Espero que sem boleto surpresa.`, `E aí, ${n}! Fica à vontade, só não deixa a torneira aberta.`]);
@@ -339,7 +342,7 @@ function proximaHistoria() {
   if (!baralhoHist.length) { baralhoHist = [...HISTORIAS]; for (let i = baralhoHist.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [baralhoHist[i], baralhoHist[k]] = [baralhoHist[k], baralhoHist[i]]; } }
   return baralhoHist.pop();
 }
-const CHANCE_HISTORIA = Number(process.env.CHANCE_HISTORIA || 0.4); // 40% dos presentes (quando não tem outro presente na fila)
+const CHANCE_HISTORIA = Number(process.env.CHANCE_HISTORIA || 0); // histórias longas desligadas (pra religar: CHANCE_HISTORIA=0.2 no Render)
 const INTERVALO_HISTORIA = 75e3; // no mínimo 75 s entre uma história e outra
 const ABERTURAS_PRESENTE = [
   (n, g) => `Ô ${n}, ${g.um} ${g.nome}?!`,
@@ -360,20 +363,26 @@ const ABERTURAS_PRESENTE = [
   (n, g) => `${n}, tô até sem palavras...`,
 ];
 const ANGULOS_PRESENTE = [
-  'é o primeiro presente que você ganha desde a amostra grátis de queijo no supermercado em 1998',
-  'vai emoldurar e pendurar na sala, e cobrar entrada dos parentes que quiserem ver',
-  'vai anotar no caderninho de contas, pela primeira vez na vida, na coluna de entrada',
-  'ficou tão emocionado que quase acendeu a luz da sala pra comemorar, mas se controlou',
-  'vai guardar numa caixa de sapato debaixo da cama, trancada com três cadeados',
-  'vai contar essa história pros netos, e cobrar deles um centavo por cada vez que contar',
-  'vai fazer um seguro pro presente, mas só se o seguro for de graça',
-  'o coração dele bateu tão forte que gastou energia, mas valeu a pena',
-  'vai mostrar pros 3 filhos como prova de que coisa boa às vezes chega de graça',
-  'vai deixar o presente no testamento, junto com o resto do sabonete que ele economiza',
-  'chorou de emoção, mas aparou as lágrimas num copo pra regar a planta',
-  'vai dormir abraçado com o presente pra ninguém do bairro pegar',
-  'nunca ninguém deu nada pra ele de graça, nem bom dia, porque bom dia também gasta saliva',
-  'vai colocar o nome da pessoa na lista de convidados do churrasco que ele nunca vai fazer',
+  'comemorar tomando um banho, mas reaproveitando a toalha (só secou gente limpa)',
+  'comemorar com um lanche de pão dormido de três dias, que é mais barato',
+  'comemorar lavando o cabelo, com água no shampoo pra render mais três lavadas',
+  'comemorar com um churrasco, mas só de cheiro: ficar no portão sentindo o cheiro do churrasco do vizinho',
+  'comemorar acendendo uma vela, mas a mesma vela de aniversário que ele usa desde a infância',
+  'comemorar com um refrigerante, mas guardando a tampinha e o gás pra outro dia',
+  'comemorar com um café, mas passando o mesmo pó pela terceira vez',
+  'comemorar indo ao cinema, mas assistindo o trailer na porta, que é de graça',
+  'comemorar com uma pizza, mas só a borda que os outros deixaram',
+  'comemorar com música, mas cantando ele mesmo pra não gastar a bateria do rádio',
+  'comemorar com um bolo, mas com uma vela só para três aniversários da família',
+  'comemorar ligando o ventilador, mas só por um minuto e no número um',
+  'comemorar com pasta de dente, cortando o tubo no meio pra aproveitar o que sobrou',
+  'comemorar com sorvete, mas lambendo a tampa e guardando o pote pra feijão',
+  'comemorar saindo pra jantar, mas só na hora da degustação grátis do mercado',
+  'comemorar com um perfume, mas só passando a mão no cartão de amostra da revista',
+  'comemorar tirando uma foto, mas pedindo pra alguém tirar com o celular dele',
+  'comemorar com um sabonete novo, mas grudando o resto do velho nele',
+  'comemorar com um passeio de ônibus, mas indo a pé atrás do ônibus',
+  'comemorar com uma festa, mas convidando só quem traz o próprio prato e o próprio copo',
 ];
 const sessao = { seguidasPrior: 0, ultimaHistoria: 0, historiasContadas: [], abPresente: [], respondidos: new Map(), aberturas: [], presentes: [], angulos: [], acaoPresente: '', prioridade: new Map(), ultimaAcao: 0, ultimaDanca: 0, voz: FISH_VOICE_ID, pendentes: 0, fila: [], ocupado: false, ultimaChegada: 0, vistos: new Map(), ultimaFala: Date.now(), monologos: [] };
 function enfileira(item, prioridade = false) {
