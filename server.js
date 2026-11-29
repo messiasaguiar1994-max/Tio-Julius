@@ -438,6 +438,56 @@ const ANGULOS_PRESENTE = [
   'tirar férias, mas só do almoço, que economiza comida',
   'fazer uma limpeza de pele com a borra do café de ontem',
   'um bolo de aniversário com a farinha do bolo do ano passado, que sobrou',
+  'um banho quente, mas só depois que o vizinho tomou, pra pegar a água já aquecida no cano',
+  'uma salada, com as folhas da beterraba que o mercado ia jogar fora',
+  'pentear o cabelo... imaginário, com o pente que ele guarda desde que tinha cabelo',
+  'um churrasco vegetariano: espetinho de chuchu, que é o legume mais barato da feira',
+  'ir à praia, mas só olhando a foto do calendário da farmácia',
+  'uma pipoca de micro-ondas, aproveitando o micro-ondas da padaria',
+  'um sorvete de picolé, mas dividido em quatro com a faca quente',
+  'comprar um par de meias novas, mas só uma, porque a outra ainda aguenta',
+  'um hambúrguer, só o pão com o cheiro da lanchonete na frente',
+  'trocar a lâmpada da sala por uma mais fraquinha, que gasta menos e ninguém vê a bagunça',
+  'um feriado em casa, com o relógio desligado da tomada pra economizar a energia do ponteiro',
+  'um copo de suco de laranja, espremendo a casca também, que tem vitamina',
+  'ir na festa da firma só pra levar marmita da comida que sobrar',
+  'mandar fazer um terno, mas com a cortina velha da sala, que é de veludo',
+  'uma coxinha, mas dividindo a massa e o recheio em dois dias',
+  'um passeio no parque, na hora que o pipoqueiro joga fora as que estouraram demais',
+  'escovar os dentes com o restinho da pasta, enrolando o tubo com um lápis',
+  'lavar o carro, mas esperando a chuva e só passando o sabão na hora certa',
+  'tomar um café na rua, só na hora em que dão o cafezinho grátis no banco',
+  'uma noite de cinema em casa, com o filme que passa na TV aberta e a pipoca da semana passada',
+  'colocar um ventilador pra cada cômodo... o mesmo ventilador, mudando de lugar a cada hora',
+  'um vinho de luxo: suco de uva de caixinha num copo de vidro bonito',
+  'mandar uma carta, mas reaproveitando o envelope que chegou da conta de luz',
+  'um almoço de domingo com o frango de sábado, que rende sopa na segunda',
+  'pintar a casa, só a parede da frente, que é a que o vizinho vê',
+  'um sapato novo, que é o velho com graxa de sapato emprestada',
+  'cozinhar um ovo junto com a água do café, pra aproveitar o mesmo fogo',
+  'fazer uma tatuagem, de caneta, que sai no banho e dá pra trocar todo mês',
+  'tomar um sorvete de verdade, mas só a amostra que a sorveteria dá na colherzinha',
+  'contratar uma banda: a vizinha que ensaia trompete todo dia de graça',
+  'comprar um perfume caro... e usar só no aniversário de 10 em 10 anos',
+  'ir no rodízio de pizza e levar o guarda-chuva grande pra esconder as fatias',
+  'uma geladeira nova: limpando a velha e colando um ímã bonito',
+  'um passeio de barco, pela poça d\'água da esquina num barquinho de papel',
+  'uma hidratação no cabelo... que ele não tem, então hidrata a careca com o óleo da sardinha',
+  'um ar-condicionado: colocando uma bacia de gelo na frente do ventilador',
+  'comprar um brinquedo pros filhos: uma caixa de papelão, que vira casinha, carro e foguete',
+  'uma TV nova, trocando só a antena por um bombril novinho',
+  'convidar a família pra jantar, avisando que cada um traz o seu prato... de comida',
+  'reformar o sofá, virando as almofadas do lado que ainda não afundou',
+  'usar o perfume da loja, passando no shopping na volta do trabalho',
+  'uma assinatura de jornal, lendo o do porteiro antes dele chegar',
+  'um corte de luxo no açougue: pedindo o osso pro cachorro, que ele não tem',
+  'uma festa surpresa pra ele mesmo, de luz apagada pra ninguém ver que não veio ninguém',
+  'um massagista: a cadeira da farmácia que vibra quando mede a pressão',
+  'trocar o celular, só a capinha, que fica igual novo',
+  'um bolo de chocolate, com o chocolate que veio no ovo de páscoa de três anos atrás',
+  'uma academia: subindo a escada do prédio do vizinho, que tem mais andares',
+  'um almoço japonês: arroz com a alga do aquário',
+  'uma viagem de férias: dormindo uma noite na casa da sogra, que tem ventilador de teto',
 ];
 const sessao = { verbos: [], totalPorPessoa: new Map(), presentesDesdePinqui: 0, seguidasPrior: 0, ultimaHistoria: 0, historiasContadas: [], abPresente: [], respondidos: new Map(), aberturas: [], presentes: [], angulos: [], acaoPresente: '', prioridade: new Map(), ultimaAcao: 0, ultimaDanca: 0, voz: FISH_VOICE_ID, pendentes: 0, fila: [], ocupado: false, ultimaChegada: 0, vistos: new Map(), ultimaFala: Date.now(), monologos: [] };
 function enfileira(item, prioridade = false) {
@@ -500,7 +550,7 @@ async function processa() {
     if (it.tipo === 'presente') {
       const livres = ANGULOS_PRESENTE.filter(a => !sessao.angulos.includes(a));
       it.angulo = sorteia(livres.length ? livres : ANGULOS_PRESENTE);
-      sessao.angulos.push(it.angulo); if (sessao.angulos.length > 8) sessao.angulos.shift();
+      sessao.angulos.push(it.angulo); if (sessao.angulos.length > 40) sessao.angulos.shift(); // só repete depois de 40 presentes
     }
     else if (it.tipo === 'monologo' && livre(90) && Math.random() < 0.15) it.acao = sorteia(['alongar', 'sentar']);
     else if (it.tipo === 'comentario' && !it.pedidoDanca && livre(40)) {
@@ -529,7 +579,7 @@ async function processa() {
     if (it.tipo === 'monologo') { sessao.monologos.push(resposta); if (sessao.monologos.length > 12) sessao.monologos.shift(); }
     if (it.tipo === 'comentario') { sessao.respondidos.set(it.nome, Date.now()); if (sessao.respondidos.size > 300) sessao.respondidos.clear(); }
     if (it.historia) { sessao.historiasContadas.push(resposta.slice(0, 140)); if (sessao.historiasContadas.length > 6) sessao.historiasContadas.shift(); }
-    if (it.tipo === 'presente') { sessao.presentes.push(resposta); if (sessao.presentes.length > 6) sessao.presentes.shift(); }
+    if (it.tipo === 'presente') { sessao.presentes.push(resposta); if (sessao.presentes.length > 10) sessao.presentes.shift(); }
     console.log('Fala enviada:', it.nome, '|', resposta.slice(0, 60), '| voz:', qual, '| telas abertas:', io.engine.clientsCount);
     io.emit('fala', { acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? it.texto : (it.tipo === 'presente' ? '🎁 ' + it.texto : ''), resposta, audio, tipo: it.tipo });
   } catch (e) { console.log('Erro na fala:', e.message); }
