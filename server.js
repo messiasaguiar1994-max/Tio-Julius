@@ -523,10 +523,21 @@ function comentarioOk(nome, texto) {
 }
 
 // ---------------- TikTok
-let live = null, liveUser = '';
+let live = null, liveUser = '', ultimoEvento = Date.now(), reconTimer = null;
+// reconecta do zero (a live acabou, caiu ou ficou muda); se a live ainda não abriu, conectar() tenta de novo a cada 30 s
+function reconectar(motivo, espera = 15000) {
+  if (reconTimer) return;
+  const u = liveUser; if (!u) return;
+  console.log('Reconectando na live (' + motivo + ') em', espera / 1000, 's');
+  io.emit('status', { texto: 'Procurando a live de novo…' });
+  reconTimer = setTimeout(() => { reconTimer = null; try { live?.disconnect(); } catch { } live = null; liveUser = ''; ultimoEvento = Date.now(); conectar(u); }, espera);
+}
+// vigia: se a live ficou 3 min sem nenhum sinal (nem contagem de espectadores), reconecta
+setInterval(() => { if (live && liveUser && io.engine.clientsCount && Date.now() - ultimoEvento > 180e3) reconectar('3 min sem sinal da live', 1000); }, 30000);
 async function conectar(usuario) {
   if (!usuario) return;
-  if (live && liveUser === usuario) return;
+  // já conectado nessa conta e recebendo eventos? então não precisa reconectar
+  if (live && liveUser === usuario && Date.now() - ultimoEvento < 90e3) return;
   try { live?.disconnect(); } catch { }
   liveUser = usuario;
   const opts = { processInitialData: false };
@@ -561,10 +572,15 @@ async function conectar(usuario) {
     sessao.ultimaChegada = Date.now();
     enfileira({ tipo: 'chegada', nome, foto: foto(d.user), texto: '' });
   });
-  live.on(ControlEvent.DISCONNECTED, () => { io.emit('status', { texto: 'Live desconectada. Tentando de novo em 20 s…' }); setTimeout(() => { const u = liveUser; live = null; liveUser = ''; conectar(u); }, 20000); });
+  const sinal = () => { ultimoEvento = Date.now(); };
+  for (const ev of [WebcastEvent.CHAT, WebcastEvent.GIFT, WebcastEvent.MEMBER, WebcastEvent.LIKE, WebcastEvent.ROOM_USER, WebcastEvent.FOLLOW, WebcastEvent.SOCIAL]) if (ev) live.on(ev, sinal);
+  const esta = live; // eventos de uma conexão antiga não mexem na nova
+  live.on(WebcastEvent.STREAM_END, () => { if (live !== esta) return; console.log('A live terminou'); reconectar('a live terminou', 20000); });
+  live.on(ControlEvent.DISCONNECTED, () => { if (live !== esta) return; console.log('Desconectado da live'); reconectar('conexão caiu', 20000); });
   try {
     const st = await live.connect();
     io.emit('status', { texto: `Conectado na live de @${usuario}`, ok: true });
+    ultimoEvento = Date.now();
     console.log('Conectado na live', usuario, st?.roomId);
   } catch (e) {
     console.log('Erro ao conectar:', e.message);
