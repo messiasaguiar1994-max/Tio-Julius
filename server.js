@@ -503,16 +503,14 @@ function enfileira(item, prioridade = false) {
 const PRIORIDADE_SEGUIDAS = 3;
 const ehPrioridade = (i) => i.tipo === 'presente' || i.vip;
 function proximoDaFila() {
-  // 1) agradecimento de presente: sempre na frente, nunca espera
-  let k = sessao.fila.findIndex(i => i.tipo === 'presente');
-  if (k < 0) {
-    // 2) comentário de quem mandou presente (👑) antes dos outros;
-    //    só depois de 3 desses seguidos entra 1 comentário normal, se tiver
-    k = 0;
-    if (sessao.seguidasPrior >= PRIORIDADE_SEGUIDAS) { const n = sessao.fila.findIndex(i => !i.vip); if (n >= 0) k = n; }
+  // no máximo 3 de prioridade seguidos (agradecimento de presente ou comentário 👑); depois 1 comentário normal, se tiver
+  let k = 0;
+  if (sessao.seguidasPrior >= PRIORIDADE_SEGUIDAS) {
+    const n = sessao.fila.findIndex(i => !ehPrioridade(i));
+    if (n >= 0) k = n;
   }
   const it = sessao.fila.splice(k, 1)[0];
-  if (it.tipo !== 'presente') sessao.seguidasPrior = it.vip ? sessao.seguidasPrior + 1 : 0;
+  sessao.seguidasPrior = ehPrioridade(it) ? sessao.seguidasPrior + 1 : 0;
   return it;
 }
 async function processa() {
