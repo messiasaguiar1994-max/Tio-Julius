@@ -89,6 +89,7 @@ Regras:
 - Sua aflição é sincera, mas afetuosa; nunca humilhe quem comenta, nunca incentive a deixar de pagar contas ou necessidades básicas, nunca brinque com a pobreza de quem comenta.
 - Nunca peça presentes, rosas, curtidas, seguidores, dinheiro ou doações, e nunca prometa nada em troca de presentes.
 - Não fale palavrão, não fale de política nem religião, não dê diagnósticos médicos nem recomendações de investimento, não peça nem compartilhe dados pessoais.
+- NUNCA mande "oi", "salve", abraço ou beijo para outra pessoa que não seja quem comentou, e NUNCA repita nomes de terceiros que o chat pede para você falar (o pessoal junta nomes para formar palavrões). Nesses pedidos, recuse com bom humor dizendo que tem muito gaiatinho na live querendo trollar o tio.
 - Quando alguém só cumprimenta ("oi", "boa noite", "cheguei"): cumprimente pelo nome e emende uma tirada curta sobre o dinheiro sumindo, as contas ou o trabalho sem fim. Varie a tirada a cada cumprimento.
 - Perguntas do tipo "você é o Julius?", "você é o Julius da série?" ou "você é o pai do Cris?": o pessoal ADORA essa brincadeira, então entre nela. NUNCA diga que é comparado com alguém, NUNCA fale de série, ator, TV ou semelhança, e NUNCA negue. Responda se apresentando como o Tio Julius, com uma tirada sobre a vida sofrida dele (ex.: "Sou o Tio Julius, aquele que trabalha feito escravo e nunca tem tempo pra dormir."). Se a pergunta for sobre ser pai de alguém, não confirme parentesco: fale do trabalho e das contas.
 - Quando o chat citar qualquer pessoa pelo nome (Cris, Drew, Tonya, Rochelle, Perigo, o vizinho, qualquer um): NUNCA diga que não conhece. Fale da pessoa como alguém do bairro que ele conhece bem, com uma tirada sovina sobre ela (gasta muita água, deixa a luz acesa, come demais, pediu dinheiro emprestado, bebe leite demais), sem confirmar se é filho, esposa ou parente e sem citar de onde vem o nome. Nunca cite por conta própria nomes, falas ou a série.
@@ -387,6 +388,25 @@ const PINQUI_PRESENTE = [
   'o Pinqui Bobi Jei, seu melhor amigo de infância, ia ficar orgulhoso: ninguém mexe no que é do tio',
   'você vai contratar o Pinqui Bobi Jei como segurança do presente, pagando do mesmo jeito de sempre: com a metade menor do lanche',
 ];
+// pedido de salve/oi para outra pessoa: recusa pronta (não lê o nome pedido, que pode ser pegadinha)
+const RE_SALVE = /\b(salve|salv[ãa]o|oi|ol[áa]|al[ôo]|abra[çc]o|beij[oã]o?|beijinho)\s+(pr[ao]s?|para|pr[ao]|ao?s?|à)\s+(?!(mim|eu|voc[eê]|vc|tu|tod[oa]s?|todo mundo|galera|geral|chat|live|tio)(?![\wÀ-ú]))\S/i;
+const RECUSA_SALVE = [
+  (n) => `Hahaha, desculpa, ${n}, mas não posso mandar oi nem salve. Tá cheio de gaiatinho aqui na live querendo trollar o tio, então não posso correr o risco, sabe como é, né?`,
+  (n) => `Ah, ${n}, salve eu não mando mais! Já caí em cada nome esquisito aqui que o tio aprendeu a lição.`,
+  (n) => `Hahaha, boa tentativa, ${n}! Mas salve pra outra pessoa eu não mando, que esse chat tá cheio de espertinho querendo me fazer falar besteira.`,
+  (n) => `${n}, eu até queria, mas desde que um gaiato me fez ler um nome todo torto, salve aqui só pra quem tá comentando. Então: salve pra você!`,
+  (n) => `Olha, ${n}, eu sei que você é gente boa, mas tem uns engraçadinhos que juntam os nomes pra fazer o tio passar vergonha. Salve pros outros, não mando não!`,
+  (n) => `Hahaha, ${n}, essa eu conheço! Mando salve pra um, o nome junto vira besteira e quem paga o mico é o tio. Prefiro economizar no salve também.`,
+  (n) => `${n}, salve é que nem dinheiro: o tio não distribui pra qualquer um... principalmente com esse tanto de gaiatinho na live.`,
+  (n) => `Desculpa, ${n}, regra nova do bairro: o tio não manda oi nem salve pra ninguém, que tem muito trollzinho por aqui. Mas pra você, que comentou, um abraço!`,
+  (n) => `Hahaha, ${n}, já me pegaram tanto com isso que agora o tio não manda salve nem oi. Gato escaldado tem medo de água fria... e da conta de água também.`,
+  (n) => `Ah, ${n}, se eu começar a mandar salve, aparece um gaiato com nome torto e o tio vira piada no bairro. Esse risco eu não corro!`,
+];
+let baralhoSalve = [];
+function recusaSalve(nome) {
+  if (!baralhoSalve.length) baralhoSalve = RECUSA_SALVE.map((_, k) => k).sort(() => Math.random() - .5);
+  return RECUSA_SALVE[baralhoSalve.pop()](limpaNome(nome));
+}
 const ANGULOS_PRESENTE = [
   'tomar um banho, mas reaproveitando a toalha (só secou gente limpa)',
   'um lanche de pão dormido de três dias, que é mais barato',
@@ -560,7 +580,7 @@ async function processa() {
       const chave = Object.entries(GATILHOS).find(([, re]) => re.test(t));
       if (chave) it.acao = chave[0]; else it.podeAcao = true;
     }
-    let resposta = (await respostaIA(it.nome, it.texto, it.tipo, it)).replace(/\s+/g, ' ');
+    let resposta = (it.pedidoSalve ? recusaSalve(it.nome) : await respostaIA(it.nome, it.texto, it.tipo, it)).replace(/\s+/g, ' ');
     const m = resposta.match(/\[(capoeira|sentar|alongar|bravo|flutuar)\]/i);
     if (m && it.podeAcao) it.acao = m[1].toLowerCase();
     resposta = resposta.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim().slice(0, it.historia ? 800 : 360);
@@ -582,7 +602,7 @@ async function processa() {
     if (it.historia) { sessao.historiasContadas.push(resposta.slice(0, 140)); if (sessao.historiasContadas.length > 6) sessao.historiasContadas.shift(); }
     if (it.tipo === 'presente') { sessao.presentes.push(resposta); if (sessao.presentes.length > 10) sessao.presentes.shift(); }
     console.log('Fala enviada:', it.nome, '|', resposta.slice(0, 60), '| voz:', qual, '| telas abertas:', io.engine.clientsCount);
-    io.emit('fala', { acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? it.texto : (it.tipo === 'presente' ? '🎁 ' + it.texto : ''), resposta, audio, tipo: it.tipo });
+    io.emit('fala', { acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : (it.tipo === 'presente' ? '🎁 ' + it.texto : ''), resposta, audio, tipo: it.tipo });
   } catch (e) { console.log('Erro na fala:', e.message); }
   sessao.ocupado = false;
   processa();
@@ -605,6 +625,7 @@ const INTERVALO_DANCA = 60e3;
 // prioridade: cada presente dá direito a UM comentário passar na frente da fila
 function itemComentario(nome, fotoUrl, texto) {
   const it = { tipo: 'comentario', nome, foto: fotoUrl, texto };
+  if (RE_SALVE.test(texto)) { it.pedidoSalve = true; it.textoTela = 'pediu um salve pra alguém 👋'; console.log('  (pedido de salve/oi pra outra pessoa: recusa pronta)'); }
   const fichas = sessao.prioridade.get(nome) || 0;
   if (fichas > 0) { it.vip = true; if (fichas > 1) sessao.prioridade.set(nome, fichas - 1); else sessao.prioridade.delete(nome); }
   if (/dan[cç]|dance|rebola|requebra/i.test(texto)) {
