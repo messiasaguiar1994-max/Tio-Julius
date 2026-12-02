@@ -813,12 +813,26 @@ io.on('connection', (s) => {
     } else if (usuario) conectar(usuario.replace(/^@/, '').trim());
   });
   s.on('log', (t) => console.log('Tela do jogo:', String(t).slice(0, 200)));
-  s.on('testeMorador', ({ nome, texto }) => { if (live || !testeTimer || !sessao.turma.some(p => p.nome === nome)) return; moradorNoChat(nome, String(texto || '').slice(0, 80)); });
-  s.on('testeEvento', (ev) => {
-    if (live || !testeTimer || !['garca', 'patrao', 'bairro'].includes(ev)) return; // só no modo teste
-    const nome = 'teste_' + ev, texto = ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : 'Capybara';
-    const it = { tipo: 'presente', nome: ev === 'bairro' ? 'morador_' + (++testeK) : nome, foto: '', texto, qtd: 1, tamanho: 'pequeno', evento: ev };
-    sessao.fila.unshift(it); processa();
+  // botões do modo teste: gera a fala (IA + voz) e devolve SÓ para quem clicou (não entra na fila da live)
+  s.on('testeEvento', async (ev, cb) => {
+    if (typeof cb !== 'function' || !['garca', 'patrao', 'bairro'].includes(ev)) return;
+    if (Date.now() - (s.data.ultTeste || 0) < 4000) return cb({ erro: 'espere uns segundos' });
+    s.data.ultTeste = Date.now();
+    try {
+      const nome = ev === 'bairro' ? 'morador_' + Math.floor(Math.random() * 900 + 100) : 'teste_' + ev;
+      const texto = ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : 'Capybara';
+      const it = { tipo: 'presente', nome, foto: '', texto, qtd: 1, tamanho: 'pequeno', evento: ev };
+      let resposta = (await respostaIA(nome, texto, 'presente', it)).replace(/\s+/g, ' ').trim(), resposta2 = null;
+      if (ev === 'patrao') {
+        let partes = resposta.split(/\s*\|\|\s*/).filter(Boolean);
+        if (partes.length < 2) { const fr = resposta.match(/[^.!?…]+[.!?…]+/g) || [resposta]; const meio = Math.max(1, Math.ceil(fr.length / 2)); partes = [fr.slice(0, meio).join(' '), fr.slice(meio).join(' ') || 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!']; }
+        resposta = partes[0].trim(); resposta2 = partes.slice(1).join(' ').trim();
+      } else resposta = resposta.replace(/\s*\|\|\s*/g, ' ');
+      const voz = async (t) => { if (!t) return null; let b = await vozFish(t, sessao.voz); if (!b) b = await vozEdge(t); if (!b) return null; const id = randomUUID(); audios.set(id, { buf: b, t: Date.now() }); return '/audio/' + id; };
+      const [audio, audio2] = await Promise.all([voz(resposta), voz(resposta2)]);
+      console.log('Teste de evento:', ev, '|', resposta.slice(0, 60));
+      cb({ id: randomUUID(), nome, foto: '', pergunta: '🎁 ' + texto, resposta, resposta2, audio, audio2, tipo: 'presente', evento: ev });
+    } catch (e) { cb({ erro: e.message }); }
   });
   s.on('tocou', () => { sessao.pendentes = Math.max(0, sessao.pendentes - 1); sessao.ultimoTocou = Date.now(); processa(); });
 });

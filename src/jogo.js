@@ -1006,12 +1006,23 @@ function botoesTeste() {
   if (document.getElementById('testes')) return;
   const box = document.createElement('div'); box.id = 'testes';
   const bt = (txt, fn) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = fn; box.appendChild(b); };
-  const pede = (ev, local) => () => { if (window.__sock && window.__sock.connected) window.__sock.emit('testeEvento', ev); else local(); };
+  // pede ao servidor a fala com IA + voz (só para esta tela); se não der, faz uma versão simples aqui mesmo
+  const pede = (ev, local) => () => {
+    if (!(window.__sock && window.__sock.connected)) return local();
+    setStatus('Gerando a fala do teste…', true);
+    let respondeu = false; const t = setTimeout(() => { if (!respondeu) { respondeu = true; local(); } }, 25000);
+    window.__sock.emit('testeEvento', ev, (f) => {
+      if (respondeu) return; respondeu = true; clearTimeout(t);
+      if (!f || f.erro) { setStatus(f && f.erro ? 'Teste: ' + f.erro : 'Teste falhou, usando versão simples', false); if (!f || f.erro !== 'espere uns segundos') local(); return; }
+      if (ev === 'bairro') { const lista = turma.map(m => ({ nome: m.nome, foto: '' })); lista.push({ nome: f.nome, foto: '' }); while (lista.length > 10) lista.shift(); f.turma = lista; }
+      receberFala(f);
+    });
+  };
   bt('🦢 Garça', pede('garca', () => receberFala({ nome: 'teste_garca', foto: '', pergunta: '🎁 Finger Heart', resposta: 'Ah, como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda!', tipo: 'presente', evento: 'garca' })));
   bt('🚚 Patrão', pede('patrao', () => receberFala({ nome: 'teste_patrao', foto: '', pergunta: '🎁 Mini Dino', resposta: 'Não acredito que você chamou meu patrão! Eu não tenho paz!', resposta2: 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!', tipo: 'presente', evento: 'patrao' })));
   bt('🐹 Entrar no bairro', pede('bairro', () => { nTeste++; const lista = turma.map(m => ({ nome: m.nome, foto: '' })); lista.push({ nome: 'morador_' + nTeste, foto: '' }); while (lista.length > 10) lista.shift(); sincronizaTurma(lista); }));
   const ultimo = () => turma[turma.length - 1]?.nome;
-  const morador = (texto, acao) => () => { const n = ultimo(); if (!n) return; if (window.__sock && window.__sock.connected) window.__sock.emit('testeMorador', { nome: n, texto }); else { moradorFala(n, texto); if (acao) moradorAcao(n, acao); } };
+  const morador = (texto, acao) => () => { const n = ultimo(); if (!n) return; moradorFala(n, texto); if (acao) moradorAcao(n, acao); };
   bt('💬 Morador fala', morador('Oi tio, tô aqui andando com você!'));
   bt('💃 Morador dança', morador('dança aí, eu também vou dançar!', 'danca'));
   bt('🧹 Limpar turma', () => sincronizaTurma([]));
