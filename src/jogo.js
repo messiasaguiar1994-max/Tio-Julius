@@ -400,7 +400,7 @@ async function amplifica() {
   } catch (e) { relata('amplificador falhou: ' + e.message); }
 }
 // efeitos sonoros curtos (garça chegando, peido) — tocados pelo Web Audio, com o mesmo volume da voz
-const EFEITOS = { garca: 'sons/garca.mp3', peido: 'sons/peido.mp3' }, efBuf = {};
+const EFEITOS = { garca: 'sons/garca.mp3', peido: 'sons/peido.mp3', freio: 'sons/freio.mp3' }, efBuf = {};
 async function efeito(nome, vol = 1) {
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
@@ -726,9 +726,10 @@ function eventoPatraoChega() {
     tio.planoEvento = { base: tio.pos.clone(), f, r };
     const inicio = parada.clone().addScaledVector(f, -34);
     cam.position.copy(inicio); cam.lookAt(inicio.clone().add(f));
-    const T = 3.6; let t = 0;
+    const T = 3.6; let t = 0, freou = false;
     anima((dt) => {
-      t += dt; const k = Math.min(1, t / T), e = 1 - Math.pow(1 - k, 3); // freia chegando
+      t += dt;
+      if (!freou && t > T - 2.05) { freou = true; efeito('freio'); } // pneus cantando até parar const k = Math.min(1, t / T), e = 1 - Math.pow(1 - k, 3); // freia chegando
       const ant = cam.position.clone();
       cam.position.lerpVectors(inicio, parada, e);
       const vel = cam.position.distanceTo(ant) / Math.max(dt, 1e-3);
@@ -932,12 +933,24 @@ function atualizaTurma(dt) {
   }
   // arruma os rótulos: o mais perto da câmera fica no lugar; quem encostar em outro sobe um pouco
   const vis = turma.filter(m => m._vis).sort((a, b) => a._dc - b._dc), postos = [];
+  let bal = null; // retângulo do balão do tio (os nomes nunca ficam embaixo dele)
+  if (vis.length && balao.style.display === 'block') { const pr = palco.getBoundingClientRect(), br = balao.getBoundingClientRect(); bal = { x0: br.left - pr.left - 4, x1: br.right - pr.left + 4, y0: br.top - pr.top - 4, y1: br.bottom - pr.top + 4 }; }
+  const noBalao = (x, y, w, h) => bal && x + w / 2 > bal.x0 && x - w / 2 < bal.x1 && y > bal.y0 && y - h < bal.y1;
+  const foraDoBalao = (x, y, w, h) => { // empurra para o lado com mais espaço; se não couber, vai para baixo do balão
+    if (!noBalao(x, y, w, h)) return [x, y];
+    const esq = bal.x0 - w / 2, dir = bal.x1 + w / 2;
+    const cabeE = esq >= w / 2 + 2, cabeD = dir <= SW - w / 2 - 2;
+    if (cabeE && (!cabeD || x - esq < dir - x)) return [esq, y];
+    if (cabeD) return [dir, y];
+    return [x, bal.y1 + h + 2];
+  };
   for (const mo of turma) if (!mo._vis) { mo.rotulo.style.display = 'none'; mo.fala.style.display = 'none'; }
   for (const mo of vis) {
     if (mo.rotulo.style.display !== 'flex') { mo.rotulo.style.display = 'flex'; mo.rotW = mo.rotulo.offsetWidth; mo.rotH = mo.rotulo.offsetHeight; }
     const w = mo.rotW * mo._esc, h = mo.rotH * mo._esc;
     let x = Math.max(w / 2 + 2, Math.min(SW - w / 2 - 2, mo._x)), y = mo._y;
     for (let tent = 0; tent < 12; tent++) {
+      [x, y] = foraDoBalao(x, y, w, h);
       const bate = postos.find(r => Math.abs(r.x - x) < (r.w + w) / 2 + 3 && Math.abs((r.y - r.h / 2) - (y - h / 2)) < (r.h + h) / 2 + 2);
       if (!bate) break;
       y = bate.y - bate.h - 3; // fica logo acima de quem já está ali
@@ -948,7 +961,8 @@ function atualizaTurma(dt) {
     if (mo.falaAte && performance.now() < mo.falaAte) {
       if (mo.fala.style.display !== 'block') { mo.fala.style.display = 'block'; mo.falaW = mo.fala.offsetWidth; mo.falaH = mo.fala.offsetHeight; }
       const py = y - h - 6;
-      const fx = Math.max(mo.falaW / 2 + 4, Math.min(SW - mo.falaW / 2 - 4, x)), fy = Math.max(mo.falaH + 4, py);
+      let fx = Math.max(mo.falaW / 2 + 4, Math.min(SW - mo.falaW / 2 - 4, x)), fy = Math.max(mo.falaH + 4, py);
+      [fx, fy] = foraDoBalao(fx, fy, mo.falaW, mo.falaH); fx = Math.max(mo.falaW / 2 + 4, Math.min(SW - mo.falaW / 2 - 4, fx));
       mo.fala.style.zIndex = String(200 - Math.round(mo._dc));
       mo.fala.style.transform = `translate(${Math.round(fx - mo.falaW / 2)}px, ${Math.round(fy - mo.falaH)}px)`;
     } else if (mo.fala.style.display !== 'none') { mo.fala.style.display = 'none'; mo.falaAte = 0; }
