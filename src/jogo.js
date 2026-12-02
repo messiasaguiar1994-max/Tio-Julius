@@ -400,7 +400,7 @@ async function amplifica() {
   } catch (e) { relata('amplificador falhou: ' + e.message); }
 }
 // efeitos sonoros curtos (garça chegando, peido) — tocados pelo Web Audio, com o mesmo volume da voz
-const EFEITOS = { garca: 'sons/garca.mp3', peido: 'sons/peido.mp3', freio: 'sons/freio.mp3' }, efBuf = {};
+const EFEITOS = { garca: 'sons/garca.mp3', peido: 'sons/peido.mp3', freio: 'sons/freio.mp3', patrao: 'sons/patrao.mp3' }, efBuf = {};
 async function efeito(nome, vol = 1) {
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
@@ -408,11 +408,12 @@ async function efeito(nome, vol = 1) {
     if (actx.state === 'running') {
       efBuf[nome] = efBuf[nome] || actx.decodeAudioData(await (await fetch(EFEITOS[nome])).arrayBuffer());
       const src = actx.createBufferSource(); src.buffer = await efBuf[nome];
-      const g = actx.createGain(); g.gain.value = Math.min(2.5, GANHO * .75) * vol; src.connect(g); g.connect(actx.destination); src.start();
-      return;
+      const g = actx.createGain(); g.gain.value = Math.min(2.5, GANHO * .75) * vol; src.connect(g); g.connect(actx.destination);
+      const fim = new Promise(r => { src.onended = r; setTimeout(r, (src.buffer.duration + .5) * 1000); });
+      src.start(); return fim;
     }
   } catch (e) { relata('efeito ' + nome + ' falhou: ' + e.message); }
-  try { const a = new Audio(EFEITOS[nome]); a.volume = Math.min(1, vol); a.play().catch(() => { }); } catch { }
+  try { const a = new Audio(EFEITOS[nome]); a.volume = Math.min(1, vol); await a.play(); return new Promise(r => { a.onended = r; a.onerror = r; setTimeout(r, 8000); }); } catch { }
 }
 function relata(t) { console.warn(t); try { window.__sock && window.__sock.emit('log', t); } catch { } }
 async function falarAudio(texto, audioUrl) {
@@ -479,7 +480,7 @@ async function tocarProxima() {
   if (f.turma) sincronizaTurma(f.turma);
   try {
     if (f.evento === 'garca') { balao.style.display = 'none'; await eventoGarca(); acao('bravo'); balao.style.display = 'block'; bw = 0; await espera(.3); }
-    else if (f.evento === 'patrao') await eventoPatraoChega();
+    else if (f.evento === 'patrao') { await eventoPatraoChega(); await efeito('patrao'); } // o patrão desce brigando e rindo; depois o tio responde
   } catch (e) { relata('evento falhou: ' + e.message); }
   await falarAudio(f.resposta, f.audio);
   if (f.evento === 'patrao' && tio.caminhao) {
@@ -729,7 +730,8 @@ function eventoPatraoChega() {
     const T = 3.6; let t = 0, freou = false;
     anima((dt) => {
       t += dt;
-      if (!freou && t > T - 2.05) { freou = true; efeito('freio'); } // pneus cantando até parar const k = Math.min(1, t / T), e = 1 - Math.pow(1 - k, 3); // freia chegando
+      if (!freou && t > T - 2.05) { freou = true; efeito('freio'); } // pneus cantando até parar
+      const k = Math.min(1, t / T), e = 1 - Math.pow(1 - k, 3); // freia chegando
       const ant = cam.position.clone();
       cam.position.lerpVectors(inicio, parada, e);
       const vel = cam.position.distanceTo(ant) / Math.max(dt, 1e-3);
