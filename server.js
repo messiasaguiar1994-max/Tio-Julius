@@ -20,7 +20,8 @@ const EULER_API_KEY = process.env.EULER_API_KEY || '';
 const MONOLOGO_SEG = Number(process.env.MONOLOGO_SEG || 35); // segundos de silêncio até ele falar sozinho (0 desliga)
 
 const app = express();
-app.use(express.static('public', { maxAge: '1h' }));
+// página e código do jogo sempre atualizados (sem isso o navegador ficava com a versão velha por 1 hora); modelos e sons podem ficar guardados
+app.use(express.static('public', { maxAge: '1h', setHeaders: (res, arq) => { if (/\.(html|js)$/.test(arq)) res.setHeader('Cache-Control', 'no-cache'); } }));
 const http = createServer(app);
 const io = new Server(http, { cors: { origin: '*' } });
 
@@ -443,15 +444,25 @@ const EVENTO_PRONTO = {
 };
 function eventoPronto(n, it) { return sorteia(EVENTO_PRONTO[it.evento])(n); }
 const MOV_MORADOR = { danca: /dan[cç]|dance|rebola|requebra/i, capoeira: /capoeira|luta|briga/i, sentar: /senta|descans|cansa/i, alongar: /alonga|estica|exerc/i, cambalhota: /cambalhota|estrela|pirueta/i, bravo: /brav|raiva|irrit/i, flutuar: /flutua|voa\b|voar|levita/i };
+const RE_TROCAR = /(^|\s)@?trocar\b/i;
 function moradorNoChat(nome, texto) {
+  // "@trocar": a pessoa não gostou do boneco que veio e pede outro
+  if (RE_TROCAR.test(texto)) {
+    const p = sessao.turma.find(x => x.nome === nome); if (p) p.troca = (p.troca || 0) + 1;
+    io.emit('moradorTroca', { nome, troca: p ? p.troca : 1 });
+    io.emit('moradorFala', { nome, texto: 'trocou de personagem 🔄' });
+    console.log('  morador da turma trocou de personagem:', nome);
+    return 'trocar';
+  }
   const mostrar = RE_SALVE.test(texto) ? 'mandou um salve 👋' : texto.slice(0, 80);
   io.emit('moradorFala', { nome, texto: mostrar });
   const mov = Object.entries(MOV_MORADOR).find(([, re]) => re.test(texto));
   if (mov) { io.emit('moradorAcao', { nome, acao: mov[0] }); console.log('  morador da turma faz:', mov[0]); }
 }
-function entraNaTurma(nome, foto, presente) {
+function entraNaTurma(nome, foto, presente, arroba) {
+  const antes = sessao.turma.find(p => p.nome === nome);
   sessao.turma = sessao.turma.filter(p => p.nome !== nome);
-  sessao.turma.push({ nome, foto: foto || '', presente: presente || 'presente' });
+  sessao.turma.push({ nome, foto: foto || '', presente: presente || 'presente', arroba: arroba || '', troca: antes?.troca || 0 });
   while (sessao.turma.length > TURMA_MAX) sessao.turma.shift(); // o mais antigo sai
   console.log('Turma do bairro:', sessao.turma.map(p => p.nome).join(', '));
 }
@@ -645,7 +656,7 @@ async function processa() {
       } else resposta = resposta.replace(/\s*\|\|\s*/g, ' ');
       const lista = sessao.eventosFalas[it.evento] = sessao.eventosFalas[it.evento] || [];
       lista.push((resposta + ' ' + (resposta2 || '')).trim().slice(0, 160)); if (lista.length > 8) lista.shift();
-      if (it.evento === 'bairro') entraNaTurma(it.nome, it.foto, it.texto);
+      if (it.evento === 'bairro') entraNaTurma(it.nome, it.foto, it.texto, it.arroba);
       if (it.evento === 'garca') sessao.garca = { nome: limpaNome(it.nome), t: Date.now() };
       console.log('Evento de presente:', it.evento, 'por', it.nome);
     }
@@ -741,7 +752,8 @@ async function conectar(usuario) {
     const nome = nomeDe(d);
     const texto = (d.content ?? d.comment ?? '').trim();
     console.log('Comentário:', nome, '→', texto);
-    if (sessao.turma.some(p => p.nome === nome)) moradorNoChat(nome, texto);
+    if (sessao.turma.some(p => p.nome === nome) && moradorNoChat(nome, texto) === 'trocar') return; // só troca o boneco, o tio não responde
+    if (RE_TROCAR.test(texto) && texto.trim().length < 12) return; // "@trocar" de quem não está na turma: ignora
     if (!comentarioOk(nome, texto)) { console.log('  (ignorado: repetido, link ou só emoji)'); return; }
     if (Date.now() - (sessao.respondidos.get(nome) || 0) < 20000 || sessao.fila.some(i => i.nome === nome && i.tipo === 'comentario')) { console.log('  (ignorado: essa pessoa já tem uma mensagem na fila, responde só a primeira)'); return; }
     enfileira(itemComentario(nome, foto(d.user), texto));
@@ -762,7 +774,7 @@ async function conectar(usuario) {
     console.log('  quantidade:', qtd, '| moedas cada:', moedas, '| tamanho:', tamanho, top ? '| maior presenteador' : '');
     const evento = eventoDoPresente(moedas);
     if (evento) console.log('  evento no jogo:', evento);
-    enfileira({ tipo: 'presente', nome, foto: foto(d.user), texto: giftName + (qtd > 1 ? ' x' + qtd : ''), valioso: valor >= 99, qtd, tamanho: evento ? 'pequeno' : tamanho, top, evento }, true);
+    enfileira({ tipo: 'presente', nome, arroba: d.user?.uniqueId || '', foto: foto(d.user), texto: giftName + (qtd > 1 ? ' x' + qtd : ''), valioso: valor >= 99, qtd, tamanho: evento ? 'pequeno' : tamanho, top, evento }, true);
   });
   live.on(WebcastEvent.FOLLOW, (d) => {
     const nome = nomeDe(d); if (!nome) return;
@@ -806,7 +818,10 @@ io.on('connection', (s) => {
     s.emit('status', { texto: `Voz: ${sessao.voz && FISH_API_KEY ? 'Fish Audio' : 'Microsoft (grátis)'} · Respostas: ${OPENAI_API_KEY ? 'OpenAI' : GEMINI_API_KEY ? 'Gemini' : 'frases prontas'}`, ok: true });
     sessao.pendentes = 0;
     if (!teste) { clearInterval(testeTimer); testeTimer = null; sessao.fila = sessao.fila.filter(i => !TESTE.some(([n]) => n === i.nome)); }
-    if (teste) {
+    if (teste && live && liveUser && Date.now() - ultimoEvento < 90e3) {
+      // a live está rolando: a tela de teste só usa os botões, sem comentários de exemplo (senão eles iam aparecer na live)
+      s.emit('status', { texto: 'Modo teste com a live ligada: use os botões (só aparece nesta tela)', ok: true });
+    } else if (teste) {
       clearInterval(testeTimer);
       const tick = () => { const [n, t] = TESTE[testeK++ % TESTE.length]; enfileira(itemComentario(n, '', t)); if (testeK % 3 === 0) io.emit('seguiu', { nome: n, foto: '' }); if (testeK % 3 === 0) { const ev = [null, 'garca', 'patrao', 'bairro'][(testeK / 3) % 4]; enfileira({ tipo: 'presente', nome: n, foto: '', texto: ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : ev === 'bairro' ? 'Capybara' : 'Rose', qtd: 1, tamanho: 'pequeno', evento: ev }, true); } };
       setTimeout(tick, 2000); testeTimer = setInterval(tick, 15000);

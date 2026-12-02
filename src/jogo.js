@@ -399,6 +399,21 @@ async function amplifica() {
     src.connect(g); g.connect(comp); comp.connect(actx.destination);
   } catch (e) { relata('amplificador falhou: ' + e.message); }
 }
+// efeitos sonoros curtos (garça chegando, peido) — tocados pelo Web Audio, com o mesmo volume da voz
+const EFEITOS = { garca: 'sons/garca.mp3', peido: 'sons/peido.mp3' }, efBuf = {};
+async function efeito(nome, vol = 1) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state !== 'running') { try { await Promise.race([actx.resume(), new Promise(r => setTimeout(r, 300))]); } catch { } }
+    if (actx.state === 'running') {
+      efBuf[nome] = efBuf[nome] || actx.decodeAudioData(await (await fetch(EFEITOS[nome])).arrayBuffer());
+      const src = actx.createBufferSource(); src.buffer = await efBuf[nome];
+      const g = actx.createGain(); g.gain.value = Math.min(2.5, GANHO * .75) * vol; src.connect(g); g.connect(actx.destination); src.start();
+      return;
+    }
+  } catch (e) { relata('efeito ' + nome + ' falhou: ' + e.message); }
+  try { const a = new Audio(EFEITOS[nome]); a.volume = Math.min(1, vol); a.play().catch(() => { }); } catch { }
+}
 function relata(t) { console.warn(t); try { window.__sock && window.__sock.emit('log', t); } catch { } }
 async function falarAudio(texto, audioUrl) {
   let dur = Math.max(2.5, texto.length / 14);
@@ -445,6 +460,7 @@ async function falarAudio(texto, audioUrl) {
   bResp.textContent = texto;
 }
 export function receberFala(f) { fila.push(f); tocarProxima(); }
+function receberFalaJa(f) { fila.unshift(f); tocarProxima(); } // teste: passa na frente
 async function tocarProxima() {
   if (tocando || !fila.length) return;
   tocando = true;
@@ -459,6 +475,7 @@ async function tocarProxima() {
   balao.classList.toggle('vip', !!f.vip);
   if (comBalao) { balao.style.display = 'block'; bw = 0; balao.classList.remove('sai'); void balao.offsetWidth; balao.classList.add('entra'); }
   tio.falando = true; camForce = tio.estado === 'acao' ? null : 'frente';
+  aplaudindo = f.tipo === 'presente';
   if (f.turma) sincronizaTurma(f.turma);
   try {
     if (f.evento === 'garca') { balao.style.display = 'none'; await eventoGarca(); acao('bravo'); balao.style.display = 'block'; bw = 0; await espera(.3); }
@@ -479,7 +496,7 @@ async function tocarProxima() {
     await new Promise(r => setTimeout(r, 350));
     balao.style.display = 'none';
   }
-  tio.falando = false; camForce = null; camTroca = performance.now() + 4000;
+  tio.falando = false; aplaudindo = false; camForce = null; camTroca = performance.now() + 4000;
   if (f.onDone) f.onDone();
   tocando = false;
   setTimeout(tocarProxima, 500);
@@ -629,7 +646,7 @@ function sujaFarda() {
 }
 function eventoGarca() {
   return new Promise(res => {
-    const ave = criaGarca(); scene.add(ave);
+    const ave = criaGarca(); scene.add(ave); efeito('garca');
     const { f } = { f: new THREE.Vector3(Math.sin(tio.yaw), 0, Math.cos(tio.yaw)) };
     const lat = new THREE.Vector3(f.z, 0, -f.x), lado = rnd() < .5 ? 1 : -1;
     const T = 5.2; let t = 0, soltou = false, gota = null, tg = 0;
@@ -654,9 +671,9 @@ function eventoGarca() {
       if (gota) {
         tg += dt; const alvo = tio.pos.clone().addScaledVector(base, .18); alvo.y += 1.4;
         gota.position.lerp(alvo, Math.min(1, dt * 7 + tg * .12));
-        if (gota.position.distanceTo(alvo) < .08 || tg > .7) { scene.remove(gota); gota = null; sujaFarda(); res(); }
+        if (gota.position.distanceTo(alvo) < .08 || tg > .7) { scene.remove(gota); gota = null; sujaFarda(); efeito('peido'); res(); }
       }
-      if (t > T) { scene.remove(ave); if (!soltou) { sujaFarda(); res(); } return false; }
+      if (t > T) { scene.remove(ave); if (!soltou) { sujaFarda(); efeito('peido'); res(); } return false; }
     });
   });
 }
@@ -774,7 +791,7 @@ function criaMorador(p) {
   if (!turmaKit || !turmaKit.length) return null;
   const h = hashCor(p.nome);
   const usados = new Set(turma.map(t => t.k));
-  let k = h % turmaKit.length; for (let i = 0; i < turmaKit.length && usados.has(k); i++) k = (k + 1) % turmaKit.length;
+  let k = (h + (p.troca || 0)) % turmaKit.length; for (let i = 0; i < turmaKit.length && usados.has(k); i++) k = (k + 1) % turmaKit.length;
   const kit = turmaKit[k]; const pe = clonaPessoa(kit);
   const holder = new THREE.Group(); holder.add(pe.inner);
   const sh = new THREE.Mesh(new THREE.CircleGeometry(.42, 16), new THREE.MeshBasicMaterial({ map: glowTex(), color: 0x000000, transparent: true, opacity: .35, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = .18; holder.add(sh);
@@ -782,11 +799,12 @@ function criaMorador(p) {
   scene.add(holder);
   const rot = document.createElement('div'); rot.className = 'morador';
   const im = document.createElement('img'); im.alt = ''; im.src = p.foto || 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#0f5132"/><text x="20" y="27" font-size="20" text-anchor="middle" fill="#fff" font-family="Arial">' + (p.nome || '?')[0].toUpperCase() + '</text></svg>');
-  const sp = document.createElement('span'); sp.textContent = '@' + p.nome.slice(0, 16);
+  const sp = document.createElement('span'); sp.textContent = '@' + (p.arroba || p.nome).slice(0, 18);
+  im.onerror = () => { im.onerror = null; im.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#0f5132"/><text x="20" y="27" font-size="20" text-anchor="middle" fill="#fff" font-family="Arial">' + (p.nome || '?')[0].toUpperCase() + '</text></svg>'); };
   rot.append(im, sp); document.getElementById('palco').appendChild(rot);
   const fala = document.createElement('div'); fala.className = 'fala-morador'; document.getElementById('palco').appendChild(fala);
   const ini = pontoAtras(8 + turma.length * 1.2);
-  return { nome: p.nome, k, obj: holder, mixer: pe.mixer, acts: pe.acts, act: pe.acts.andar, vel: (tio.passo || 1.5) * kit.alt / 1.78, pos: new THREE.Vector3(ini.x, .16, ini.z), yaw: Math.atan2(ini.dx, ini.dz), rotulo: rot, fala, caixote: cx, alt: kit.alt, estado: 'andar', resto: 0 };
+  return { nome: p.nome, foto: p.foto || '', arroba: p.arroba || '', troca: p.troca || 0, ossos: ossosBraco(pe.inner), palma: 0, k, obj: holder, mixer: pe.mixer, acts: pe.acts, act: pe.acts.andar, vel: (tio.passo || 1.5) * kit.alt / 1.78, pos: new THREE.Vector3(ini.x, .16, ini.z), yaw: Math.atan2(ini.dx, ini.dz), rotulo: rot, fala, caixote: cx, alt: kit.alt, estado: 'andar', resto: 0 };
 }
 // o próprio morador pede um movimento no chat ("dança", "capoeira"...)
 export function moradorAcao(nome, acao) {
@@ -803,6 +821,16 @@ export function moradorFala(nome, texto) {
   mo.fala.textContent = texto.length > 70 ? texto.slice(0, 68) + '…' : texto;
   mo.fala.classList.add('mostra'); mo.falaAte = performance.now() + Math.max(5000, texto.length * 90);
 }
+// "@trocar": troca o boneco da pessoa por outro, no mesmo lugar
+export function moradorTroca(nome, troca) {
+  const i = turma.findIndex(t => t.nome === nome); if (i < 0 || !turmaKit) return;
+  const velho = turma[i];
+  const novo = criaMorador({ nome, foto: velho.foto, arroba: velho.arroba, troca: troca ?? velho.troca + 1 }); if (!novo) return;
+  // garante um modelo diferente do anterior
+  novo.pos.copy(velho.pos); novo.yaw = velho.yaw;
+  if (velho.falaAte) { novo.fala.textContent = velho.fala.textContent; novo.falaAte = velho.falaAte; }
+  turma[i] = novo; tiraMorador(velho);
+}
 function tiraMorador(mo) {
   scene.remove(mo.obj); mo.rotulo.classList.add('sai'); setTimeout(() => mo.rotulo.remove(), 600); mo.fala.remove();
   mo.obj.traverse(o => { if (o.isMesh) { o.material.map?.dispose(); o.material.dispose(); } });
@@ -812,21 +840,69 @@ export function sincronizaTurma(lista) {
   if (!turmaKit) { turmaPendente = lista; return; }
   const nomes = new Set(lista.map(p => p.nome));
   for (let k = turma.length - 1; k >= 0; k--) if (!nomes.has(turma[k].nome)) { tiraMorador(turma[k]); turma.splice(k, 1); }
+  for (const p of lista) { const mo = turma.find(t => t.nome === p.nome); if (mo && (p.troca || 0) !== mo.troca) moradorTroca(p.nome, p.troca || 0); }
   for (const p of lista) if (!turma.some(t => t.nome === p.nome)) { const mo = criaMorador(p); if (mo) turma.push(mo); }
   // mesma ordem da lista do servidor (o mais antigo primeiro)
   turma.sort((a, b) => lista.findIndex(p => p.nome === a.nome) - lista.findIndex(p => p.nome === b.nome));
 }
 const _lv = new THREE.Vector3();
+let aplaudindo = false;
+// lugar de cada um atrás do tio: [metros atrás, metros para o lado] (lado + = para dentro da calçada)
+// até 4: duplas; mais que isso: fileiras de 3 desencontradas, ocupando a calçada toda
+function lugarNaTurma(i, n) {
+  if (n <= 4) { const fila = Math.floor(i / 2), lado = i % 2 ? -1 : 1; return [2.0 + fila * 1.55 + (i % 2) * .5, lado * .62]; }
+  const fila = Math.floor(i / 3), col = i % 3;
+  const desloc = fila % 2 ? .45 : -.2;
+  return [2.1 + fila * 1.75 + col * .35, [-1.05, .05, 1.15][col] + desloc];
+}
+// ossos dos braços (para as palmas)
+function ossosBraco(raiz) {
+  const o = {}; raiz.traverse(b => { const m = b.isBone && /bip_?([LR])_?(UpperArm|Forearm|Hand)/i.exec(b.name); if (m && !o[m[1].toUpperCase() + m[2].toLowerCase()]) o[m[1].toUpperCase() + m[2].toLowerCase()] = b; });
+  return o.Lupperarm && o.Lforearm && o.Lhand && o.Rupperarm && o.Rforearm && o.Rhand ? o : null;
+}
+const _pa = { S: new THREE.Vector3(), E: new THREE.Vector3(), H: new THREE.Vector3(), T: new THREE.Vector3(), E2: new THREE.Vector3(), C: new THREE.Vector3(), q: new THREE.Quaternion(), qw: new THREE.Quaternion(), qp: new THREE.Quaternion(), a: new THREE.Vector3(), b: new THREE.Vector3(), d: new THREE.Vector3(), p: new THREE.Vector3() };
+function miraOsso(osso, de, para) { // gira o osso (no mundo) para que a direção "de" vire "para"
+  _pa.a.copy(de).normalize(); _pa.b.copy(para).normalize();
+  _pa.q.setFromUnitVectors(_pa.a, _pa.b);
+  osso.getWorldQuaternion(_pa.qw); _pa.qw.premultiply(_pa.q);
+  osso.parent.getWorldQuaternion(_pa.qp); osso.quaternion.copy(_pa.qp.invert().multiply(_pa.qw));
+  osso.updateMatrixWorld(true);
+}
+function bateePalma(mo, w, t) {
+  const o = mo.ossos, esc = mo.alt / 1.75;
+  const fw = new THREE.Vector3(Math.sin(mo.yaw), 0, Math.cos(mo.yaw));
+  const sL = o.Lupperarm.getWorldPosition(new THREE.Vector3()), sR = o.Rupperarm.getWorldPosition(new THREE.Vector3());
+  _pa.C.copy(sL).add(sR).multiplyScalar(.5);
+  const abre = (.5 + .5 * Math.sin(t * Math.PI * 2 * 2.3)); // ~2 palmas por segundo
+  for (const L of ['L', 'R']) {
+    const up = o[L + 'upperarm'], fo = o[L + 'forearm'], ha = o[L + 'hand'];
+    up.getWorldPosition(_pa.S); fo.getWorldPosition(_pa.E); ha.getWorldPosition(_pa.H);
+    const l1 = _pa.S.distanceTo(_pa.E), l2 = _pa.E.distanceTo(_pa.H);
+    const lado = _pa.d.copy(_pa.S).sub(_pa.C); lado.y = 0; lado.normalize();
+    // mão alvo: na frente do peito, abrindo e fechando
+    _pa.T.copy(_pa.C).addScaledVector(fw, .3 * esc).addScaledVector(lado, (.035 + .13 * abre) * esc); _pa.T.y -= .1 * esc;
+    _pa.T.lerpVectors(_pa.H, _pa.T, w);
+    // cotovelo: IK de 2 ossos, dobrando para baixo e para fora
+    const ST = _pa.a.copy(_pa.T).sub(_pa.S); let dd = Math.min(ST.length(), (l1 + l2) * .995); ST.normalize();
+    const aa = (l1 * l1 - l2 * l2 + dd * dd) / (2 * dd), hh = Math.sqrt(Math.max(0, l1 * l1 - aa * aa));
+    _pa.p.set(0, -1, 0).addScaledVector(lado, .6); _pa.p.addScaledVector(ST, -_pa.p.dot(ST)).normalize();
+    _pa.E2.copy(_pa.S).addScaledVector(ST, aa).addScaledVector(_pa.p, hh);
+    _pa.E2.lerpVectors(_pa.E, _pa.E2, w);
+    miraOsso(up, _pa.b.copy(_pa.E).sub(_pa.S), _pa.d.copy(_pa.E2).sub(_pa.S));
+    fo.getWorldPosition(_pa.E); ha.getWorldPosition(_pa.H);
+    miraOsso(fo, _pa.b.copy(_pa.H).sub(_pa.E), _pa.d.copy(_pa.T).sub(_pa.E));
+  }
+}
 function atualizaTurma(dt) {
   if (turmaPendente && turmaKit) { const l = turmaPendente; turmaPendente = null; sincronizaTurma(l); }
   const n = turma.length; if (!n) return;
   const parado = tio.estado !== 'andar';
   for (let i = 0; i < n; i++) {
     const mo = turma[n - 1 - i]; // o mais novo anda mais perto do tio
-    const fila = Math.floor(i / 2), lado = i % 2 ? -1 : 1;
-    const p = pontoAtras(2.0 + fila * 1.55 + (i % 2) * .5);
+    const [atras, lateral] = lugarNaTurma(i, n);
+    const p = pontoAtras(atras);
     const lx = p.dz, lz = -p.dx; // perpendicular ao caminho
-    const tx = p.x + lx * lado * .62, tz = p.z + lz * lado * .62;
+    const tx = p.x + lx * lateral, tz = p.z + lz * lateral;
     const dx = tx - mo.pos.x, dz = tz - mo.pos.z, dist = Math.hypot(dx, dz);
     let v = parado && dist < .6 ? 0 : Math.min(mo.vel * (dist > 2 ? 1.6 : 1), dist / Math.max(dt, 1e-3) * .9);
     if (mo.estado === 'acao') {
@@ -839,29 +915,46 @@ function atualizaTurma(dt) {
     if (mo.estado === 'andar') mo.act.timeScale = Math.min(1.6, v / mo.vel);
     mo.mixer.update(dt);
     mo.obj.position.copy(mo.pos); mo.obj.rotation.y = mo.yaw;
+    // bate palma enquanto o tio agradece um presente ou dança (o foco é o tio)
+    const querPalma = (aplaudindo || tio.estado === 'acao') && mo.estado !== 'acao' && v < .2;
+    mo.palma = Math.max(0, Math.min(1, mo.palma + (querPalma ? dt * 3 : -dt * 4)));
+    if (mo.palma > 0 && mo.ossos) { mo.obj.updateMatrixWorld(true); bateePalma(mo, mo.palma, performance.now() / 1000 + mo.k * .37); }
     const perto = Math.hypot(mo.pos.x - camera.position.x, mo.pos.z - camera.position.z) < 1.6;
     mo.obj.visible = !perto;
-    // nome e foto em cima da cabeça
+    // nome e foto em cima da cabeça (a posição final é decidida depois, para nenhum cobrir o outro)
     _lv.copy(mo.pos); _lv.y += mo.alt + .38; _lv.project(camera);
-    const vis = !perto && _lv.z < 1 && Math.abs(_lv.x) < 1.1 && Math.abs(_lv.y) < 1.1;
-    mo.rotulo.style.display = vis ? 'flex' : 'none';
-    if (vis) {
-      const dc = Math.hypot(mo.pos.x - camera.position.x, mo.pos.z - camera.position.z), esc = Math.max(.7, Math.min(1.15, 6.5 / dc));
-      mo.rotulo.style.zIndex = String(100 - Math.round(dc));
-      const tr = `translate(${Math.round((_lv.x * .5 + .5) * SW)}px, ${Math.round((-_lv.y * .5 + .5) * SH)}px) translate(-50%, -100%) scale(${esc.toFixed(2)})`;
-      mo.rotulo.style.transform = tr;
-      if (mo.falaAte && performance.now() < mo.falaAte) {
-        if (mo.fala.style.display !== 'block') { mo.fala.style.display = 'block'; mo.falaW = mo.fala.offsetWidth; mo.falaH = mo.fala.offsetHeight; }
-        const px = (_lv.x * .5 + .5) * SW, py = (-_lv.y * .5 + .5) * SH - mo.rotulo.offsetHeight * esc - 6;
-        const fx = Math.max(mo.falaW / 2 + 4, Math.min(SW - mo.falaW / 2 - 4, px)), fy = Math.max(mo.falaH + 4, py);
-        mo.fala.style.zIndex = String(200 - Math.round(dc));
-        mo.fala.style.transform = `translate(${Math.round(fx - mo.falaW / 2)}px, ${Math.round(fy - mo.falaH)}px)`;
-      }
-      else if (mo.fala.style.display !== 'none') { mo.fala.style.display = 'none'; mo.falaAte = 0; }
-    } else mo.fala.style.display = 'none';
+    mo._vis = !perto && _lv.z < 1 && Math.abs(_lv.x) < 1.1 && Math.abs(_lv.y) < 1.1;
+    if (mo._vis) {
+      mo._dc = Math.hypot(mo.pos.x - camera.position.x, mo.pos.z - camera.position.z);
+      mo._esc = Math.max(.62, Math.min(1.15, 6.5 / mo._dc)) * (n > 6 ? .85 : 1);
+      mo._x = (_lv.x * .5 + .5) * SW; mo._y = (-_lv.y * .5 + .5) * SH;
+    }
+  }
+  // arruma os rótulos: o mais perto da câmera fica no lugar; quem encostar em outro sobe um pouco
+  const vis = turma.filter(m => m._vis).sort((a, b) => a._dc - b._dc), postos = [];
+  for (const mo of turma) if (!mo._vis) { mo.rotulo.style.display = 'none'; mo.fala.style.display = 'none'; }
+  for (const mo of vis) {
+    if (mo.rotulo.style.display !== 'flex') { mo.rotulo.style.display = 'flex'; mo.rotW = mo.rotulo.offsetWidth; mo.rotH = mo.rotulo.offsetHeight; }
+    const w = mo.rotW * mo._esc, h = mo.rotH * mo._esc;
+    let x = Math.max(w / 2 + 2, Math.min(SW - w / 2 - 2, mo._x)), y = mo._y;
+    for (let tent = 0; tent < 12; tent++) {
+      const bate = postos.find(r => Math.abs(r.x - x) < (r.w + w) / 2 + 3 && Math.abs((r.y - r.h / 2) - (y - h / 2)) < (r.h + h) / 2 + 2);
+      if (!bate) break;
+      y = bate.y - bate.h - 3; // fica logo acima de quem já está ali
+    }
+    postos.push({ x, y, w, h });
+    mo.rotulo.style.zIndex = String(100 - Math.round(mo._dc));
+    mo.rotulo.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%) scale(${mo._esc.toFixed(2)})`;
+    if (mo.falaAte && performance.now() < mo.falaAte) {
+      if (mo.fala.style.display !== 'block') { mo.fala.style.display = 'block'; mo.falaW = mo.fala.offsetWidth; mo.falaH = mo.fala.offsetHeight; }
+      const py = y - h - 6;
+      const fx = Math.max(mo.falaW / 2 + 4, Math.min(SW - mo.falaW / 2 - 4, x)), fy = Math.max(mo.falaH + 4, py);
+      mo.fala.style.zIndex = String(200 - Math.round(mo._dc));
+      mo.fala.style.transform = `translate(${Math.round(fx - mo.falaW / 2)}px, ${Math.round(fy - mo.falaH)}px)`;
+    } else if (mo.fala.style.display !== 'none') { mo.fala.style.display = 'none'; mo.falaAte = 0; }
   }
 }
-window.__criaPatrao = () => criaPatrao(); window.__turma = sincronizaTurma; window.__mAcao = moradorAcao; window.__mFala = moradorFala; window.__manchas = manchas;
+window.__criaPatrao = () => criaPatrao(); window.__turma = sincronizaTurma; window.__mAcao = moradorAcao; window.__mFala = moradorFala; window.__mTroca = moradorTroca; window.__palmas = (v) => { aplaudindo = v; }; window.__manchas = manchas;
 window.__evento = (ev) => receberFala({ nome: 'teste', foto: '', pergunta: '🎁 teste', resposta: ev === 'patrao' ? 'Não acredito que você chamou meu patrão!' : 'Ah, como você faz uma coisa dessas?', resposta2: ev === 'patrao' ? 'Hoje é minha folga!' : null, tipo: 'presente', evento: ev });
 
 // ---------------- loop
@@ -1014,17 +1107,19 @@ function botoesTeste() {
     window.__sock.emit('testeEvento', ev, (f) => {
       if (respondeu) return; respondeu = true; clearTimeout(t);
       if (!f || f.erro) { setStatus(f && f.erro ? 'Teste: ' + f.erro : 'Teste falhou, usando versão simples', false); if (!f || f.erro !== 'espere uns segundos') local(); return; }
-      if (ev === 'bairro') { const lista = turma.map(m => ({ nome: m.nome, foto: '' })); lista.push({ nome: f.nome, foto: '' }); while (lista.length > 10) lista.shift(); f.turma = lista; }
-      receberFala(f);
+      if (ev === 'bairro') { const lista = turma.map(m => ({ nome: m.nome, foto: m.foto, arroba: m.arroba, troca: m.troca })); lista.push({ nome: f.nome, foto: '', arroba: f.nome }); while (lista.length > 10) lista.shift(); f.turma = lista; }
+      receberFalaJa(f);
     });
   };
-  bt('🦢 Garça', pede('garca', () => receberFala({ nome: 'teste_garca', foto: '', pergunta: '🎁 Finger Heart', resposta: 'Ah, como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda!', tipo: 'presente', evento: 'garca' })));
-  bt('🚚 Patrão', pede('patrao', () => receberFala({ nome: 'teste_patrao', foto: '', pergunta: '🎁 Mini Dino', resposta: 'Não acredito que você chamou meu patrão! Eu não tenho paz!', resposta2: 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!', tipo: 'presente', evento: 'patrao' })));
-  bt('🐹 Entrar no bairro', pede('bairro', () => { nTeste++; const lista = turma.map(m => ({ nome: m.nome, foto: '' })); lista.push({ nome: 'morador_' + nTeste, foto: '' }); while (lista.length > 10) lista.shift(); sincronizaTurma(lista); }));
+  bt('🦢 Garça', pede('garca', () => receberFalaJa({ nome: 'teste_garca', foto: '', pergunta: '🎁 Finger Heart', resposta: 'Ah, como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda!', tipo: 'presente', evento: 'garca' })));
+  bt('🚚 Patrão', pede('patrao', () => receberFalaJa({ nome: 'teste_patrao', foto: '', pergunta: '🎁 Mini Dino', resposta: 'Não acredito que você chamou meu patrão! Eu não tenho paz!', resposta2: 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!', tipo: 'presente', evento: 'patrao' })));
+  bt('🐹 Entrar no bairro', pede('bairro', () => { nTeste++; const lista = turma.map(m => ({ nome: m.nome, foto: m.foto, arroba: m.arroba, troca: m.troca })); lista.push({ nome: 'morador_' + nTeste, foto: '', arroba: 'morador_' + nTeste }); while (lista.length > 10) lista.shift(); sincronizaTurma(lista); }));
   const ultimo = () => turma[turma.length - 1]?.nome;
   const morador = (texto, acao) => () => { const n = ultimo(); if (!n) return; moradorFala(n, texto); if (acao) moradorAcao(n, acao); };
   bt('💬 Morador fala', morador('Oi tio, tô aqui andando com você!'));
   bt('💃 Morador dança', morador('dança aí, eu também vou dançar!', 'danca'));
+  bt('🔄 Morador @trocar', () => { const n = ultimo(); if (!n) return; moradorTroca(n); moradorFala(n, 'trocou de personagem 🔄'); });
+  bt('👏 Tio agradece', () => receberFalaJa({ nome: 'teste_rosa', foto: '', pergunta: '🎁 Rose', resposta: 'Muito obrigado pela rosa! Vou até tomar um banho pra comemorar, reaproveitando a toalha!', tipo: 'presente', acao: 'danca' }));
   bt('🧹 Limpar turma', () => sincronizaTurma([]));
   document.getElementById('palco').appendChild(box);
 }
@@ -1046,6 +1141,7 @@ export function iniciar(cfg) {
   sock.on('turma', sincronizaTurma);
   sock.on('moradorAcao', (d) => moradorAcao(d.nome, d.acao));
   sock.on('moradorFala', (d) => moradorFala(d.nome, d.texto));
+  sock.on('moradorTroca', (d) => moradorTroca(d.nome, d.troca));
   sock.on('disconnect', () => setStatus('Servidor desconectado, tentando de novo…'));
   window.__sock = sock;
 }
