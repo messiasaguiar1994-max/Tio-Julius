@@ -400,13 +400,14 @@ async function amplifica() {
   } catch (e) { relata('amplificador falhou: ' + e.message); }
 }
 // efeitos sonoros curtos (garça chegando, peido) — tocados pelo Web Audio, com o mesmo volume da voz
-const EFEITOS = { garca: 'sons/garca.mp3', peido: 'sons/peido.mp3', freio: 'sons/freio.mp3', patrao: 'sons/patrao.mp3' }, efBuf = {};
+const EFEITOS = { garca: 'sons/garca.mp3', peido: 'sons/peido.mp3', freio: 'sons/freio.mp3', patrao: 'sons/patrao.mp3' }, efBuf = {}, efRaw = {};
+for (const [k, u] of Object.entries(EFEITOS)) efRaw[k] = fetch(u).then(r => r.arrayBuffer()).catch(() => null); // já baixa os sons no começo
 async function efeito(nome, vol = 1) {
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     if (actx.state !== 'running') { try { await Promise.race([actx.resume(), new Promise(r => setTimeout(r, 300))]); } catch { } }
     if (actx.state === 'running') {
-      efBuf[nome] = efBuf[nome] || actx.decodeAudioData(await (await fetch(EFEITOS[nome])).arrayBuffer());
+      if (!efBuf[nome]) { const raw = await efRaw[nome]; efBuf[nome] = actx.decodeAudioData(raw ? raw.slice(0) : await (await fetch(EFEITOS[nome])).arrayBuffer()); }
       const src = actx.createBufferSource(); src.buffer = await efBuf[nome];
       const g = actx.createGain(); g.gain.value = Math.min(2.5, GANHO * .75) * vol; src.connect(g); g.connect(actx.destination);
       const fim = new Promise(r => { src.onended = r; setTimeout(r, (src.buffer.duration + .5) * 1000); });
@@ -680,7 +681,9 @@ function eventoGarca() {
 }
 
 // ---------- 🚚 caminhão de jornal do patrão
+let texJornal = null;
 function texturaJornal() {
+  if (texJornal) return texJornal; // uma vez só (já fica pronta na placa de vídeo)
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d');
   x.fillStyle = '#f3eee2'; x.fillRect(0, 0, 512, 256);
   x.fillStyle = '#1f3b73'; x.fillRect(0, 0, 512, 46); x.fillRect(0, 210, 512, 46);
@@ -688,7 +691,7 @@ function texturaJornal() {
   x.fillStyle = '#1b1b1b'; x.font = 'bold 34px Georgia, serif'; x.fillText('DO BAIRRO', 256, 156);
   x.font = 'italic 22px Georgia, serif'; x.fillText('entregas desde 1962', 256, 192);
   x.fillStyle = '#ffffff'; x.font = 'bold 22px Arial'; x.fillText('DAILY NEWS • DAILY NEWS • DAILY NEWS', 256, 31);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (texJornal = t);
 }
 function criaCaminhao() {
   const g = new THREE.Group();
@@ -970,6 +973,31 @@ function atualizaTurma(dt) {
     } else if (mo.fala.style.display !== 'none') { mo.fala.style.display = 'none'; mo.falaAte = 0; }
   }
 }
+// prepara na placa de vídeo, logo no começo, tudo o que só aparece nos eventos
+// (sem isso, a primeira garça / caminhão / pessoa nova dava um soluço de uma fração de segundo na live)
+let preaquecido = false;
+function preaquece() {
+  if (preaquecido || !pronto || !turmaKit || !patraoBase || !gaivotaBase) return;
+  preaquecido = true;
+  try {
+    const t0 = performance.now();
+    const grp = new THREE.Group();
+    const add = (o) => { if (!o) return; if (o.parent) o.parent.remove(o); grp.add(o); };
+    add(criaGarca()); add(criaCaminhao()); add(criaPatrao());
+    for (const kit of turmaKit) add(clonaPessoa(kit).inner);
+    texCoco = texCoco || texturaCoco();
+    add(new THREE.Mesh(new THREE.PlaneGeometry(.3, .36), new THREE.MeshBasicMaterial({ map: texCoco, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })));
+    add(new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xf7f6ef })));
+    add(new THREE.Mesh(new THREE.CircleGeometry(.42, 16), new THREE.MeshBasicMaterial({ map: glowTex(), color: 0x000000, transparent: true, opacity: .35, depthWrite: false })));
+    add(criaCaixote(.44));
+    grp.position.copy(camera.position); scene.add(grp); grp.updateMatrixWorld(true);
+    renderer.compile(grp, camera, scene);
+    grp.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (m.map) renderer.initTexture(m.map); });
+    scene.remove(grp);
+    console.log('eventos pré-carregados em', Math.round(performance.now() - t0), 'ms');
+  } catch (e) { relata('pré-carga falhou: ' + e.message); }
+}
+const _pq = setInterval(() => { preaquece(); if (preaquecido) clearInterval(_pq); }, 1500);
 window.__criaPatrao = () => criaPatrao(); window.__turma = sincronizaTurma; window.__mAcao = moradorAcao; window.__mFala = moradorFala; window.__mTroca = moradorTroca; window.__palmas = (v) => { aplaudindo = v; }; window.__manchas = manchas;
 window.__evento = (ev) => receberFala({ nome: 'teste', foto: '', pergunta: '🎁 teste', resposta: ev === 'patrao' ? 'Não acredito que você chamou meu patrão!' : 'Ah, como você faz uma coisa dessas?', resposta2: ev === 'patrao' ? 'Hoje é minha folga!' : null, tipo: 'presente', evento: ev });
 
