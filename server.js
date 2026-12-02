@@ -570,12 +570,16 @@ const ANGULOS_PRESENTE = [
 ];
 const sessao = { turma: [], eventosFalas: {}, verbos: [], totalPorPessoa: new Map(), presentesDesdePinqui: 0, seguidasPrior: 0, ultimaHistoria: 0, historiasContadas: [], abPresente: [], respondidos: new Map(), aberturas: [], presentes: [], angulos: [], acaoPresente: '', prioridade: new Map(), ultimaAcao: 0, ultimaDanca: 0, voz: FISH_VOICE_ID, pendentes: 0, fila: [], ocupado: false, ultimaChegada: 0, vistos: new Map(), ultimaFala: Date.now(), monologos: [] };
 function enfileira(item, prioridade = false) {
-  if (prioridade) sessao.fila.unshift(item); else sessao.fila.push(item);
+  sessao.fila.push(item); // a ordem certa (presentes primeiro, do mais caro ao mais barato) é feita logo abaixo
   // ordem: presentes, depois comentários de quem mandou presente (vip), depois o resto (só os 5 mais novos)
-  const pres = sessao.fila.filter(i => i.tipo === 'presente');
+  // presente mais caro passa na frente dos mais baratos (Tiny Dino > Finger Heart > rosa); empate: quem chegou antes
+  const pres = sessao.fila.filter(i => i.tipo === 'presente').map((it, k) => [it, k]).sort((a, b) => ((b[0].valor || 0) - (a[0].valor || 0)) || (a[1] - b[1])).map(x => x[0]);
+  // nunca descarta um presente que dispara evento (garça, patrão, capivara); dos outros, guarda os mais caros
+  let sobra = Math.max(0, 6 - pres.filter(i => i.evento).length);
+  const presFila = pres.filter(i => i.evento || sobra-- > 0);
   const vips = sessao.fila.filter(i => i.tipo !== 'presente' && i.vip);
   const resto = sessao.fila.filter(i => i.tipo !== 'presente' && !i.vip).slice(-5);
-  sessao.fila = [...pres.slice(0, 4), ...vips.slice(0, 5), ...resto];
+  sessao.fila = [...presFila, ...vips.slice(0, 5), ...resto];
   processa();
 }
 // intercala: no máximo 3 de prioridade (presente ou quem mandou presente) seguidos; depois 1 comentário normal, se tiver
@@ -796,7 +800,7 @@ async function conectar(usuario) {
     console.log('  quantidade:', qtd, '| moedas cada:', moedas, '| tamanho:', tamanho, top ? '| maior presenteador' : '');
     const evento = eventoDoPresente(moedas);
     if (evento) console.log('  evento no jogo:', evento);
-    enfileira({ tipo: 'presente', nome, arroba: d.user?.uniqueId || '', foto: foto(d.user), texto: giftName + (qtd > 1 ? ' x' + qtd : ''), valioso: valor >= 99, qtd, tamanho: evento ? 'pequeno' : tamanho, top, evento }, true);
+    enfileira({ tipo: 'presente', nome, arroba: d.user?.uniqueId || '', foto: foto(d.user), texto: giftName + (qtd > 1 ? ' x' + qtd : ''), valor, valioso: valor >= 99, qtd, tamanho: evento ? 'pequeno' : tamanho, top, evento }, true);
   });
   live.on(WebcastEvent.FOLLOW, (d) => {
     if (live !== esta || repetido(d, 'follow')) return;

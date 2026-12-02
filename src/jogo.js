@@ -79,7 +79,7 @@ let pronto = false;
 new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
   const root = g.scene;
   tio.malhas = [];
-  root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; tio.malhas.push(o); if (o.material) { o.material.metalness = 0; o.material.roughness = .72; } } if (o.isBone && /Head$/.test(o.name)) tio.cabeca = o; if (o.isBone && /Spine2$/.test(o.name)) tio.peito = o; });
+  root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; tio.malhas.push(o); if (o.material) { o.material.metalness = 0; o.material.roughness = .72; } } if (o.isBone && /Head$/.test(o.name)) tio.cabeca = o; if (o.isBone && /Spine2$/.test(o.name)) tio.peito = o; if (o.isBone && /(Spine2|Spine1|Spine|Hips|LeftUpLeg|RightUpLeg|LeftLeg|RightLeg|LeftArm|RightArm)$/.test(o.name)) (tio.ossosMancha = tio.ossosMancha || []).push(o); });
   // escala para 1,78 m
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root, true);
@@ -111,7 +111,12 @@ new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
   }
   { holder.updateMatrixWorld(true); const v = new THREE.Vector3(); let zf = -9, zb = 9;
     for (const m of tio.malhas) { const pa = m.geometry.attributes.position; for (let k = 0; k < pa.count; k += 3) { v.fromBufferAttribute(pa, k); m.boneTransform ? m.boneTransform(k, v) : m.applyBoneTransform && m.applyBoneTransform(k, v); v.applyMatrix4(m.matrixWorld); holder.worldToLocal(v); if (v.y > 1.22 && v.y < 1.42 && Math.abs(v.x) < .12) { zf = Math.max(zf, v.z); zb = Math.min(zb, v.z); } } }
-    tio.peitoZ = zf > -9 ? zf : .18; console.log('frente do peito', zf.toFixed(3), 'costas', zb.toFixed(3)); }
+    tio.peitoZ = zf > -9 ? zf : .18; console.log('frente do peito', zf.toFixed(3), 'costas', zb.toFixed(3));
+    // mapa da frente do macacão (para as manchas de cocô se espalharem pelo corpo todo sem afundar nem flutuar)
+    const fr = new Map();
+    for (const m of tio.malhas) { const pa = m.geometry.attributes.position; for (let k = 0; k < pa.count; k += 2) { v.fromBufferAttribute(pa, k); m.boneTransform ? m.boneTransform(k, v) : m.applyBoneTransform && m.applyBoneTransform(k, v); v.applyMatrix4(m.matrixWorld); holder.worldToLocal(v);
+      if (v.y < .5 || v.y > 1.47 || Math.abs(v.x) > .3) continue; const key = Math.round(v.y / .05) + ':' + Math.round(v.x / .04); if (!fr.has(key) || fr.get(key) < v.z) fr.set(key, v.z); } }
+    tio.frenteCorpo = fr; }
   console.log('velocidade dos pés', tio.passo);
   tio.acts.andar.play();
   // sombra redonda
@@ -373,7 +378,9 @@ function posicionaBalao() {
   let x = (tmpV.x * .5 + .5) * SW, y = (-tmpV.y * .5 + .5) * SH - 18; // ponta do balão acima da cabeça
   if (!bw) { bw = balao.offsetWidth; bh = balao.offsetHeight; }
   x = Math.max(bw / 2 + 8, Math.min(SW - bw / 2 - 8, x));
-  y = Math.max(bh + SH * .07, Math.min(SH * .55, y));
+  y = Math.max(bh + SH * .07, Math.min(SH * .6, y));
+  const card = document.getElementById('cardapio'); // não cobre a placa de presentes
+  if (card && card.offsetParent) { const cb = card.offsetTop + card.offsetHeight + 6, cx0 = card.offsetLeft; if (x + bw / 2 > cx0 && y - bh < cb) y = Math.min(SH * .6, cb + bh); }
   x = Math.round(x - bw / 2); y = Math.round(y - bh);
   if (x !== bx || y !== by) { bx = x; by = y; balao.style.transform = `translate(${x}px, ${y}px)`; }
 }
@@ -534,7 +541,8 @@ function eixosTio() { // f = sentido do caminhão na rua, r = lado da calçada (
   const r = new THREE.Vector3(-f.z, 0, f.x); // calçada fica em +r, a rua em -r
   return { f, r };
 }
-function entraEvento() { tio.estado = 'evento'; tio.camYaw = tio.yaw; }
+let camCorte = false;
+function entraEvento() { tio.estado = 'evento'; tio.camYaw = tio.yaw; camCorte = true; }
 function saiEvento() { tio.estado = 'andar'; tio.camYaw = null; tio.planoEvento = null; tio.obj.visible = true; trocar('andar', .5); }
 
 // ---------- modelos novos: turma (8 pessoas com os movimentos do tio), patrão e gaivota
@@ -647,17 +655,33 @@ function texturaCoco() {
 }
 let texCoco = null; const manchas = [];
 const _ray = new THREE.Raycaster();
+let fimManchas = null, matCoco = null;
 function sujaFarda() {
   texCoco = texCoco || texturaCoco();
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(.3, .36), new THREE.MeshBasicMaterial({ map: texCoco, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
-  const lado = (rnd() - .5) * .16, alt = 1.24 + rnd() * .14;
-  const pos = tio.obj.localToWorld(new THREE.Vector3(lado, alt, (tio.peitoZ || .18) + .02));
+  matCoco = matCoco || new THREE.MeshBasicMaterial({ map: texCoco, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
+  // as primeiras caem no peito; quanto mais garças, mais espalha (barriga, ombros, pernas) até sujar o macacão todo
+  const n = manchas.length, esp = Math.min(1, n / 10);
+  let lado = 0, alt = 1.3, z = tio.peitoZ || .18;
+  for (let t = 0; t < 12; t++) {
+    const l = (rnd() - .5) * 2 * (.08 + .17 * esp), a = 1.24 + rnd() * .14 - esp * rnd() * .7 + esp * rnd() * .06;
+    const fz = tio.frenteCorpo && tio.frenteCorpo.get(Math.round(a / .05) + ':' + Math.round(l / .04));
+    if (fz !== undefined || !tio.frenteCorpo) { lado = l; alt = a; z = fz ?? z; break; }
+  }
+  const tam = .26 + rnd() * .1 + esp * .06;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(tam * .85, tam), matCoco);
+  const pos = tio.obj.localToWorld(new THREE.Vector3(lado, alt, z + .02));
   const f = new THREE.Vector3(Math.sin(tio.yaw), 0, Math.cos(tio.yaw));
-  m.position.copy(pos); m.lookAt(pos.clone().add(f)); m.rotateZ((rnd() - .5) * .8);
-  scene.add(m); (tio.peito || tio.obj).attach(m);
+  m.position.copy(pos); m.lookAt(pos.clone().add(f)); m.rotateZ((rnd() - .5) * 1.6);
+  scene.add(m);
+  // gruda no osso mais perto (assim a mancha da perna acompanha a perna andando)
+  let osso = tio.peito || tio.obj, dm = 1e9; const bp = new THREE.Vector3();
+  for (const b of tio.ossosMancha || []) { b.getWorldPosition(bp); const d = bp.distanceToSquared(pos); if (d < dm) { dm = d; osso = b; } }
+  osso.attach(m);
   manchas.push(m);
-  while (manchas.length > 4) { const v = manchas.shift(); v.parent && v.parent.remove(v); }
-  setTimeout(() => { const i = manchas.indexOf(m); if (i >= 0) { manchas.splice(i, 1); m.parent && m.parent.remove(m); } }, 20000); // a mancha some depois de 20 s
+  while (manchas.length > 40) { const v = manchas.shift(); v.parent && v.parent.remove(v); v.geometry.dispose(); }
+  // todas somem juntas 20 s depois da ÚLTIMA garça (se continuarem mandando, ele vai ficando cada vez mais sujo)
+  clearTimeout(fimManchas);
+  fimManchas = setTimeout(() => { for (const v of manchas) { v.parent && v.parent.remove(v); v.geometry.dispose(); } manchas.length = 0; }, 20000);
 }
 function eventoGarca() {
   return new Promise(res => {
@@ -945,7 +969,7 @@ function atualizaTurma(dt) {
     mo._vis = !perto && _lv.z < 1 && Math.abs(_lv.x) < 1.1 && Math.abs(_lv.y) < 1.1;
     if (mo._vis) {
       mo._dc = Math.hypot(mo.pos.x - camera.position.x, mo.pos.z - camera.position.z);
-      mo._esc = Math.max(.62, Math.min(1.15, 6.5 / mo._dc)) * (n > 6 ? .85 : 1);
+      mo._esc = Math.max(.72, Math.min(1.15, 6.5 / mo._dc)) * (n > 6 ? .85 : 1);
       mo._x = (_lv.x * .5 + .5) * SW; mo._y = (-_lv.y * .5 + .5) * SH;
     }
   }
@@ -1011,7 +1035,7 @@ function preaquece() {
   } catch (e) { relata('pré-carga falhou: ' + e.message); }
 }
 const _pq = setInterval(() => { preaquece(); if (preaquecido) clearInterval(_pq); }, 1500);
-window.__criaPatrao = () => criaPatrao(); window.__turma = sincronizaTurma; window.__mAcao = moradorAcao; window.__mFala = moradorFala; window.__mTroca = moradorTroca; window.__palmas = (v) => { aplaudindo = v; }; window.__manchas = manchas;
+window.__criaPatrao = () => criaPatrao(); window.__turma = sincronizaTurma; window.__mAcao = moradorAcao; window.__mFala = moradorFala; window.__mTroca = moradorTroca; window.__palmas = (v) => { aplaudindo = v; }; window.__suja = (n) => { for (let i = 0; i < n; i++) sujaFarda(); }; window.__manchas = manchas;
 window.__evento = (ev) => receberFala({ nome: 'teste', foto: '', pergunta: '🎁 teste', resposta: ev === 'patrao' ? 'Não acredito que você chamou meu patrão!' : 'Ah, como você faz uma coisa dessas?', resposta2: ev === 'patrao' ? 'Hoje é minha folga!' : null, tipo: 'presente', evento: ev });
 
 // ---------------- loop
@@ -1080,6 +1104,7 @@ function loop() {
     const modo = 'frente'; // câmera sempre de frente para ele (andando, virando, dançando)
     const [cp, cl] = alvoCamera(modo);
     const k = 1 - Math.exp(-dt * 1.8);
+    if (camCorte && tio.planoEvento) { camCorte = false; camPos.copy(cp); camLook.copy(cl); } // corte direto para o plano do caminhão (antes a câmera ia deslizando e o caminhão aparecia do nada, do lado errado)
     camPos.lerp(cp, k); naRua(camPos); camLook.lerp(cl, 1 - Math.exp(-dt * 4));
     camera.position.copy(camPos); camera.lookAt(camLook);
     luzFrente.position.copy(camPos); luzFrente.position.y += 2.5; luzFrente.target.position.copy(tio.pos);
