@@ -63,6 +63,8 @@
   #cardapio span { color: #f2c14e; }
   #testes { position: absolute; left: 50%; bottom: calc(var(--u) * 9); transform: translateX(-50%); z-index: 6; display: flex; flex-wrap: wrap; gap: calc(var(--u) * 1); justify-content: center; width: 92%; }
   #testes button { font: 700 calc(var(--u) * 2.6) 'Segoe UI', Arial, sans-serif; padding: calc(var(--u) * 1) calc(var(--u) * 1.8); border-radius: calc(var(--u) * 1.4); border: calc(var(--u) * .4) solid #1b1b1b; background: #fde68a; cursor: pointer; }
+  /* balãozinho do que o morador da turma escreveu no chat */
+  .fala-morador { position: absolute; left: 0; top: 0; z-index: 2; display: none; max-width: calc(var(--u) * 42); padding: calc(var(--u) * .9) calc(var(--u) * 1.6); background: #fffaf0; color: #1b1b1b; border: calc(var(--u) * .3) solid #1b1b1b; border-radius: calc(var(--u) * 1.4); font: 700 calc(var(--u) * 2.8) 'Segoe UI', Arial, sans-serif; line-height: 1.25; pointer-events: none; will-change: transform; text-align: center; }
 </style>
 </head>
 <body>

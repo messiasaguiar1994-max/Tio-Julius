@@ -128,6 +128,10 @@ async function respostaIA(nome, texto, tipo, it = {}) {
     const sem = m && /obrigad|valeu/i.test(m[0]) && m[0].trim().split(/\s+/).length <= 7 ? t.slice(m[0].length) : t;
     return it.abertura + ' ' + (sem || t);
   };
+  if (tipo === 'comentario' && sessao.turma.length) {
+    const lista = sessao.turma.map(p => `${limpaNome(p.nome)} (mandou ${p.presente})`).join(', ');
+    pedido += `\n(Andam com você pela rua agora, porque te ajudaram mandando presente: ${lista}. Se perguntarem quem são essas pessoas com você, diga que é seu amigo fulano, que te mandou tal presente e está te ajudando a pagar uma conta específica (invente qual: luz, gás, água, prestação da geladeira...), por isso anda com você. Só nesse caso pode falar que o presente ajuda numa conta.${sessao.turma.some(p => p.nome === nome) ? ' Quem está comentando agora é um desses amigos que anda com você.' : ''})`;
+  }
   if (tipo === 'comentario' && sessao.garca && Date.now() - sessao.garca.t < 40e3) pedido += `\n(Agora a sua farda está suja de cocô de garça: foi ${sessao.garca.nome}, um seguidor, que mandou uma garça te sujar. Se perguntarem o que é isso branco na roupa, a sujeira ou a mancha, explique isso com indignação de pão-duro.)`;
   if (sessao.aberturas.some(k => k !== '-')) pedido += `\nNão comece com estes lamentos, que você acabou de usar: ${sessao.aberturas.filter(k => k !== '-').map(k => '"' + k + '"').join(', ')}.`;
   if (OPENAI_API_KEY) {
@@ -438,9 +442,16 @@ const EVENTO_PRONTO = {
   ],
 };
 function eventoPronto(n, it) { return sorteia(EVENTO_PRONTO[it.evento])(n); }
-function entraNaTurma(nome, foto) {
+const MOV_MORADOR = { danca: /dan[cç]|dance|rebola|requebra/i, capoeira: /capoeira|luta|briga/i, sentar: /senta|descans|cansa/i, alongar: /alonga|estica|exerc/i, cambalhota: /cambalhota|estrela|pirueta/i, bravo: /brav|raiva|irrit/i, flutuar: /flutua|voa\b|voar|levita/i };
+function moradorNoChat(nome, texto) {
+  const mostrar = RE_SALVE.test(texto) ? 'mandou um salve 👋' : texto.slice(0, 80);
+  io.emit('moradorFala', { nome, texto: mostrar });
+  const mov = Object.entries(MOV_MORADOR).find(([, re]) => re.test(texto));
+  if (mov) { io.emit('moradorAcao', { nome, acao: mov[0] }); console.log('  morador da turma faz:', mov[0]); }
+}
+function entraNaTurma(nome, foto, presente) {
   sessao.turma = sessao.turma.filter(p => p.nome !== nome);
-  sessao.turma.push({ nome, foto: foto || '' });
+  sessao.turma.push({ nome, foto: foto || '', presente: presente || 'presente' });
   while (sessao.turma.length > TURMA_MAX) sessao.turma.shift(); // o mais antigo sai
   console.log('Turma do bairro:', sessao.turma.map(p => p.nome).join(', '));
 }
@@ -634,7 +645,7 @@ async function processa() {
       } else resposta = resposta.replace(/\s*\|\|\s*/g, ' ');
       const lista = sessao.eventosFalas[it.evento] = sessao.eventosFalas[it.evento] || [];
       lista.push((resposta + ' ' + (resposta2 || '')).trim().slice(0, 160)); if (lista.length > 8) lista.shift();
-      if (it.evento === 'bairro') entraNaTurma(it.nome, it.foto);
+      if (it.evento === 'bairro') entraNaTurma(it.nome, it.foto, it.texto);
       if (it.evento === 'garca') sessao.garca = { nome: limpaNome(it.nome), t: Date.now() };
       console.log('Evento de presente:', it.evento, 'por', it.nome);
     }
@@ -730,6 +741,7 @@ async function conectar(usuario) {
     const nome = nomeDe(d);
     const texto = (d.content ?? d.comment ?? '').trim();
     console.log('Comentário:', nome, '→', texto);
+    if (sessao.turma.some(p => p.nome === nome)) moradorNoChat(nome, texto);
     if (!comentarioOk(nome, texto)) { console.log('  (ignorado: repetido, link ou só emoji)'); return; }
     if (Date.now() - (sessao.respondidos.get(nome) || 0) < 20000 || sessao.fila.some(i => i.nome === nome && i.tipo === 'comentario')) { console.log('  (ignorado: essa pessoa já tem uma mensagem na fila, responde só a primeira)'); return; }
     enfileira(itemComentario(nome, foto(d.user), texto));
@@ -801,6 +813,7 @@ io.on('connection', (s) => {
     } else if (usuario) conectar(usuario.replace(/^@/, '').trim());
   });
   s.on('log', (t) => console.log('Tela do jogo:', String(t).slice(0, 200)));
+  s.on('testeMorador', ({ nome, texto }) => { if (live || !testeTimer || !sessao.turma.some(p => p.nome === nome)) return; moradorNoChat(nome, String(texto || '').slice(0, 80)); });
   s.on('testeEvento', (ev) => {
     if (live || !testeTimer || !['garca', 'patrao', 'bairro'].includes(ev)) return; // só no modo teste
     const nome = 'teste_' + ev, texto = ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : 'Capybara';

@@ -98,6 +98,7 @@ new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
     const a = tio.mixer.clipAction(clip); tio.acts[clip.name] = a;
     if (ACOES[clip.name]?.once) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
   }
+  tio.clips = g.animations;
   // caixote de madeira para ele sentar: mede a altura do quadril sentado
   let hips = null; root.traverse(o => { if (o.isBone && /Hips$/.test(o.name)) hips = o; });
   if (tio.acts.sentar && hips) {
@@ -504,8 +505,80 @@ function eixosTio() { // f = para onde ele anda (eixo da rua), r = lado da calç
 function entraEvento() { tio.estado = 'evento'; tio.camYaw = tio.yaw; }
 function saiEvento() { tio.estado = 'andar'; tio.camYaw = null; tio.planoEvento = null; tio.obj.visible = true; trocar('andar', .5); }
 
+// ---------- modelos novos: turma (8 pessoas com os movimentos do tio), patrão e gaivota
+const TURMA_RIGS = ['rig_CharRoot', 'rig_CharRoot003', 'rig_CharRoot004', 'rig_CharRoot001', 'rig_CharRoot006', 'rig_CharRoot002', 'rig_CharRoot007', 'rig_CharRoot005'];
+const TURMA_ALT = [1.68, 1.78, 1.8, 1.7, 1.25, 1.82, 1.72, 1.66];
+let turmaKit = null, patraoBase = null, patraoClips = [], gaivotaBase = null;
+new GLTFLoader().load('models/turma.glb', (g) => {
+  g.scene.updateMatrixWorld(true);
+  turmaKit = TURMA_RIGS.map((nm, k) => {
+    const rig = g.scene.getObjectByName(nm); if (!rig) return null;
+    const clips = g.animations.filter(a => a.name.startsWith('c' + k + '_')).map(a => { const c = a.clone(); c.name = a.name.slice(a.name.indexOf('_') + 1); return c; });
+    return { rig, clips, k, alt: TURMA_ALT[k] };
+  }).filter(Boolean);
+  console.log('turma carregada', turmaKit.length);
+}, undefined, (e) => relata('turma.glb falhou: ' + e.message));
+new GLTFLoader().load('models/patrao.glb', (g) => { patraoBase = g.scene; patraoClips = g.animations; }, undefined, (e) => relata('patrao.glb falhou: ' + e.message));
+new GLTFLoader().load('models/gaivota.glb', (g) => {
+  // junta tudo num grupo só, já na posição final (asas no eixo X, frente em +Z)
+  g.scene.updateMatrixWorld(true);
+  const grp = new THREE.Group(); const box = new THREE.Box3();
+  g.scene.traverse(o => { if (o.isMesh) { const m = new THREE.Mesh(o.geometry.clone().applyMatrix4(o.matrixWorld), o.material.clone()); m.material.metalness = 0; m.material.roughness = .8; grp.add(m); box.expandByObject(m); } });
+  const c = box.getCenter(new THREE.Vector3()), span = box.max.x - box.min.x;
+  for (const m of grp.children) { m.geometry.translate(-c.x, -c.y, -c.z); m.geometry.scale(1 / span, 1 / span, 1 / span); }
+  gaivotaBase = grp;
+}, undefined, (e) => relata('gaivota.glb falhou: ' + e.message));
+function clonaPessoa(kit) {
+  const m = cloneSkinned(kit.rig);
+  kit.rig.matrixWorld.decompose(m.position, m.quaternion, m.scale); m.position.set(0, 0, 0);
+  const inner = new THREE.Group(); inner.add(m);
+  m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.material = o.material.clone(); o.material.metalness = 0; o.material.roughness = .85; } });
+  const mixer = new THREE.AnimationMixer(m); const acts = {};
+  for (const c of kit.clips) { const a = mixer.clipAction(c); acts[c.name] = a; if (ACOES[c.name]?.once) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } }
+  acts.andar.play(); mixer.update(0); inner.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(inner, true); const h = box.max.y - box.min.y, s = kit.alt / h;
+  m.scale.multiplyScalar(s);
+  inner.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(inner, true);
+  m.position.set(-(b2.min.x + b2.max.x) / 2, -b2.min.y, -(b2.min.z + b2.max.z) / 2);
+  return { inner, mixer, acts };
+}
+function criaPatrao() {
+  if (!patraoBase) return null;
+  const m = cloneSkinned(patraoBase); m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; if (o.material) o.material.metalness = 0; } });
+  const g = new THREE.Group(); g.add(m);
+  const mixer0 = new THREE.AnimationMixer(m); const c0 = patraoClips.find(c => c.name.startsWith('bravo')); if (c0) { mixer0.clipAction(c0).play(); mixer0.update(0); }
+  g.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(m, true), s = 1.72 / (box.max.y - box.min.y);
+  m.scale.multiplyScalar(s); g.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(m, true);
+  m.position.set(-(b2.min.x + b2.max.x) / 2, -b2.min.y, -(b2.min.z + b2.max.z) / 2);
+  const mixer = mixer0;
+
+  g.userData.mixer = mixer; scene.add(g);
+  anima((dt) => { if (!g.parent) return false; mixer.update(dt); });
+  return g;
+}
+function criaGaivota() {
+  const g = new THREE.Group(); const flap = { value: 0 };
+  for (const src of gaivotaBase.children) {
+    const mat = src.material.clone();
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uFlap = flap;
+      sh.vertexShader = 'uniform float uFlap;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        { float sx = sign(transformed.x); float ax = abs(transformed.x);
+          float w = smoothstep(.06, .5, ax); float ang = uFlap * w;
+          vec2 p = vec2(ax - .06, transformed.y); float c = cos(ang), s = sin(ang);
+          transformed.x = sx * (.06 + p.x * c - p.y * s); transformed.y = p.x * s + p.y * c; }`);
+    };
+    mat.customProgramCacheKey = () => 'gaivota';
+    g.add(new THREE.Mesh(src.geometry, mat));
+  }
+  g.userData.asas = []; g.userData.flap = flap; g.scale.setScalar(1.7);
+  return g;
+}
+
 // ---------- 🦢 garça
 function criaGarca() {
+  if (gaivotaBase) return criaGaivota();
   const g = new THREE.Group();
   const branco = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: .8 });
   const cinza = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: .8 });
@@ -572,6 +645,7 @@ function eventoGarca() {
       ave.lookAt(ave.position.clone().addScaledVector(lt, lado).add(new THREE.Vector3(0, k > .6 ? .15 : 0, 0)));
       const bate = k > .35 && k < .6 ? Math.sin(t * 22) * .45 : Math.sin(t * 11) * .7;
       for (const [piv, s] of ave.userData.asas) piv.rotation.z = s * bate;
+      if (ave.userData.flap) ave.userData.flap.value = bate;
       if (!soltou && k > .45) {
         soltou = true;
         gota = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xf7f6ef }));
@@ -643,13 +717,19 @@ function eventoPatraoChega() {
       const vel = cam.position.distanceTo(ant) / Math.max(dt, 1e-3);
       for (const w of cam.userData.rodas) w.rotation.x += vel * dt / .48;
       cam.rotation.x = k > .92 && k < 1 ? Math.sin(t * 30) * .01 : 0;
-      if (k >= 1) { res({ cam, f, r }); return false; }
+      if (k >= 1) {
+        // o patrão desce da cabine e fica bravo do lado da porta
+        const pat = criaPatrao();
+        if (pat) { const porta = cam.position.clone().addScaledVector(r, 1.6).addScaledVector(f, 2.2); pat.position.set(porta.x, tio.pos.y, porta.z); pat.rotation.y = Math.atan2(tio.pos.x - porta.x, tio.pos.z - porta.z); tio.caminhao.patrao = pat; }
+        res({ cam, f, r }); return false;
+      }
     });
     tio.caminhao = { cam, f, r };
   });
 }
 async function eventoPatraoEntra() {
   const { cam, f, r } = tio.caminhao;
+  if (tio.caminhao.patrao) { scene.remove(tio.caminhao.patrao); tio.caminhao.patrao = null; } // o patrão sobe de volta
   const porta = cam.position.clone().addScaledVector(r, 1.35).addScaledVector(f, 2.2); porta.y = tio.pos.y;
   trocar('andar', .3); tio.acts.andar.timeScale = 1;
   // vira e anda até a porta da cabine
@@ -691,32 +771,45 @@ function pontoAtras(dist) { // ponto do rastro a "dist" metros atrás do tio + d
 }
 function hashCor(nome) { let h = 0; for (const ch of nome) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
 function criaMorador(p) {
-  if (!npcKit) return null;
-  const { base, clip, srcMat, img, box, h0, passo } = npcKit;
+  if (!turmaKit || !turmaKit.length) return null;
   const h = hashCor(p.nome);
-  const m = cloneSkinned(base);
-  const altura = 1.62 + (h % 25) / 100, s = altura / h0;
-  const mat = srcMat.clone(); mat.map = recolorTex(img, ROUPAS[h % ROUPAS.length], PELES[(h >>> 4) % PELES.length]); mat.metalness = 0; mat.roughness = .9;
-  m.traverse(o => { if (o.isMesh) { o.material = mat; o.frustumCulled = false; } });
-  m.scale.setScalar(s); m.position.y = -box.min.y * s;
-  const holder = new THREE.Group(); holder.add(m);
+  const usados = new Set(turma.map(t => t.k));
+  let k = h % turmaKit.length; for (let i = 0; i < turmaKit.length && usados.has(k); i++) k = (k + 1) % turmaKit.length;
+  const kit = turmaKit[k]; const pe = clonaPessoa(kit);
+  const holder = new THREE.Group(); holder.add(pe.inner);
   const sh = new THREE.Mesh(new THREE.CircleGeometry(.42, 16), new THREE.MeshBasicMaterial({ map: glowTex(), color: 0x000000, transparent: true, opacity: .35, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = .18; holder.add(sh);
+  const cx = criaCaixote(.44 * kit.alt / 1.75); cx.position.set(0, .22 * kit.alt / 1.75, -.12); cx.visible = false; holder.add(cx);
   scene.add(holder);
-  const mixer = new THREE.AnimationMixer(m); const act = mixer.clipAction(clip); act.play(); act.time = (h % 100) / 100 * clip.duration;
   const rot = document.createElement('div'); rot.className = 'morador';
   const im = document.createElement('img'); im.alt = ''; im.src = p.foto || 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#0f5132"/><text x="20" y="27" font-size="20" text-anchor="middle" fill="#fff" font-family="Arial">' + (p.nome || '?')[0].toUpperCase() + '</text></svg>');
   const sp = document.createElement('span'); sp.textContent = '@' + p.nome.slice(0, 16);
   rot.append(im, sp); document.getElementById('palco').appendChild(rot);
+  const fala = document.createElement('div'); fala.className = 'fala-morador'; document.getElementById('palco').appendChild(fala);
   const ini = pontoAtras(8 + turma.length * 1.2);
-  return { nome: p.nome, obj: holder, mixer, act, vel: passo * altura, pos: new THREE.Vector3(ini.x, .16, ini.z), yaw: Math.atan2(ini.dx, ini.dz), rotulo: rot, alt: altura };
+  return { nome: p.nome, k, obj: holder, mixer: pe.mixer, acts: pe.acts, act: pe.acts.andar, vel: (tio.passo || 1.5) * kit.alt / 1.78, pos: new THREE.Vector3(ini.x, .16, ini.z), yaw: Math.atan2(ini.dx, ini.dz), rotulo: rot, fala, caixote: cx, alt: kit.alt, estado: 'andar', resto: 0 };
+}
+// o próprio morador pede um movimento no chat ("dança", "capoeira"...)
+export function moradorAcao(nome, acao) {
+  const mo = turma.find(t => t.nome === nome); if (!mo || mo.estado === 'acao') return;
+  const clip = acao === 'danca' ? 'danca1' : acao; const a = mo.acts[clip], cfg = ACOES[acao]; if (!a || !cfg) return;
+  mo.estado = 'acao'; mo.resto = cfg.dur; mo.acaoAtual = acao;
+  for (const [nm, x] of Object.entries(mo.acts)) if (nm !== clip && x.isRunning()) x.fadeOut(.35);
+  a.reset().setEffectiveWeight(1).fadeIn(.35).play(); a.timeScale = 1;
+  mo.caixote.visible = acao === 'sentar';
+}
+// balãozinho com o que o morador escreveu no chat
+export function moradorFala(nome, texto) {
+  const mo = turma.find(t => t.nome === nome); if (!mo || !texto) return;
+  mo.fala.textContent = texto.length > 70 ? texto.slice(0, 68) + '…' : texto;
+  mo.fala.classList.add('mostra'); mo.falaAte = performance.now() + Math.max(5000, texto.length * 90);
 }
 function tiraMorador(mo) {
-  scene.remove(mo.obj); mo.rotulo.classList.add('sai'); setTimeout(() => mo.rotulo.remove(), 600);
+  scene.remove(mo.obj); mo.rotulo.classList.add('sai'); setTimeout(() => mo.rotulo.remove(), 600); mo.fala.remove();
   mo.obj.traverse(o => { if (o.isMesh) { o.material.map?.dispose(); o.material.dispose(); } });
 }
 let turmaPendente = null;
 export function sincronizaTurma(lista) {
-  if (!npcKit) { turmaPendente = lista; return; }
+  if (!turmaKit) { turmaPendente = lista; return; }
   const nomes = new Set(lista.map(p => p.nome));
   for (let k = turma.length - 1; k >= 0; k--) if (!nomes.has(turma[k].nome)) { tiraMorador(turma[k]); turma.splice(k, 1); }
   for (const p of lista) if (!turma.some(t => t.nome === p.nome)) { const mo = criaMorador(p); if (mo) turma.push(mo); }
@@ -725,7 +818,7 @@ export function sincronizaTurma(lista) {
 }
 const _lv = new THREE.Vector3();
 function atualizaTurma(dt) {
-  if (turmaPendente && npcKit) { const l = turmaPendente; turmaPendente = null; sincronizaTurma(l); }
+  if (turmaPendente && turmaKit) { const l = turmaPendente; turmaPendente = null; sincronizaTurma(l); }
   const n = turma.length; if (!n) return;
   const parado = tio.estado !== 'andar';
   for (let i = 0; i < n; i++) {
@@ -735,11 +828,15 @@ function atualizaTurma(dt) {
     const lx = p.dz, lz = -p.dx; // perpendicular ao caminho
     const tx = p.x + lx * lado * .62, tz = p.z + lz * lado * .62;
     const dx = tx - mo.pos.x, dz = tz - mo.pos.z, dist = Math.hypot(dx, dz);
-    const v = parado && dist < .6 ? 0 : Math.min(mo.vel * (dist > 2 ? 1.6 : 1), dist / Math.max(dt, 1e-3) * .9);
+    let v = parado && dist < .6 ? 0 : Math.min(mo.vel * (dist > 2 ? 1.6 : 1), dist / Math.max(dt, 1e-3) * .9);
+    if (mo.estado === 'acao') {
+      v = 0;
+      if ((mo.resto -= dt) <= 0) { mo.estado = 'andar'; const cur = mo.acts[mo.acaoAtual === 'danca' ? 'danca1' : mo.acaoAtual]; cur && cur.fadeOut(.45); mo.act.reset().setEffectiveWeight(1).fadeIn(.45).play(); setTimeout(() => { mo.caixote.visible = false; }, 450); }
+    }
     if (dist > .02) { mo.pos.x += dx / dist * v * dt; mo.pos.z += dz / dist * v * dt; }
-    const alvoYaw = v > .15 ? Math.atan2(dx, dz) : Math.atan2(tio.pos.x - mo.pos.x, tio.pos.z - mo.pos.z);
+    const alvoYaw = mo.estado === 'acao' ? mo.yaw : v > .15 ? Math.atan2(dx, dz) : Math.atan2(tio.pos.x - mo.pos.x, tio.pos.z - mo.pos.z);
     mo.yaw = lerpAng(mo.yaw, alvoYaw, Math.min(1, dt * 5));
-    mo.act.timeScale = Math.min(1.6, v / mo.vel);
+    if (mo.estado === 'andar') mo.act.timeScale = Math.min(1.6, v / mo.vel);
     mo.mixer.update(dt);
     mo.obj.position.copy(mo.pos); mo.obj.rotation.y = mo.yaw;
     const perto = Math.hypot(mo.pos.x - camera.position.x, mo.pos.z - camera.position.z) < 1.6;
@@ -751,11 +848,20 @@ function atualizaTurma(dt) {
     if (vis) {
       const dc = Math.hypot(mo.pos.x - camera.position.x, mo.pos.z - camera.position.z), esc = Math.max(.7, Math.min(1.15, 6.5 / dc));
       mo.rotulo.style.zIndex = String(100 - Math.round(dc));
-      mo.rotulo.style.transform = `translate(${Math.round((_lv.x * .5 + .5) * SW)}px, ${Math.round((-_lv.y * .5 + .5) * SH)}px) translate(-50%, -100%) scale(${esc.toFixed(2)})`;
-    }
+      const tr = `translate(${Math.round((_lv.x * .5 + .5) * SW)}px, ${Math.round((-_lv.y * .5 + .5) * SH)}px) translate(-50%, -100%) scale(${esc.toFixed(2)})`;
+      mo.rotulo.style.transform = tr;
+      if (mo.falaAte && performance.now() < mo.falaAte) {
+        if (mo.fala.style.display !== 'block') { mo.fala.style.display = 'block'; mo.falaW = mo.fala.offsetWidth; mo.falaH = mo.fala.offsetHeight; }
+        const px = (_lv.x * .5 + .5) * SW, py = (-_lv.y * .5 + .5) * SH - mo.rotulo.offsetHeight * esc - 6;
+        const fx = Math.max(mo.falaW / 2 + 4, Math.min(SW - mo.falaW / 2 - 4, px)), fy = Math.max(mo.falaH + 4, py);
+        mo.fala.style.zIndex = String(200 - Math.round(dc));
+        mo.fala.style.transform = `translate(${Math.round(fx - mo.falaW / 2)}px, ${Math.round(fy - mo.falaH)}px)`;
+      }
+      else if (mo.fala.style.display !== 'none') { mo.fala.style.display = 'none'; mo.falaAte = 0; }
+    } else mo.fala.style.display = 'none';
   }
 }
-window.__turma = sincronizaTurma; window.__manchas = manchas;
+window.__criaPatrao = () => criaPatrao(); window.__turma = sincronizaTurma; window.__mAcao = moradorAcao; window.__mFala = moradorFala; window.__manchas = manchas;
 window.__evento = (ev) => receberFala({ nome: 'teste', foto: '', pergunta: '🎁 teste', resposta: ev === 'patrao' ? 'Não acredito que você chamou meu patrão!' : 'Ah, como você faz uma coisa dessas?', resposta2: ev === 'patrao' ? 'Hoje é minha folga!' : null, tipo: 'presente', evento: ev });
 
 // ---------------- loop
@@ -904,6 +1010,10 @@ function botoesTeste() {
   bt('🦢 Garça', pede('garca', () => receberFala({ nome: 'teste_garca', foto: '', pergunta: '🎁 Finger Heart', resposta: 'Ah, como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda!', tipo: 'presente', evento: 'garca' })));
   bt('🚚 Patrão', pede('patrao', () => receberFala({ nome: 'teste_patrao', foto: '', pergunta: '🎁 Mini Dino', resposta: 'Não acredito que você chamou meu patrão! Eu não tenho paz!', resposta2: 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!', tipo: 'presente', evento: 'patrao' })));
   bt('🐹 Entrar no bairro', pede('bairro', () => { nTeste++; const lista = turma.map(m => ({ nome: m.nome, foto: '' })); lista.push({ nome: 'morador_' + nTeste, foto: '' }); while (lista.length > 10) lista.shift(); sincronizaTurma(lista); }));
+  const ultimo = () => turma[turma.length - 1]?.nome;
+  const morador = (texto, acao) => () => { const n = ultimo(); if (!n) return; if (window.__sock && window.__sock.connected) window.__sock.emit('testeMorador', { nome: n, texto }); else { moradorFala(n, texto); if (acao) moradorAcao(n, acao); } };
+  bt('💬 Morador fala', morador('Oi tio, tô aqui andando com você!'));
+  bt('💃 Morador dança', morador('dança aí, eu também vou dançar!', 'danca'));
   bt('🧹 Limpar turma', () => sincronizaTurma([]));
   document.getElementById('palco').appendChild(box);
 }
@@ -923,6 +1033,8 @@ export function iniciar(cfg) {
   sock.on('fala', (f) => { f.onDone = () => sock.emit('tocou', f.id); receberFala(f); });
   sock.on('seguiu', novoSeguidor);
   sock.on('turma', sincronizaTurma);
+  sock.on('moradorAcao', (d) => moradorAcao(d.nome, d.acao));
+  sock.on('moradorFala', (d) => moradorFala(d.nome, d.texto));
   sock.on('disconnect', () => setStatus('Servidor desconectado, tentando de novo…'));
   window.__sock = sock;
 }
