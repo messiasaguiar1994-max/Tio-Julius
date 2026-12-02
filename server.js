@@ -128,6 +128,7 @@ async function respostaIA(nome, texto, tipo, it = {}) {
     const sem = m && /obrigad|valeu/i.test(m[0]) && m[0].trim().split(/\s+/).length <= 7 ? t.slice(m[0].length) : t;
     return it.abertura + ' ' + (sem || t);
   };
+  if (tipo === 'comentario' && sessao.garca && Date.now() - sessao.garca.t < 40e3) pedido += `\n(Agora a sua farda está suja de cocô de garça: foi ${sessao.garca.nome}, um seguidor, que mandou uma garça te sujar. Se perguntarem o que é isso branco na roupa, a sujeira ou a mancha, explique isso com indignação de pão-duro.)`;
   if (sessao.aberturas.some(k => k !== '-')) pedido += `\nNão comece com estes lamentos, que você acabou de usar: ${sessao.aberturas.filter(k => k !== '-').map(k => '"' + k + '"').join(', ')}.`;
   if (OPENAI_API_KEY) {
     for (const model of [...new Set([OPENAI_MODEL, 'gpt-4o-mini', 'gpt-4.1-mini', 'gpt-5-mini'])]) {
@@ -416,7 +417,7 @@ const TURMA_MAX = 10;
 function pedidoEvento(n, it) {
   const recentes = (sessao.eventosFalas[it.evento] || []).join(' | ') || 'nenhuma';
   if (it.evento === 'garca') return `Uma garça acabou de passar voando e fez cocô bem na sua farda (o seu uniforme de trabalho), e foi ${n} quem mandou a garça (com um presente). Reaja com RAIVA de verdade, falando direto com ${n} pelo nome, reclamando do prejuízo de ter que limpar a farda (sabão, água, amaciante, lavar à mão, conta de água, tempo de folga perdido...) com um exagero de pão-duro. Exemplo do estilo (não copie): "Ah, ${n}, como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda... sabe quanto custa o sabão?". Uma ou duas frases, até 30 palavras. Não agradeça. Seja original e NÃO repita nem imite estas reclamações recentes: ${recentes}`;
-  if (it.evento === 'patrao') return `Responda em DUAS partes separadas por "||" (exatamente duas barras). PARTE 1 (até 25 palavras): o caminhão de jornal do seu PATRÃO acabou de parar do seu lado pra te levar de volta ao trabalho no seu descanso, e foi ${n} quem chamou o patrão (com um presente): reclame com raiva, falando direto com ${n} (ex.: "Não acredito que você chamou meu patrão, ${n}! Não posso descansar cinco minutos que já me botam pra trabalhar, eu não tenho paz!"). PARTE 2 (até 20 palavras): você acabou de pular do caminhão e fugir: diga, ainda bravo, que hoje é sua folga e que não inventem de te colocar pra trabalhar. Não agradeça. Seja original e NÃO repita nem imite estas falas recentes: ${recentes}`;
+  if (it.evento === 'patrao') return `Responda em DUAS partes separadas por "||" (exatamente duas barras). PARTE 1 (até 25 palavras): o caminhão de jornal do seu PATRÃO acabou de parar do seu lado pra te levar de volta ao trabalho no seu descanso, e foi ${n} quem chamou o patrão (com um presente): COMECE pelo nome da pessoa e reclame com raiva, falando direto com ela (ex.: "${n}, você inventa de chamar meu patrão?! Sai fora, eu não vou nada! Não posso descansar cinco minutos que já me botam pra trabalhar!"). PARTE 2 (até 20 palavras): você acabou de pular do caminhão e fugir: diga, ainda bravo, que hoje é sua folga e que não inventem de te colocar pra trabalhar. Não agradeça. Seja original e NÃO repita nem imite estas falas recentes: ${recentes}`;
   return `${n} mandou ${it.texto} e por isso agora ENTROU no bairro: vai andar do seu lado pela rua pelo resto da live. Dê as boas-vindas a ${n} como novo companheiro de caminhada, de um jeito pão-duro engraçado (ex.: as regras de quem anda com o tio: cada um paga o próprio lanche, não pode pisar em poça pra não gastar a sola, ninguém pede água na casa dele...). Uma ou duas frases, até 30 palavras. Não repita estas boas-vindas recentes: ${recentes}`;
 }
 const EVENTO_PRONTO = {
@@ -634,6 +635,7 @@ async function processa() {
       const lista = sessao.eventosFalas[it.evento] = sessao.eventosFalas[it.evento] || [];
       lista.push((resposta + ' ' + (resposta2 || '')).trim().slice(0, 160)); if (lista.length > 8) lista.shift();
       if (it.evento === 'bairro') entraNaTurma(it.nome, it.foto);
+      if (it.evento === 'garca') sessao.garca = { nome: limpaNome(it.nome), t: Date.now() };
       console.log('Evento de presente:', it.evento, 'por', it.nome);
     }
     let audio2 = null;
@@ -799,6 +801,12 @@ io.on('connection', (s) => {
     } else if (usuario) conectar(usuario.replace(/^@/, '').trim());
   });
   s.on('log', (t) => console.log('Tela do jogo:', String(t).slice(0, 200)));
+  s.on('testeEvento', (ev) => {
+    if (live || !testeTimer || !['garca', 'patrao', 'bairro'].includes(ev)) return; // só no modo teste
+    const nome = 'teste_' + ev, texto = ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : 'Capybara';
+    const it = { tipo: 'presente', nome: ev === 'bairro' ? 'morador_' + (++testeK) : nome, foto: '', texto, qtd: 1, tamanho: 'pequeno', evento: ev };
+    sessao.fila.unshift(it); processa();
+  });
   s.on('tocou', () => { sessao.pendentes = Math.max(0, sessao.pendentes - 1); sessao.ultimoTocou = Date.now(); processa(); });
 });
 

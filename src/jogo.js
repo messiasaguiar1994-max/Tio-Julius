@@ -429,10 +429,9 @@ async function falarAudio(texto, audioUrl) {
   }
   if (!tocou && !audioUrl && 'speechSynthesis' in window) {
     const u = new SpeechSynthesisUtterance(texto); u.lang = 'pt-BR'; u.rate = 1.02; u.pitch = .8;
-    const v = speechSynthesis.getVoices().find(v => /pt[-_]BR/i.test(v.lang) && /male|antonio|daniel|ricardo|homem/i.test(v.name)) || speechSynthesis.getVoices().find(v => /pt/i.test(v.lang));
-    if (v) u.voice = v;
-    u.onend = () => fim(); u.onerror = () => fim();
-    speechSynthesis.speak(u); tocou = true;
+    const v = speechSynthesis.getVoices().find(v => /pt[-_]BR/i.test(v.lang) && /\bmale|antonio|daniel|ricardo|homem|masculin/i.test(v.name) && !/female|feminin|maria|francisca|luciana|helo/i.test(v.name));
+    if (v) { u.voice = v; u.onend = () => fim(); u.onerror = () => fim(); speechSynthesis.speak(u); tocou = true; }
+    else relata('sem áudio para esta fala (e sem voz masculina no navegador): só o texto');
   }
   // texto aparecendo junto com a fala
   const t0 = performance.now();
@@ -553,7 +552,7 @@ function sujaFarda() {
   scene.add(m); (tio.peito || tio.obj).attach(m);
   manchas.push(m);
   while (manchas.length > 4) { const v = manchas.shift(); v.parent && v.parent.remove(v); }
-  setTimeout(() => { const i = manchas.indexOf(m); if (i >= 0) { manchas.splice(i, 1); m.parent && m.parent.remove(m); } }, 120000); // a farda "seca" depois de 2 min
+  setTimeout(() => { const i = manchas.indexOf(m); if (i >= 0) { manchas.splice(i, 1); m.parent && m.parent.remove(m); } }, 20000); // a mancha some depois de 20 s
 }
 function eventoGarca() {
   return new Promise(res => {
@@ -901,9 +900,10 @@ function botoesTeste() {
   if (document.getElementById('testes')) return;
   const box = document.createElement('div'); box.id = 'testes';
   const bt = (txt, fn) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = fn; box.appendChild(b); };
-  bt('🦢 Garça', () => receberFala({ nome: 'teste_garca', foto: '', pergunta: '🎁 Finger Heart', resposta: 'Ah, como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda!', tipo: 'presente', evento: 'garca' }));
-  bt('🚚 Patrão', () => receberFala({ nome: 'teste_patrao', foto: '', pergunta: '🎁 Mini Dino', resposta: 'Não acredito que você chamou meu patrão! Eu não tenho paz!', resposta2: 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!', tipo: 'presente', evento: 'patrao' }));
-  bt('🐹 Entrar no bairro', () => { nTeste++; const lista = turma.map(m => ({ nome: m.nome, foto: '' })); lista.push({ nome: 'morador_' + nTeste, foto: '' }); while (lista.length > 10) lista.shift(); sincronizaTurma(lista); });
+  const pede = (ev, local) => () => { if (window.__sock && window.__sock.connected) window.__sock.emit('testeEvento', ev); else local(); };
+  bt('🦢 Garça', pede('garca', () => receberFala({ nome: 'teste_garca', foto: '', pergunta: '🎁 Finger Heart', resposta: 'Ah, como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda!', tipo: 'presente', evento: 'garca' })));
+  bt('🚚 Patrão', pede('patrao', () => receberFala({ nome: 'teste_patrao', foto: '', pergunta: '🎁 Mini Dino', resposta: 'Não acredito que você chamou meu patrão! Eu não tenho paz!', resposta2: 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!', tipo: 'presente', evento: 'patrao' })));
+  bt('🐹 Entrar no bairro', pede('bairro', () => { nTeste++; const lista = turma.map(m => ({ nome: m.nome, foto: '' })); lista.push({ nome: 'morador_' + nTeste, foto: '' }); while (lista.length > 10) lista.shift(); sincronizaTurma(lista); }));
   bt('🧹 Limpar turma', () => sincronizaTurma([]));
   document.getElementById('palco').appendChild(box);
 }
