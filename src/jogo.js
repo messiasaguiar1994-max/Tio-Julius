@@ -402,7 +402,9 @@ async function amplifica() {
 // efeitos sonoros curtos (garça chegando, peido) — tocados pelo Web Audio, com o mesmo volume da voz
 const EFEITOS = { garca: 'sons/garca.mp3', peido: 'sons/peido.mp3', freio: 'sons/freio.mp3', patrao: 'sons/patrao.mp3' }, efBuf = {}, efRaw = {};
 for (const [k, u] of Object.entries(EFEITOS)) efRaw[k] = fetch(u).then(r => r.arrayBuffer()).catch(() => null); // já baixa os sons no começo
+let temVoz = true, somDaFala = true; // temVoz: esta tela é a que fala (o servidor escolhe uma só)
 async function efeito(nome, vol = 1) {
+  if (!somDaFala) return;
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     if (actx.state !== 'running') { try { await Promise.race([actx.resume(), new Promise(r => setTimeout(r, 300))]); } catch { } }
@@ -422,6 +424,8 @@ async function falarAudio(texto, audioUrl) {
   let fim;
   const done = new Promise(res => fim = res);
   let tocou = false;
+  const mudo = !somDaFala; // tela sem voz: só mostra o texto (evita eco com a tela do OBS)
+  if (mudo) audioUrl = null;
   if (audioUrl) {
     // 1º jeito: elemento de áudio
     try {
@@ -445,7 +449,7 @@ async function falarAudio(texto, audioUrl) {
       } catch (e) { relata('áudio 2 falhou: ' + (e && (e.name + ' ' + e.message))); }
     }
   }
-  if (!tocou && !audioUrl && 'speechSynthesis' in window) {
+  if (!tocou && !audioUrl && !mudo && 'speechSynthesis' in window) {
     const u = new SpeechSynthesisUtterance(texto); u.lang = 'pt-BR'; u.rate = 1.02; u.pitch = .8;
     const v = speechSynthesis.getVoices().find(v => /pt[-_]BR/i.test(v.lang) && /\bmale|antonio|daniel|ricardo|homem|masculin/i.test(v.name) && !/female|feminin|maria|francisca|luciana|helo/i.test(v.name));
     if (v) { u.voice = v; u.onend = () => fim(); u.onerror = () => fim(); speechSynthesis.speak(u); tocou = true; }
@@ -461,8 +465,9 @@ async function falarAudio(texto, audioUrl) {
   await Promise.race([Promise.all([done, minimo]), limite]);
   bResp.textContent = texto;
 }
-export function receberFala(f) { fila.push(f); tocarProxima(); }
-function receberFalaJa(f) { fila.unshift(f); tocarProxima(); } // teste: passa na frente
+const falasVistas = new Set(); // a mesma fala nunca toca duas vezes nesta tela
+export function receberFala(f) { if (f.id) { if (falasVistas.has(f.id)) return; falasVistas.add(f.id); if (falasVistas.size > 300) falasVistas.clear(); } fila.push(f); tocarProxima(); }
+function receberFalaJa(f) { f.forcaSom = true; fila.unshift(f); tocarProxima(); } // teste: passa na frente
 async function tocarProxima() {
   if (tocando || !fila.length) return;
   tocando = true;
@@ -477,6 +482,7 @@ async function tocarProxima() {
   balao.classList.toggle('vip', !!f.vip);
   if (comBalao) { balao.style.display = 'block'; bw = 0; balao.classList.remove('sai'); void balao.offsetWidth; balao.classList.add('entra'); }
   tio.falando = true; camForce = tio.estado === 'acao' ? null : 'frente';
+  somDaFala = temVoz || !!f.forcaSom;
   aplaudindo = f.tipo === 'presente';
   if (f.turma) sincronizaTurma(f.turma);
   try {
@@ -514,10 +520,17 @@ function atualizaAnimadores(dt) { for (let k = animadores.length - 1; k >= 0; k-
 const espera = (s) => new Promise(r => setTimeout(r, s * 1000));
 const lerpAng = (a, b, k) => { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * k; };
 const suave = (k) => k * k * (3 - 2 * k);
-function eixosTio() { // f = para onde ele anda (eixo da rua), r = lado da calçada (rua fica em -r)
-  // direção para onde ele está virado, encaixada no eixo da rua mais próximo
-  const sx = Math.sin(tio.yaw), sz = Math.cos(tio.yaw);
-  const f = Math.abs(sx) > Math.abs(sz) ? new THREE.Vector3(Math.sign(sx), 0, 0) : new THREE.Vector3(0, 0, Math.sign(sz));
+function eixosTio() { // f = sentido do caminhão na rua, r = lado da calçada (a rua fica em -r)
+  // usa a POSIÇÃO do tio para achar a rua (antes usava só para onde ele estava virado,
+  // e se ele estivesse de lado ou virando numa esquina o caminhão vinha atravessado ou de ré)
+  const off = (v) => { const l = ((v - nodePos(0)) % P + P) % P; return l < P / 2 ? l : l - P; }; // distância até o meio da rua mais perto
+  const ox = off(tio.pos.x), oz = off(tio.pos.z);
+  const okX = Math.abs(ox) > 2.5 && Math.abs(ox) < 8.5, okZ = Math.abs(oz) > 2.5 && Math.abs(oz) < 8.5;
+  let aoLongoZ; // a rua corre no eixo Z (o tio está ao lado de uma rua de x constante)
+  if (okX && !okZ) aoLongoZ = true; else if (okZ && !okX) aoLongoZ = false;
+  else aoLongoZ = Math.abs(Math.cos(tio.yaw)) >= Math.abs(Math.sin(tio.yaw)); // na esquina: segue para onde ele olha
+  // o caminhão anda com a calçada do lado direito (porta do motorista do lado da calçada)
+  const f = aoLongoZ ? new THREE.Vector3(0, 0, -Math.sign(ox || 1)) : new THREE.Vector3(Math.sign(oz || 1), 0, 0);
   const r = new THREE.Vector3(-f.z, 0, f.x); // calçada fica em +r, a rua em -r
   return { f, r };
 }
@@ -1182,6 +1195,7 @@ export function iniciar(cfg) {
   sock.on('status', (s) => setStatus(s.texto, s.ok));
   sock.on('fala', (f) => { f.onDone = () => sock.emit('tocou', f.id); receberFala(f); });
   sock.on('seguiu', novoSeguidor);
+  sock.on('papel', (p) => { temVoz = !!p.voz; if (!temVoz) setStatus('Esta tela está sem voz (a voz sai só na tela do OBS)', true); });
   sock.on('turma', sincronizaTurma);
   sock.on('moradorAcao', (d) => moradorAcao(d.nome, d.acao));
   sock.on('moradorFala', (d) => moradorFala(d.nome, d.texto));

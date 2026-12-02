@@ -728,6 +728,18 @@ function comentarioOk(nome, texto) {
 }
 
 // ---------------- TikTok
+// o TikTok às vezes entrega a mesma mensagem duas vezes (ex.: o mesmo presente): guarda as já vistas por 2 minutos
+const vistosTT = new Map();
+function repetido(d, tipo) {
+  const u = d.user?.userId || d.user?.uniqueId || '';
+  const id = d.common?.msgId && String(d.common.msgId) !== '0' ? tipo + ':' + d.common.msgId : null;
+  const chave2 = tipo === 'gift' ? 'gift:' + u + ':' + (d.giftId || '') + ':' + (d.groupId || d.logId || '') + ':' + (d.repeatCount || 1) : null;
+  const agora = Date.now();
+  if ((id && vistosTT.has(id)) || (chave2 && d.groupId && String(d.groupId) !== '0' && vistosTT.has(chave2))) return true;
+  if (id) vistosTT.set(id, agora); if (chave2) vistosTT.set(chave2, agora);
+  if (vistosTT.size > 2000) for (const [k, t] of vistosTT) if (agora - t > 120e3) vistosTT.delete(k);
+  return false;
+}
 let live = null, liveUser = '', ultimoEvento = Date.now(), reconTimer = null;
 // reconecta do zero (a live acabou, caiu ou ficou muda); se a live ainda não abriu, conectar() tenta de novo a cada 30 s
 function reconectar(motivo, espera = 15000) {
@@ -739,16 +751,24 @@ function reconectar(motivo, espera = 15000) {
 }
 // vigia: se a live ficou 3 min sem nenhum sinal (nem contagem de espectadores), reconecta
 setInterval(() => { if (live && liveUser && io.engine.clientsCount && Date.now() - ultimoEvento > 180e3) reconectar('3 min sem sinal da live', 1000); }, 30000);
+// UMA conexão por vez: antes, cada tentativa que falhava criava a sua própria repetição a cada 30 s,
+// e elas se multiplicavam; quando a live abria, 2 ou 3 conexões entravam juntas e cada presente chegava repetido
+let conexGen = 0, retryTimer = null, conectandoUser = '';
 async function conectar(usuario) {
   if (!usuario) return;
   // já conectado nessa conta e recebendo eventos? então não precisa reconectar
   if (live && liveUser === usuario && Date.now() - ultimoEvento < 90e3) return;
+  if (conectandoUser === usuario) return; // já tem uma tentativa em andamento
+  clearTimeout(retryTimer); retryTimer = null;
+  const gen = ++conexGen;
   try { live?.disconnect(); } catch { }
-  liveUser = usuario;
+  liveUser = usuario; conectandoUser = usuario;
   const opts = { processInitialData: false };
   if (EULER_API_KEY) opts.signApiKey = EULER_API_KEY;
   live = new TikTokLiveConnection(usuario, opts);
+  const esta = live; // eventos de uma conexão antiga (que não fechou direito) não contam
   live.on(WebcastEvent.CHAT, (d) => {
+    if (live !== esta || repetido(d, 'chat')) return;
     const nome = nomeDe(d);
     const texto = (d.content ?? d.comment ?? '').trim();
     console.log('Comentário:', nome, '→', texto);
@@ -759,8 +779,10 @@ async function conectar(usuario) {
     enfileira(itemComentario(nome, foto(d.user), texto));
   });
   live.on(WebcastEvent.GIFT, (d) => {
+    if (live !== esta) return;
     const tipoP = d.giftType ?? d.giftDetails?.giftType ?? d.gift?.type;
     if (tipoP === 1 && !d.repeatEnd) return; // sequência ainda em andamento
+    if (repetido(d, 'gift')) { console.log('  (presente repetido pelo TikTok: ignorado)'); return; }
     const nome = nomeDe(d);
     const giftName = d.giftDetails?.giftName || d.gift?.name || d.extendedGiftInfo?.name || 'presente';
     console.log('Presente:', nome, '→', giftName);
@@ -777,11 +799,13 @@ async function conectar(usuario) {
     enfileira({ tipo: 'presente', nome, arroba: d.user?.uniqueId || '', foto: foto(d.user), texto: giftName + (qtd > 1 ? ' x' + qtd : ''), valioso: valor >= 99, qtd, tamanho: evento ? 'pequeno' : tamanho, top, evento }, true);
   });
   live.on(WebcastEvent.FOLLOW, (d) => {
+    if (live !== esta || repetido(d, 'follow')) return;
     const nome = nomeDe(d); if (!nome) return;
     console.log('Seguiu:', nome);
     io.emit('seguiu', { nome, foto: foto(d.user) });
   });
   live.on(WebcastEvent.MEMBER, (d) => {
+    if (live !== esta) return;
     if (Date.now() - sessao.ultimaChegada < 60000 || sessao.fila.length) return;
     const nome = nomeDe(d); if (!nome) return;
     sessao.ultimaChegada = Date.now();
@@ -789,19 +813,23 @@ async function conectar(usuario) {
   });
   const sinal = () => { ultimoEvento = Date.now(); };
   for (const ev of [WebcastEvent.CHAT, WebcastEvent.GIFT, WebcastEvent.MEMBER, WebcastEvent.LIKE, WebcastEvent.ROOM_USER, WebcastEvent.FOLLOW, WebcastEvent.SOCIAL]) if (ev) live.on(ev, sinal);
-  const esta = live; // eventos de uma conexão antiga não mexem na nova
   live.on(WebcastEvent.STREAM_END, () => { if (live !== esta) return; console.log('A live terminou'); sessao.turma = []; io.emit('turma', []); reconectar('a live terminou', 20000); });
   live.on(ControlEvent.DISCONNECTED, () => { if (live !== esta) return; console.log('Desconectado da live'); reconectar('conexão caiu', 20000); });
   try {
     const st = await live.connect();
+    conectandoUser = '';
+    if (gen !== conexGen) { try { esta.disconnect(); } catch { } return; } // apareceu uma conexão mais nova: esta sai
     io.emit('status', { texto: `Conectado na live de @${usuario}`, ok: true });
     ultimoEvento = Date.now();
     console.log('Conectado na live', usuario, st?.roomId);
   } catch (e) {
+    conectandoUser = '';
+    try { esta.disconnect(); } catch { }
+    if (gen !== conexGen) return; // uma tentativa mais nova já assumiu
     console.log('Erro ao conectar:', e.message);
     io.emit('status', { texto: `Não consegui conectar em @${usuario} (a live está aberta?). Tentando de novo em 30 s…` });
     live = null; const u = usuario; liveUser = '';
-    setTimeout(() => conectar(u), 30000);
+    retryTimer = setTimeout(() => { retryTimer = null; conectar(u); }, 30000);
   }
 }
 
@@ -811,8 +839,20 @@ const TESTE = [
   ['carlos.ff', 'Dança aí tio!'], ['ana_paula', 'Boa noite tio, tudo bem?'], ['rafa_gamer', 'Tio, qual sua comida favorita?'],
 ];
 let testeTimer = null, testeK = 0;
+// só UMA tela fala em voz alta (a do OBS); as outras (ex.: o jogo aberto no Chrome) ficam mudas.
+// Antes, com o jogo aberto no OBS e no Chrome, a voz tocava duas vezes e saía com eco na live
+let telaVoz = null;
+function defineVoz(id) { telaVoz = id; for (const [sid, so] of io.sockets.sockets) so.emit('papel', { voz: sid === telaVoz }); if (id) console.log('Tela com voz:', id, '| telas abertas:', io.engine.clientsCount); }
 io.on('connection', (s) => {
+  s.on('disconnect', () => {
+    if (telaVoz !== s.id) return;
+    const outra = [...io.sockets.sockets.values()].find(x => x.id !== s.id && x.data.iniciou && !x.data.teste) || [...io.sockets.sockets.values()].find(x => x.id !== s.id && x.data.iniciou);
+    defineVoz(outra ? outra.id : null);
+  });
   s.on('iniciar', ({ usuario, voz, teste }) => {
+    s.data.iniciou = true; s.data.teste = !!teste;
+    const vozAtual = telaVoz && io.sockets.sockets.get(telaVoz);
+    if (!teste || !vozAtual || (vozAtual.data.teste && !teste)) defineVoz(s.id); else s.emit('papel', { voz: false });
     s.emit('turma', sessao.turma);
     if (voz) sessao.voz = voz.trim();
     s.emit('status', { texto: `Voz: ${sessao.voz && FISH_API_KEY ? 'Fish Audio' : 'Microsoft (grátis)'} · Respostas: ${OPENAI_API_KEY ? 'OpenAI' : GEMINI_API_KEY ? 'Gemini' : 'frases prontas'}`, ok: true });
@@ -849,7 +889,9 @@ io.on('connection', (s) => {
       cb({ id: randomUUID(), nome, foto: '', pergunta: '🎁 ' + texto, resposta, resposta2, audio, audio2, tipo: 'presente', evento: ev });
     } catch (e) { cb({ erro: e.message }); }
   });
-  s.on('tocou', () => { sessao.pendentes = Math.max(0, sessao.pendentes - 1); sessao.ultimoTocou = Date.now(); processa(); });
+  s.on('tocou', () => {
+    if (telaVoz && s.id !== telaVoz) return; // só a tela que fala conta
+    sessao.pendentes = Math.max(0, sessao.pendentes - 1); sessao.ultimoTocou = Date.now(); processa(); });
 });
 
 http.listen(PORT, () => console.log('Tio Julius no ar na porta', PORT));
