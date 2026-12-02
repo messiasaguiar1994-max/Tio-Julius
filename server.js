@@ -116,6 +116,7 @@ async function respostaIA(nome, texto, tipo, it = {}) {
             ? ' (Você acabou de dançar faz pouco tempo: diga que precisa recuperar o fôlego e economizar a sola do sapato, e que daqui a pouco dança de novo. NUNCA mencione presentes.)'
             : ' (Você NÃO vai dançar agora: dê uma desculpa no seu jeito aflito, ligada a cansaço, sola de sapato gasta ou contas. NUNCA mencione presentes, rosas ou o que a pessoa poderia fazer para você dançar.)')
           : DESC_ACAO[it.acao] ? ` (${DESC_ACAO[it.acao]}. Sua fala tem que combinar com esse movimento.)` : (it.podeAcao ? ` Movimentos: se, e só se, o comentário combinar MUITO com um destes movimentos, coloque no FINAL da resposta UMA etiqueta entre colchetes, e a sua fala tem que combinar com o movimento: [capoeira] quando falarem de perigo, briga, ladrão, luta, valentão ou bairro perigoso (ex.: "Que perigoso nada, eu sei lutar capoeira!"); [sentar] quando falarem de cansaço, de andar demais, de descanso ou de sentar (ex.: "Você tem razão, melhor fazer uma pausa pra recuperar as energias antes do segundo turno."); [alongar] quando falarem de academia, exercício, preguiça, dor nas costas ou acordar cedo; [bravo] quando você ficar indignado de verdade com um preço absurdo, uma conta altíssima ou alguém pedindo dinheiro; [flutuar] quando falarem de mágica, milagre, voar ou paz (ex.: o dinheiro que some por mágica). Na maioria das respostas NÃO use etiqueta nenhuma.` : ''));
+  if (tipo === 'presente' && it.evento) pedido = pedidoEvento(limpaNome(nome), it);
   const comAbertura = (t) => {
     if (tipo !== 'presente' || !it.abertura) return t;
     t = t.replace(/^["“]|["”]$/g, '').trim();
@@ -132,7 +133,7 @@ async function respostaIA(nome, texto, tipo, it = {}) {
     for (const model of [...new Set([OPENAI_MODEL, 'gpt-4o-mini', 'gpt-4.1-mini', 'gpt-5-mini'])]) {
       try {
         const body = { model, messages: [{ role: 'system', content: PERSONA }, { role: 'user', content: pedido }] };
-        if (/^gpt-5/.test(model)) body.max_completion_tokens = it.historia ? 700 : 400; else { body.max_tokens = it.historia ? 320 : 150; body.temperature = .9; }
+        if (/^gpt-5/.test(model)) body.max_completion_tokens = it.historia ? 700 : 400; else { body.max_tokens = it.historia ? 320 : it.evento ? 200 : 150; body.temperature = .9; }
         const r = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST', headers: { Authorization: `Bearer ${OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
           body: JSON.stringify(body), signal: AbortSignal.timeout(12000),
@@ -156,6 +157,7 @@ async function respostaIA(nome, texto, tipo, it = {}) {
     } catch (e) { console.log('Erro Gemini:', e.message); }
   }
   // sem IA: conta a história da biblioteca do jeito que está escrita (sem o "obrigado" do começo, a abertura já agradece)
+  if (tipo === 'presente' && it.evento) { const t = eventoPronto(limpaNome(nome), it); return Array.isArray(t) ? t.join(' || ') : t; }
   if (tipo === 'presente' && it.historia?.texto) return it.abertura + ' ' + it.historia.texto.replace(/^[^.!?]*(obrigad|valeu)[^.!?]*[.!?]\s*/i, '');
   return frasePronta(nome, texto, tipo);
 }
@@ -407,6 +409,40 @@ function recusaSalve(nome) {
   if (!baralhoSalve.length) baralhoSalve = RECUSA_SALVE.map((_, k) => k).sort(() => Math.random() - .5);
   return RECUSA_SALVE[baralhoSalve.pop()](limpaNome(nome));
 }
+// ---------- presentes com evento no jogo (pelo valor de UMA unidade do presente)
+// 1-4 moedas: agradecimento normal | 5-9: garça faz cocô na farda | 10-29: caminhão do patrão | 30+: entra no bairro (anda junto)
+function eventoDoPresente(moedas) { return moedas >= 30 ? 'bairro' : moedas >= 10 ? 'patrao' : moedas >= 5 ? 'garca' : null; }
+const TURMA_MAX = 10;
+function pedidoEvento(n, it) {
+  const recentes = (sessao.eventosFalas[it.evento] || []).join(' | ') || 'nenhuma';
+  if (it.evento === 'garca') return `Uma garça acabou de passar voando e fez cocô bem na sua farda (o seu uniforme de trabalho), e foi ${n} quem mandou a garça (com um presente). Reaja com RAIVA de verdade, falando direto com ${n} pelo nome, reclamando do prejuízo de ter que limpar a farda (sabão, água, amaciante, lavar à mão, conta de água, tempo de folga perdido...) com um exagero de pão-duro. Exemplo do estilo (não copie): "Ah, ${n}, como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda... sabe quanto custa o sabão?". Uma ou duas frases, até 30 palavras. Não agradeça. Seja original e NÃO repita nem imite estas reclamações recentes: ${recentes}`;
+  if (it.evento === 'patrao') return `Responda em DUAS partes separadas por "||" (exatamente duas barras). PARTE 1 (até 25 palavras): o caminhão de jornal do seu PATRÃO acabou de parar do seu lado pra te levar de volta ao trabalho no seu descanso, e foi ${n} quem chamou o patrão (com um presente): reclame com raiva, falando direto com ${n} (ex.: "Não acredito que você chamou meu patrão, ${n}! Não posso descansar cinco minutos que já me botam pra trabalhar, eu não tenho paz!"). PARTE 2 (até 20 palavras): você acabou de pular do caminhão e fugir: diga, ainda bravo, que hoje é sua folga e que não inventem de te colocar pra trabalhar. Não agradeça. Seja original e NÃO repita nem imite estas falas recentes: ${recentes}`;
+  return `${n} mandou ${it.texto} e por isso agora ENTROU no bairro: vai andar do seu lado pela rua pelo resto da live. Dê as boas-vindas a ${n} como novo companheiro de caminhada, de um jeito pão-duro engraçado (ex.: as regras de quem anda com o tio: cada um paga o próprio lanche, não pode pisar em poça pra não gastar a sola, ninguém pede água na casa dele...). Uma ou duas frases, até 30 palavras. Não repita estas boas-vindas recentes: ${recentes}`;
+}
+const EVENTO_PRONTO = {
+  garca: [
+    (n) => `Ah, ${n}! Como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda... sabe quanto custa o sabão?`,
+    (n) => `${n}, olha o que essa garça fez na minha farda! Lavar isso é água, sabão e meu domingo inteiro!`,
+    (n) => `Não acredito, ${n}! Essa farda eu lavo uma vez por mês pra economizar... agora vou ter que adiantar a lavagem!`,
+  ],
+  patrao: [
+    (n) => [`Não acredito que você chamou meu patrão, ${n}! Não posso descansar cinco minutos que já me colocam pra trabalhar, eu não tenho paz!`, `Hoje é meu dia de folga! Não inventem de me colocar pra trabalhar!`],
+    (n) => [`${n}, você chamou o patrão?! Logo hoje que eu ia economizar energia descansando!`, `Fugi! Hoje é folga, e folga não se negocia!`],
+    (n) => [`Ah não, ${n}! O caminhão do patrão de novo? Eu mal sentei pra respirar!`, `Pulei fora! Hoje eu não trabalho nem de graça... principalmente de graça!`],
+  ],
+  bairro: [
+    (n) => `Bem-vindo ao bairro, ${n}! Pode andar comigo, mas aqui cada um paga o próprio lanche.`,
+    (n) => `${n}, agora você é da turma do tio! Regra número um: não pisa em poça, que gasta a sola do sapato.`,
+    (n) => `Olha só, ${n} vai andar comigo! Só não me pede água em casa, que a conta tá cara.`,
+  ],
+};
+function eventoPronto(n, it) { return sorteia(EVENTO_PRONTO[it.evento])(n); }
+function entraNaTurma(nome, foto) {
+  sessao.turma = sessao.turma.filter(p => p.nome !== nome);
+  sessao.turma.push({ nome, foto: foto || '' });
+  while (sessao.turma.length > TURMA_MAX) sessao.turma.shift(); // o mais antigo sai
+  console.log('Turma do bairro:', sessao.turma.map(p => p.nome).join(', '));
+}
 const ANGULOS_PRESENTE = [
   'tomar um banho, mas reaproveitando a toalha (só secou gente limpa)',
   'um lanche de pão dormido de três dias, que é mais barato',
@@ -509,7 +545,7 @@ const ANGULOS_PRESENTE = [
   'um almoço japonês: arroz com a alga do aquário',
   'uma viagem de férias: dormindo uma noite na casa da sogra, que tem ventilador de teto',
 ];
-const sessao = { verbos: [], totalPorPessoa: new Map(), presentesDesdePinqui: 0, seguidasPrior: 0, ultimaHistoria: 0, historiasContadas: [], abPresente: [], respondidos: new Map(), aberturas: [], presentes: [], angulos: [], acaoPresente: '', prioridade: new Map(), ultimaAcao: 0, ultimaDanca: 0, voz: FISH_VOICE_ID, pendentes: 0, fila: [], ocupado: false, ultimaChegada: 0, vistos: new Map(), ultimaFala: Date.now(), monologos: [] };
+const sessao = { turma: [], eventosFalas: {}, verbos: [], totalPorPessoa: new Map(), presentesDesdePinqui: 0, seguidasPrior: 0, ultimaHistoria: 0, historiasContadas: [], abPresente: [], respondidos: new Map(), aberturas: [], presentes: [], angulos: [], acaoPresente: '', prioridade: new Map(), ultimaAcao: 0, ultimaDanca: 0, voz: FISH_VOICE_ID, pendentes: 0, fila: [], ocupado: false, ultimaChegada: 0, vistos: new Map(), ultimaFala: Date.now(), monologos: [] };
 function enfileira(item, prioridade = false) {
   if (prioridade) sessao.fila.unshift(item); else sessao.fila.push(item);
   // ordem: presentes, depois comentários de quem mandou presente (vip), depois o resto (só os 5 mais novos)
@@ -541,11 +577,11 @@ async function processa() {
   try {
     const livre = (seg) => Date.now() - sessao.ultimaAcao > seg * 1000;
     if (it.danca) it.acao = 'danca';
-    else if (it.tipo === 'presente' && livre(12)) {
+    else if (it.tipo === 'presente' && !it.evento && livre(12)) {
       const opcoes = ['cambalhota', 'danca', 'cambalhota', 'danca', 'flutuar'].filter(a => a !== sessao.acaoPresente);
       it.acao = sessao.acaoPresente = sorteia(opcoes);
     }
-    if (it.tipo === 'presente') {
+    if (it.tipo === 'presente' && !it.evento) {
       const g = /rose|rosa/i.test(it.texto || '') ? { um: 'uma', nome: 'rosa' } : { um: 'um', nome: 'presente' };
       const idx = sorteia(ABERTURAS_PRESENTE.map((_, k) => k).filter(k => !sessao.abPresente.includes(k)));
       sessao.abPresente.push(idx); if (sessao.abPresente.length > 5) sessao.abPresente.shift();
@@ -558,13 +594,13 @@ async function processa() {
       const vs = VERBOS_PRESENTE.filter(v => !sessao.verbos.includes(v));
       it.verbo = sorteia(vs.length ? vs : VERBOS_PRESENTE); sessao.verbos.push(it.verbo); if (sessao.verbos.length > 4) sessao.verbos.shift();
     }
-    if (it.tipo === 'presente' && Date.now() - sessao.ultimaHistoria > INTERVALO_HISTORIA
+    if (it.tipo === 'presente' && !it.evento && Date.now() - sessao.ultimaHistoria > INTERVALO_HISTORIA
       && !sessao.fila.some(i => i.tipo === 'presente') && Math.random() < CHANCE_HISTORIA) {
       it.historia = Math.random() < 0.25 ? 'improviso' : proximaHistoria();
       sessao.ultimaHistoria = Date.now();
       console.log('História no presente:', it.historia === 'improviso' ? 'improvisada' : it.historia.n + ' - ' + it.historia.titulo);
     }
-    if (it.tipo === 'presente' && !it.historia) {
+    if (it.tipo === 'presente' && !it.historia && !it.evento) {
       sessao.presentesDesdePinqui++;
       if (sessao.presentesDesdePinqui >= 4 && Math.random() < 0.25) { it.pinqui = sorteia(PINQUI_PRESENTE); sessao.presentesDesdePinqui = 0; console.log('Presente com Pinqui'); }
     }
@@ -588,6 +624,23 @@ async function processa() {
     resposta = resposta.replace(/[\s.,!…-]*(afinal,?\s*)?(economizar|economia|poupar)\s+(é|e)\s+(tudo|vida|o segredo|o que importa)[^.!?]*[.!?…]*\s*$/i, '.').replace(/\.\.$/, '.').trim();
     if (it.tipo !== 'presente') { const v = variaBordao(resposta); if (v.txt !== resposta) console.log('Bordão trocado para não repetir:', v.k); resposta = v.txt; sessao.aberturas.push(v.k || '-'); if (sessao.aberturas.length > 3) sessao.aberturas.shift(); } else { sessao.aberturas.push('-'); if (sessao.aberturas.length > 3) sessao.aberturas.shift(); }
     sessao.aberturas = sessao.aberturas.filter(Boolean);
+    let resposta2 = null;
+    if (it.evento) {
+      if (it.evento === 'patrao') {
+        let partes = resposta.split(/\s*\|\|\s*/).filter(Boolean);
+        if (partes.length < 2) { const fr = resposta.match(/[^.!?…]+[.!?…]+/g) || [resposta]; const meio = Math.max(1, Math.ceil(fr.length / 2)); partes = [fr.slice(0, meio).join(' '), fr.slice(meio).join(' ') || 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!']; }
+        resposta = partes[0].trim(); resposta2 = partes.slice(1).join(' ').trim();
+      } else resposta = resposta.replace(/\s*\|\|\s*/g, ' ');
+      const lista = sessao.eventosFalas[it.evento] = sessao.eventosFalas[it.evento] || [];
+      lista.push((resposta + ' ' + (resposta2 || '')).trim().slice(0, 160)); if (lista.length > 8) lista.shift();
+      if (it.evento === 'bairro') entraNaTurma(it.nome, it.foto);
+      console.log('Evento de presente:', it.evento, 'por', it.nome);
+    }
+    let audio2 = null;
+    if (resposta2) {
+      let b2 = await vozFish(resposta2, sessao.voz); if (!b2) b2 = await vozEdge(resposta2);
+      if (b2) { const id2 = randomUUID(); audios.set(id2, { buf: b2, t: Date.now() }); audio2 = '/audio/' + id2; }
+    }
     let qual = 'fish', buf = null;
     const chaveCache = sessao.voz + '|' + resposta;
     if (it.tipo === 'monologo' && cacheVoz.has(chaveCache)) { buf = cacheVoz.get(chaveCache); qual = 'fish (guardado)'; }
@@ -602,7 +655,7 @@ async function processa() {
     if (it.historia) { sessao.historiasContadas.push(resposta.slice(0, 140)); if (sessao.historiasContadas.length > 6) sessao.historiasContadas.shift(); }
     if (it.tipo === 'presente') { sessao.presentes.push(resposta); if (sessao.presentes.length > 10) sessao.presentes.shift(); }
     console.log('Fala enviada:', it.nome, '|', resposta.slice(0, 60), '| voz:', qual, '| telas abertas:', io.engine.clientsCount);
-    io.emit('fala', { acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : (it.tipo === 'presente' ? '🎁 ' + it.texto : ''), resposta, audio, tipo: it.tipo });
+    io.emit('fala', { acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : (it.tipo === 'presente' ? '🎁 ' + it.texto : ''), resposta, audio, tipo: it.tipo, evento: it.evento || null, resposta2, audio2, turma: it.evento === 'bairro' ? sessao.turma : undefined });
   } catch (e) { console.log('Erro na fala:', e.message); }
   sessao.ocupado = false;
   processa();
@@ -693,7 +746,9 @@ async function conectar(usuario) {
     const total = (sessao.totalPorPessoa.get(nome) || 0) + valor; sessao.totalPorPessoa.set(nome, total);
     const top = total >= 30 && [...sessao.totalPorPessoa.values()].every(v => v <= total);
     console.log('  quantidade:', qtd, '| moedas cada:', moedas, '| tamanho:', tamanho, top ? '| maior presenteador' : '');
-    enfileira({ tipo: 'presente', nome, foto: foto(d.user), texto: giftName + (qtd > 1 ? ' x' + qtd : ''), valioso: valor >= 99, qtd, tamanho, top }, true);
+    const evento = eventoDoPresente(moedas);
+    if (evento) console.log('  evento no jogo:', evento);
+    enfileira({ tipo: 'presente', nome, foto: foto(d.user), texto: giftName + (qtd > 1 ? ' x' + qtd : ''), valioso: valor >= 99, qtd, tamanho: evento ? 'pequeno' : tamanho, top, evento }, true);
   });
   live.on(WebcastEvent.FOLLOW, (d) => {
     const nome = nomeDe(d); if (!nome) return;
@@ -709,7 +764,7 @@ async function conectar(usuario) {
   const sinal = () => { ultimoEvento = Date.now(); };
   for (const ev of [WebcastEvent.CHAT, WebcastEvent.GIFT, WebcastEvent.MEMBER, WebcastEvent.LIKE, WebcastEvent.ROOM_USER, WebcastEvent.FOLLOW, WebcastEvent.SOCIAL]) if (ev) live.on(ev, sinal);
   const esta = live; // eventos de uma conexão antiga não mexem na nova
-  live.on(WebcastEvent.STREAM_END, () => { if (live !== esta) return; console.log('A live terminou'); reconectar('a live terminou', 20000); });
+  live.on(WebcastEvent.STREAM_END, () => { if (live !== esta) return; console.log('A live terminou'); sessao.turma = []; io.emit('turma', []); reconectar('a live terminou', 20000); });
   live.on(ControlEvent.DISCONNECTED, () => { if (live !== esta) return; console.log('Desconectado da live'); reconectar('conexão caiu', 20000); });
   try {
     const st = await live.connect();
@@ -732,13 +787,14 @@ const TESTE = [
 let testeTimer = null, testeK = 0;
 io.on('connection', (s) => {
   s.on('iniciar', ({ usuario, voz, teste }) => {
+    s.emit('turma', sessao.turma);
     if (voz) sessao.voz = voz.trim();
     s.emit('status', { texto: `Voz: ${sessao.voz && FISH_API_KEY ? 'Fish Audio' : 'Microsoft (grátis)'} · Respostas: ${OPENAI_API_KEY ? 'OpenAI' : GEMINI_API_KEY ? 'Gemini' : 'frases prontas'}`, ok: true });
     sessao.pendentes = 0;
     if (!teste) { clearInterval(testeTimer); testeTimer = null; sessao.fila = sessao.fila.filter(i => !TESTE.some(([n]) => n === i.nome)); }
     if (teste) {
       clearInterval(testeTimer);
-      const tick = () => { const [n, t] = TESTE[testeK++ % TESTE.length]; enfileira(itemComentario(n, '', t)); if (testeK % 3 === 0) io.emit('seguiu', { nome: n, foto: '' }); if (testeK % 4 === 0) enfileira(testeK % 8 === 0 ? { tipo: 'presente', nome: n, foto: '', texto: 'Rose x50', qtd: 50, tamanho: 'grande', top: true } : { tipo: 'presente', nome: n, foto: '', texto: 'Rose', qtd: 1, tamanho: 'pequeno' }, true); };
+      const tick = () => { const [n, t] = TESTE[testeK++ % TESTE.length]; enfileira(itemComentario(n, '', t)); if (testeK % 3 === 0) io.emit('seguiu', { nome: n, foto: '' }); if (testeK % 3 === 0) { const ev = [null, 'garca', 'patrao', 'bairro'][(testeK / 3) % 4]; enfileira({ tipo: 'presente', nome: n, foto: '', texto: ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : ev === 'bairro' ? 'Capybara' : 'Rose', qtd: 1, tamanho: 'pequeno', evento: ev }, true); } };
       setTimeout(tick, 2000); testeTimer = setInterval(tick, 15000);
     } else if (usuario) conectar(usuario.replace(/^@/, '').trim());
   });

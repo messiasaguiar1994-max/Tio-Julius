@@ -78,7 +78,8 @@ const tio = { obj: null, mixer: null, acts: {}, pos: new THREE.Vector3(), yaw: 0
 let pronto = false;
 new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
   const root = g.scene;
-  root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; if (o.material) { o.material.metalness = 0; o.material.roughness = .72; } } if (o.isBone && /Head$/.test(o.name)) tio.cabeca = o; });
+  tio.malhas = [];
+  root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; tio.malhas.push(o); if (o.material) { o.material.metalness = 0; o.material.roughness = .72; } } if (o.isBone && /Head$/.test(o.name)) tio.cabeca = o; if (o.isBone && /Spine2$/.test(o.name)) tio.peito = o; });
   // escala para 1,78 m
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root, true);
@@ -107,6 +108,9 @@ new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
     caixote = criaCaixote(alt); caixote.position.set(hp.x, alt / 2, hp.z - .06); caixote.visible = false; holder.add(caixote);
     console.log('altura do caixote', alt.toFixed(2));
   }
+  { holder.updateMatrixWorld(true); const v = new THREE.Vector3(); let zf = -9, zb = 9;
+    for (const m of tio.malhas) { const pa = m.geometry.attributes.position; for (let k = 0; k < pa.count; k += 3) { v.fromBufferAttribute(pa, k); m.boneTransform ? m.boneTransform(k, v) : m.applyBoneTransform && m.applyBoneTransform(k, v); v.applyMatrix4(m.matrixWorld); holder.worldToLocal(v); if (v.y > 1.22 && v.y < 1.42 && Math.abs(v.x) < .12) { zf = Math.max(zf, v.z); zb = Math.min(zb, v.z); } } }
+    tio.peitoZ = zf > -9 ? zf : .18; console.log('frente do peito', zf.toFixed(3), 'costas', zb.toFixed(3)); }
   console.log('velocidade dos pés', tio.passo);
   tio.acts.andar.play();
   // sombra redonda
@@ -138,7 +142,7 @@ function criaCaixote(alt) {
 }
 export function acao(nome) {
   const cfg = ACOES[nome];
-  if (!pronto || !cfg || tio.estado === 'acao') return;
+  if (!pronto || !cfg || tio.estado === 'acao' || tio.estado === 'evento') return;
   const clip = nome === 'danca' ? ['danca1', 'danca2', 'robo'][Math.floor(rnd() * 3)] : nome;
   if (!tio.acts[clip]) return;
   tio.estado = 'acao'; tio.acaoAtual = nome; tio.restoAcao = cfg.dur; // conta no tempo da animação (não trunca se o PC engasgar)
@@ -217,6 +221,7 @@ new GLTFLoader().load(window.MODELO_NPC || 'models/npc.glb', (g) => {
   let srcMat = null; base.traverse(o => { if (o.isMesh) srcMat = o.material; });
   const img = srcMat.map.image;
   const texs = []; for (let k = 0; k < 10; k++) texs.push(recolorTex(img, ROUPAS[(k * 5) % ROUPAS.length], PELES[k % PELES.length]));
+  npcKit = { base, clip, srcMat, img, box, h0, passo };
   const sombra = new THREE.MeshBasicMaterial({ map: glowTex(), color: 0x000000, transparent: true, opacity: .35, depthWrite: false });
   const sGeo = new THREE.CircleGeometry(.45, 16);
   for (let k = 0; k < NPC_N; k++) {
@@ -235,7 +240,10 @@ new GLTFLoader().load(window.MODELO_NPC || 'models/npc.glb', (g) => {
   }
 });
 function atualizaNpcs(dt) {
-  for (const n of npcs) {
+  const ativos = Math.max(4, NPC_N - turma.length); // com a turma grande, menos pedestres (o jogo continua leve)
+  for (let q = 0; q < npcs.length; q++) {
+    const n = npcs[q];
+    if (q >= ativos) { n.obj.visible = false; continue; }
     const w = n.walker;
     while (w.pts.length < 4) nextSegment(w);
     const t = w.pts[0], dx = t.x - n.pos.x, dz = t.y - n.pos.z;
@@ -335,8 +343,16 @@ function naRua(v) {
   return v;
 }
 function alvoCamera(modo) {
+  // caminhão do patrão: plano aberto e parado, mostrando o tio e o caminhão juntos
+  const pl = tio.planoEvento;
+  if (pl && tio.estado === 'evento') {
+    _cp.copy(pl.base).addScaledVector(pl.f, 7.2).addScaledVector(pl.r, .7); _cp.y += 2.3;
+    _cl.copy(pl.base).addScaledVector(pl.r, -1.3).addScaledVector(pl.f, -.4); _cl.y += 1.3;
+    naRua(_cp); return [_cp, _cl];
+  }
   const c = CAMS[modo];
-  _f.set(Math.sin(tio.yaw), 0, Math.cos(tio.yaw)); _r.set(-_f.z, 0, _f.x);
+  const yc = tio.camYaw ?? tio.yaw;
+  _f.set(Math.sin(yc), 0, Math.cos(yc)); _r.set(-_f.z, 0, _f.x);
   _cp.copy(tio.pos).addScaledVector(_f, c[0]).addScaledVector(_r, c[1]); _cp.y += c[2];
   _cl.copy(tio.pos).addScaledVector(_f, c[3]); _cl.y += c[4];
   naRua(_cp);
@@ -383,30 +399,15 @@ async function amplifica() {
   } catch (e) { relata('amplificador falhou: ' + e.message); }
 }
 function relata(t) { console.warn(t); try { window.__sock && window.__sock.emit('log', t); } catch { } }
-export function receberFala(f) { fila.push(f); tocarProxima(); }
-async function tocarProxima() {
-  if (tocando || !fila.length) return;
-  tocando = true;
-  const f = fila.shift();
-  bFoto.src = f.foto || 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#f59e0b"/><text x="20" y="27" font-size="20" text-anchor="middle" fill="#fff" font-family="Arial">' + (f.nome || '?')[0].toUpperCase() + '</text></svg>');
-  bNome.textContent = f.nome ? '@' + f.nome : '';
-  bPerg.textContent = f.pergunta || (f.tipo === 'chegada' ? 'chegou na live 👋' : '');
-  bPerg.style.display = bPerg.textContent ? 'block' : 'none';
-  bResp.textContent = '';
-  if (f.acao) acao(f.acao); else if (f.danca) acao('danca'); // o servidor decide quando (dança no máx. 1x por minuto)
-  const comBalao = f.tipo !== 'monologo'; // falando sozinho: só a voz, sem balão
-  balao.classList.toggle('vip', !!f.vip);
-  if (comBalao) { balao.style.display = 'block'; bw = 0; balao.classList.remove('sai'); void balao.offsetWidth; balao.classList.add('entra'); }
-  tio.falando = true; camForce = tio.estado === 'acao' ? null : 'frente';
-  const texto = f.resposta;
+async function falarAudio(texto, audioUrl) {
   let dur = Math.max(2.5, texto.length / 14);
   let fim;
   const done = new Promise(res => fim = res);
   let tocou = false;
-  if (f.audio) {
+  if (audioUrl) {
     // 1º jeito: elemento de áudio
     try {
-      audioEl.src = f.audio; audioEl.volume = 1;
+      audioEl.src = audioUrl; audioEl.volume = 1;
       await amplifica();
       await audioEl.play(); tocou = true;
       audioEl.onended = () => fim(); audioEl.onerror = () => fim();
@@ -418,7 +419,7 @@ async function tocarProxima() {
       try {
         actx = actx || new (window.AudioContext || window.webkitAudioContext)();
         if (actx.state !== 'running') await actx.resume();
-        const buf = await (await fetch(f.audio)).arrayBuffer();
+        const buf = await (await fetch(audioUrl)).arrayBuffer();
         const ab = await actx.decodeAudioData(buf);
         const src = actx.createBufferSource(); src.buffer = ab; const g2 = actx.createGain(); g2.gain.value = GANHO; src.connect(g2); g2.connect(actx.destination);
         src.onended = () => fim(); src.start(); tocou = true; dur = ab.duration;
@@ -426,7 +427,7 @@ async function tocarProxima() {
       } catch (e) { relata('áudio 2 falhou: ' + (e && (e.name + ' ' + e.message))); }
     }
   }
-  if (!tocou && !f.audio && 'speechSynthesis' in window) {
+  if (!tocou && !audioUrl && 'speechSynthesis' in window) {
     const u = new SpeechSynthesisUtterance(texto); u.lang = 'pt-BR'; u.rate = 1.02; u.pitch = .8;
     const v = speechSynthesis.getVoices().find(v => /pt[-_]BR/i.test(v.lang) && /male|antonio|daniel|ricardo|homem/i.test(v.name)) || speechSynthesis.getVoices().find(v => /pt/i.test(v.lang));
     if (v) u.voice = v;
@@ -442,6 +443,36 @@ async function tocarProxima() {
   const minimo = new Promise(r => setTimeout(r, Math.max(2500, texto.length / 15 * 1000)));
   await Promise.race([Promise.all([done, minimo]), limite]);
   bResp.textContent = texto;
+}
+export function receberFala(f) { fila.push(f); tocarProxima(); }
+async function tocarProxima() {
+  if (tocando || !fila.length) return;
+  tocando = true;
+  const f = fila.shift();
+  bFoto.src = f.foto || 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#f59e0b"/><text x="20" y="27" font-size="20" text-anchor="middle" fill="#fff" font-family="Arial">' + (f.nome || '?')[0].toUpperCase() + '</text></svg>');
+  bNome.textContent = f.nome ? '@' + f.nome : '';
+  bPerg.textContent = f.pergunta || (f.tipo === 'chegada' ? 'chegou na live 👋' : '');
+  bPerg.style.display = bPerg.textContent ? 'block' : 'none';
+  bResp.textContent = '';
+  if (f.acao) acao(f.acao); else if (f.danca) acao('danca'); // o servidor decide quando (dança no máx. 1x por minuto)
+  const comBalao = f.tipo !== 'monologo'; // falando sozinho: só a voz, sem balão
+  balao.classList.toggle('vip', !!f.vip);
+  if (comBalao) { balao.style.display = 'block'; bw = 0; balao.classList.remove('sai'); void balao.offsetWidth; balao.classList.add('entra'); }
+  tio.falando = true; camForce = tio.estado === 'acao' ? null : 'frente';
+  if (f.turma) sincronizaTurma(f.turma);
+  try {
+    if (f.evento === 'garca') { balao.style.display = 'none'; await eventoGarca(); acao('bravo'); balao.style.display = 'block'; bw = 0; await espera(.3); }
+    else if (f.evento === 'patrao') await eventoPatraoChega();
+  } catch (e) { relata('evento falhou: ' + e.message); }
+  await falarAudio(f.resposta, f.audio);
+  if (f.evento === 'patrao' && tio.caminhao) {
+    try {
+      await eventoPatraoEntra();
+      eventoPatraoVai();
+      if (f.resposta2) { bResp.textContent = ''; await falarAudio(f.resposta2, f.audio2); }
+    } catch (e) { relata('caminhão falhou: ' + e.message); }
+    saiEvento();
+  }
   await new Promise(r => setTimeout(r, 1400));
   if (comBalao) {
     balao.classList.remove('entra'); balao.classList.add('sai');
@@ -453,6 +484,280 @@ async function tocarProxima() {
   tocando = false;
   setTimeout(tocarProxima, 500);
 }
+
+
+// =====================================================================
+// ---------------- eventos de presente: garça, caminhão do patrão, turma
+// =====================================================================
+const animadores = []; // funções chamadas a cada quadro (dt); devolvem false quando acabam
+function anima(fn) { animadores.push(fn); }
+function atualizaAnimadores(dt) { for (let k = animadores.length - 1; k >= 0; k--) if (animadores[k](dt) === false) animadores.splice(k, 1); }
+const espera = (s) => new Promise(r => setTimeout(r, s * 1000));
+const lerpAng = (a, b, k) => { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * k; };
+const suave = (k) => k * k * (3 - 2 * k);
+function eixosTio() { // f = para onde ele anda (eixo da rua), r = lado da calçada (rua fica em -r)
+  // direção para onde ele está virado, encaixada no eixo da rua mais próximo
+  const sx = Math.sin(tio.yaw), sz = Math.cos(tio.yaw);
+  const f = Math.abs(sx) > Math.abs(sz) ? new THREE.Vector3(Math.sign(sx), 0, 0) : new THREE.Vector3(0, 0, Math.sign(sz));
+  const r = new THREE.Vector3(-f.z, 0, f.x); // calçada fica em +r, a rua em -r
+  return { f, r };
+}
+function entraEvento() { tio.estado = 'evento'; tio.camYaw = tio.yaw; }
+function saiEvento() { tio.estado = 'andar'; tio.camYaw = null; tio.planoEvento = null; tio.obj.visible = true; trocar('andar', .5); }
+
+// ---------- 🦢 garça
+function criaGarca() {
+  const g = new THREE.Group();
+  const branco = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: .8 });
+  const cinza = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: .8 });
+  const amarelo = new THREE.MeshStandardMaterial({ color: 0xf2b134, roughness: .6 });
+  const preto = new THREE.MeshBasicMaterial({ color: 0x111111 });
+  const corpo = new THREE.Mesh(new THREE.SphereGeometry(.22, 14, 10), branco); corpo.scale.set(1, .9, 2.1); g.add(corpo);
+  const pesc = new THREE.Mesh(new THREE.CylinderGeometry(.045, .06, .55, 8), branco); pesc.position.set(0, .2, .45); pesc.rotation.x = .9; g.add(pesc);
+  const cab = new THREE.Mesh(new THREE.SphereGeometry(.08, 10, 8), branco); cab.position.set(0, .38, .66); g.add(cab);
+  const olho = new THREE.Mesh(new THREE.SphereGeometry(.016, 6, 6), preto); olho.position.set(.06, .4, .7); g.add(olho); const olho2 = olho.clone(); olho2.position.x = -.06; g.add(olho2);
+  const bico = new THREE.Mesh(new THREE.ConeGeometry(.03, .32, 8), amarelo); bico.rotation.x = Math.PI / 2; bico.position.set(0, .36, .88); g.add(bico);
+  for (const s of [-1, 1]) { const perna = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .6, 5), preto); perna.rotation.x = Math.PI / 2 - .2; perna.position.set(s * .06, -.12, -.6); g.add(perna); }
+  const asas = [];
+  for (const s of [-1, 1]) {
+    const piv = new THREE.Group(); piv.position.set(s * .12, .08, .05); g.add(piv);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .28, s * .95, .02, .05, 0, 0, -.32, s * .95, .02, .05, s * .8, 0, -.25, 0, 0, -.32], 3)); geo.computeVertexNormals();
+    piv.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: .8, side: THREE.DoubleSide })));
+    const ponta = new THREE.Mesh(new THREE.PlaneGeometry(.22, .3), new THREE.MeshStandardMaterial({ color: 0x2b2b2b, side: THREE.DoubleSide }));
+    ponta.rotation.x = -Math.PI / 2; ponta.position.set(s * .88, .025, -.08); piv.add(ponta);
+    asas.push([piv, s]);
+  }
+  g.userData.asas = asas; g.scale.setScalar(.95);
+  return g;
+}
+function texturaCoco() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = '#f7f6ef';
+  const blob = (cx, cy, r) => { x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill(); };
+  blob(64, 46, 30); blob(44, 56, 18); blob(86, 54, 16); blob(62, 28, 14);
+  for (const [px, len, w] of [[42, 46, 7], [64, 70, 9], [88, 40, 6], [76, 56, 5]]) { x.fillRect(px - w / 2, 50, w, len); blob(px, 50 + len, w * .75); }
+  x.fillStyle = 'rgba(120,130,90,.55)'; blob(60, 44, 9); blob(70, 50, 6);
+  x.fillStyle = 'rgba(40,40,40,.5)'; blob(56, 40, 4);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+let texCoco = null; const manchas = [];
+const _ray = new THREE.Raycaster();
+function sujaFarda() {
+  texCoco = texCoco || texturaCoco();
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(.3, .36), new THREE.MeshBasicMaterial({ map: texCoco, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+  const lado = (rnd() - .5) * .16, alt = 1.24 + rnd() * .14;
+  const pos = tio.obj.localToWorld(new THREE.Vector3(lado, alt, (tio.peitoZ || .18) + .02));
+  const f = new THREE.Vector3(Math.sin(tio.yaw), 0, Math.cos(tio.yaw));
+  m.position.copy(pos); m.lookAt(pos.clone().add(f)); m.rotateZ((rnd() - .5) * .8);
+  scene.add(m); (tio.peito || tio.obj).attach(m);
+  manchas.push(m);
+  while (manchas.length > 4) { const v = manchas.shift(); v.parent && v.parent.remove(v); }
+  setTimeout(() => { const i = manchas.indexOf(m); if (i >= 0) { manchas.splice(i, 1); m.parent && m.parent.remove(m); } }, 120000); // a farda "seca" depois de 2 min
+}
+function eventoGarca() {
+  return new Promise(res => {
+    const ave = criaGarca(); scene.add(ave);
+    const { f } = { f: new THREE.Vector3(Math.sin(tio.yaw), 0, Math.cos(tio.yaw)) };
+    const lat = new THREE.Vector3(f.z, 0, -f.x), lado = rnd() < .5 ? 1 : -1;
+    const T = 5.2; let t = 0, soltou = false, gota = null, tg = 0;
+    anima((dt) => {
+      t += dt;
+      // chega devagar, paira em cima do tio, solta, e vai embora
+      const k = t / T; let x;
+      if (k < .35) x = -12 + 11.7 * suave(k / .35); else if (k < .6) x = -.3 + .6 * ((k - .35) / .25); else x = .3 + 14 * Math.pow((k - .6) / .4, 2);
+      const fy = Math.sin(k * Math.PI) * .25;
+      const base = new THREE.Vector3(Math.sin(tio.camYaw ?? tio.yaw), 0, Math.cos(tio.camYaw ?? tio.yaw));
+      const lt = new THREE.Vector3(base.z, 0, -base.x);
+      ave.position.copy(tio.pos).addScaledVector(base, -1.4).addScaledVector(lt, x * lado * .8); ave.position.y = tio.pos.y + 2.5 + fy;
+      ave.lookAt(ave.position.clone().addScaledVector(lt, lado).add(new THREE.Vector3(0, k > .6 ? .15 : 0, 0)));
+      const bate = k > .35 && k < .6 ? Math.sin(t * 22) * .45 : Math.sin(t * 11) * .7;
+      for (const [piv, s] of ave.userData.asas) piv.rotation.z = s * bate;
+      if (!soltou && k > .45) {
+        soltou = true;
+        gota = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xf7f6ef }));
+        gota.position.copy(ave.position); gota.position.y -= .15; scene.add(gota);
+      }
+      if (gota) {
+        tg += dt; const alvo = tio.pos.clone().addScaledVector(base, .18); alvo.y += 1.4;
+        gota.position.lerp(alvo, Math.min(1, dt * 7 + tg * .12));
+        if (gota.position.distanceTo(alvo) < .08 || tg > .7) { scene.remove(gota); gota = null; sujaFarda(); res(); }
+      }
+      if (t > T) { scene.remove(ave); if (!soltou) { sujaFarda(); res(); } return false; }
+    });
+  });
+}
+
+// ---------- 🚚 caminhão de jornal do patrão
+function texturaJornal() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d');
+  x.fillStyle = '#f3eee2'; x.fillRect(0, 0, 512, 256);
+  x.fillStyle = '#1f3b73'; x.fillRect(0, 0, 512, 46); x.fillRect(0, 210, 512, 46);
+  x.fillStyle = '#c0262d'; x.font = 'bold 64px Georgia, serif'; x.textAlign = 'center'; x.fillText('JORNAL', 256, 112);
+  x.fillStyle = '#1b1b1b'; x.font = 'bold 34px Georgia, serif'; x.fillText('DO BAIRRO', 256, 156);
+  x.font = 'italic 22px Georgia, serif'; x.fillText('entregas desde 1962', 256, 192);
+  x.fillStyle = '#ffffff'; x.font = 'bold 22px Arial'; x.fillText('DAILY NEWS • DAILY NEWS • DAILY NEWS', 256, 31);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function criaCaminhao() {
+  const g = new THREE.Group();
+  const azul = new THREE.MeshStandardMaterial({ color: 0x1f3b73, roughness: .5 });
+  const bau = new THREE.MeshStandardMaterial({ color: 0xf3eee2, roughness: .7 });
+  const lado = new THREE.MeshStandardMaterial({ map: texturaJornal(), roughness: .7 });
+  const vidro = new THREE.MeshStandardMaterial({ color: 0x223040, roughness: .2, metalness: .3 });
+  const pneu = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: .9 });
+  const cromo = new THREE.MeshStandardMaterial({ color: 0xcfd3d6, roughness: .3, metalness: .6 });
+  // baú (atrás) com o nome do jornal dos dois lados
+  const caixa = new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.4, 4.2), [lado, lado, bau, bau, lado, bau]); caixa.position.set(0, 1.85, -.9); g.add(caixa);
+  caixa.geometry.groups.forEach((gr, i) => gr.materialIndex = i);
+  // cabine (frente)
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.7, 1.8), azul); cab.position.set(0, 1.4, 2.15); g.add(cab);
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(2.1, .8, .8), azul); cap.position.set(0, .95, 3.35); g.add(cap);
+  const para = new THREE.Mesh(new THREE.BoxGeometry(2.05, .7, .05), vidro); para.position.set(0, 1.8, 3.06); para.rotation.x = -.15; g.add(para);
+  for (const s of [-1, 1]) { const jan = new THREE.Mesh(new THREE.BoxGeometry(.05, .6, .9), vidro); jan.position.set(s * 1.11, 1.75, 2.25); g.add(jan); }
+  const porta = new THREE.Mesh(new THREE.BoxGeometry(.04, 1.25, .95), new THREE.MeshStandardMaterial({ color: 0x2a4c8f, roughness: .5 })); porta.position.set(-1.12, 1.25, 2.2); g.add(porta);
+  g.userData.portaGeo = porta;
+  const grade = new THREE.Mesh(new THREE.BoxGeometry(1.4, .5, .05), cromo); grade.position.set(0, .95, 3.76); g.add(grade);
+  for (const s of [-1, 1]) { const farol = new THREE.Mesh(new THREE.CircleGeometry(.15, 12), new THREE.MeshBasicMaterial({ color: 0xfff3c4 })); farol.position.set(s * .78, 1.0, 3.77); g.add(farol); }
+  const chassi = new THREE.Mesh(new THREE.BoxGeometry(2.0, .3, 6.6), new THREE.MeshStandardMaterial({ color: 0x222222 })); chassi.position.set(0, .55, .35); g.add(chassi);
+  const rodas = [];
+  for (const z of [2.6, -.7, -2.1]) for (const s of [-1, 1]) {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(.48, .48, .35, 16), pneu); w.rotation.z = Math.PI / 2; w.position.set(s * 1.02, .48, z); g.add(w); rodas.push(w);
+  }
+  g.userData.rodas = rodas;
+  return g;
+}
+function eventoPatraoChega() {
+  return new Promise(res => {
+    entraEvento(); trocar('bravo', .5);
+    const { f, r } = eixosTio();
+    const cam = criaCaminhao(); scene.add(cam);
+    const parada = tio.pos.clone().addScaledVector(r, -2.35).addScaledVector(f, -1.6); parada.y = 0; // do lado do tio, na rua (lado -r), com a porta da cabine na frente dele
+    tio.planoEvento = { base: tio.pos.clone(), f, r };
+    const inicio = parada.clone().addScaledVector(f, -34);
+    cam.position.copy(inicio); cam.lookAt(inicio.clone().add(f));
+    const T = 3.6; let t = 0;
+    anima((dt) => {
+      t += dt; const k = Math.min(1, t / T), e = 1 - Math.pow(1 - k, 3); // freia chegando
+      const ant = cam.position.clone();
+      cam.position.lerpVectors(inicio, parada, e);
+      const vel = cam.position.distanceTo(ant) / Math.max(dt, 1e-3);
+      for (const w of cam.userData.rodas) w.rotation.x += vel * dt / .48;
+      cam.rotation.x = k > .92 && k < 1 ? Math.sin(t * 30) * .01 : 0;
+      if (k >= 1) { res({ cam, f, r }); return false; }
+    });
+    tio.caminhao = { cam, f, r };
+  });
+}
+async function eventoPatraoEntra() {
+  const { cam, f, r } = tio.caminhao;
+  const porta = cam.position.clone().addScaledVector(r, 1.35).addScaledVector(f, 2.2); porta.y = tio.pos.y;
+  trocar('andar', .3); tio.acts.andar.timeScale = 1;
+  // vira e anda até a porta da cabine
+  await new Promise(res => { const ini = tio.pos.clone(), yaw0 = tio.yaw, alvoYaw = Math.atan2(porta.x - ini.x, porta.z - ini.z); let t = 0;
+    anima((dt) => { t += dt; const k = Math.min(1, t / 1.4); tio.yaw = lerpAng(yaw0, alvoYaw, Math.min(1, k * 3)); tio.pos.lerpVectors(ini, porta, suave(k)); if (k >= 1) { res(); return false; } }); });
+  tio.obj.visible = false; // entrou no caminhão
+  await new Promise(res => { let t = 0; anima((dt) => { t += dt; cam.rotation.z = Math.sin(t * 18) * .015; cam.position.y = Math.abs(Math.sin(t * 9)) * .04; if (t > 2.6) { cam.rotation.z = 0; cam.position.y = 0; res(); return false; } }); });
+  // pula fora com a cambalhota e volta pra calçada
+  tio.yaw = Math.atan2(r.x, r.z); tio.obj.visible = true; trocar('cambalhota', .15);
+  const fora = porta.clone().addScaledVector(r, 1.1).addScaledVector(f, .4);
+  await new Promise(res => { const ini = tio.pos.clone(); let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / 2.4); tio.pos.lerpVectors(ini, fora, suave(Math.min(1, k * 1.6))); if (k >= 1) { res(); return false; } }); });
+  tio.yaw = Math.atan2(f.x, f.z); trocar('bravo', .4);
+}
+function eventoPatraoVai() {
+  const c = tio.caminhao; if (!c) return; tio.caminhao = null;
+  const { cam, f } = c; let t = 0, v = 0;
+  anima((dt) => { t += dt; v = Math.min(12, v + dt * 4.5); cam.position.addScaledVector(f, v * dt); for (const w of cam.userData.rodas) w.rotation.x += v * dt / .48; if (t > 7) { scene.remove(cam); return false; } });
+}
+
+// ---------- 🐹 turma do bairro (quem mandou presente de 30+ anda junto com o tio)
+let npcKit = null; // preenchido quando o modelo dos pedestres carrega
+const turma = []; // { nome, obj, mixer, act, pos, yaw, rotulo, k }
+const rastro = []; // caminho por onde o tio passou (para a turma seguir)
+let ultimoRastro = null;
+function gravaRastro() {
+  if (!ultimoRastro || Math.hypot(tio.pos.x - ultimoRastro.x, tio.pos.z - ultimoRastro.z) > .25) {
+    ultimoRastro = { x: tio.pos.x, z: tio.pos.z }; rastro.unshift(ultimoRastro); if (rastro.length > 160) rastro.pop();
+  }
+}
+function pontoAtras(dist) { // ponto do rastro a "dist" metros atrás do tio + direção do caminho
+  let acc = Math.hypot(tio.pos.x - (rastro[0]?.x ?? tio.pos.x), tio.pos.z - (rastro[0]?.z ?? tio.pos.z));
+  let prev = { x: tio.pos.x, z: tio.pos.z };
+  for (let i = 0; i < rastro.length; i++) {
+    const p = rastro[i], seg = Math.hypot(p.x - prev.x, p.z - prev.z);
+    if (acc + seg >= dist && seg > 0) { const k = (dist - acc) / seg; return { x: prev.x + (p.x - prev.x) * k, z: prev.z + (p.z - prev.z) * k, dx: (prev.x - p.x) / seg, dz: (prev.z - p.z) / seg }; }
+    acc += seg; prev = p;
+  }
+  const yaw = tio.yaw; return { x: tio.pos.x - Math.sin(yaw) * dist, z: tio.pos.z - Math.cos(yaw) * dist, dx: Math.sin(yaw), dz: Math.cos(yaw) };
+}
+function hashCor(nome) { let h = 0; for (const ch of nome) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
+function criaMorador(p) {
+  if (!npcKit) return null;
+  const { base, clip, srcMat, img, box, h0, passo } = npcKit;
+  const h = hashCor(p.nome);
+  const m = cloneSkinned(base);
+  const altura = 1.62 + (h % 25) / 100, s = altura / h0;
+  const mat = srcMat.clone(); mat.map = recolorTex(img, ROUPAS[h % ROUPAS.length], PELES[(h >>> 4) % PELES.length]); mat.metalness = 0; mat.roughness = .9;
+  m.traverse(o => { if (o.isMesh) { o.material = mat; o.frustumCulled = false; } });
+  m.scale.setScalar(s); m.position.y = -box.min.y * s;
+  const holder = new THREE.Group(); holder.add(m);
+  const sh = new THREE.Mesh(new THREE.CircleGeometry(.42, 16), new THREE.MeshBasicMaterial({ map: glowTex(), color: 0x000000, transparent: true, opacity: .35, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = .18; holder.add(sh);
+  scene.add(holder);
+  const mixer = new THREE.AnimationMixer(m); const act = mixer.clipAction(clip); act.play(); act.time = (h % 100) / 100 * clip.duration;
+  const rot = document.createElement('div'); rot.className = 'morador';
+  const im = document.createElement('img'); im.alt = ''; im.src = p.foto || 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#0f5132"/><text x="20" y="27" font-size="20" text-anchor="middle" fill="#fff" font-family="Arial">' + (p.nome || '?')[0].toUpperCase() + '</text></svg>');
+  const sp = document.createElement('span'); sp.textContent = '@' + p.nome.slice(0, 16);
+  rot.append(im, sp); document.getElementById('palco').appendChild(rot);
+  const ini = pontoAtras(8 + turma.length * 1.2);
+  return { nome: p.nome, obj: holder, mixer, act, vel: passo * altura, pos: new THREE.Vector3(ini.x, .16, ini.z), yaw: Math.atan2(ini.dx, ini.dz), rotulo: rot, alt: altura };
+}
+function tiraMorador(mo) {
+  scene.remove(mo.obj); mo.rotulo.classList.add('sai'); setTimeout(() => mo.rotulo.remove(), 600);
+  mo.obj.traverse(o => { if (o.isMesh) { o.material.map?.dispose(); o.material.dispose(); } });
+}
+let turmaPendente = null;
+export function sincronizaTurma(lista) {
+  if (!npcKit) { turmaPendente = lista; return; }
+  const nomes = new Set(lista.map(p => p.nome));
+  for (let k = turma.length - 1; k >= 0; k--) if (!nomes.has(turma[k].nome)) { tiraMorador(turma[k]); turma.splice(k, 1); }
+  for (const p of lista) if (!turma.some(t => t.nome === p.nome)) { const mo = criaMorador(p); if (mo) turma.push(mo); }
+  // mesma ordem da lista do servidor (o mais antigo primeiro)
+  turma.sort((a, b) => lista.findIndex(p => p.nome === a.nome) - lista.findIndex(p => p.nome === b.nome));
+}
+const _lv = new THREE.Vector3();
+function atualizaTurma(dt) {
+  if (turmaPendente && npcKit) { const l = turmaPendente; turmaPendente = null; sincronizaTurma(l); }
+  const n = turma.length; if (!n) return;
+  const parado = tio.estado !== 'andar';
+  for (let i = 0; i < n; i++) {
+    const mo = turma[n - 1 - i]; // o mais novo anda mais perto do tio
+    const fila = Math.floor(i / 2), lado = i % 2 ? -1 : 1;
+    const p = pontoAtras(2.0 + fila * 1.55 + (i % 2) * .5);
+    const lx = p.dz, lz = -p.dx; // perpendicular ao caminho
+    const tx = p.x + lx * lado * .62, tz = p.z + lz * lado * .62;
+    const dx = tx - mo.pos.x, dz = tz - mo.pos.z, dist = Math.hypot(dx, dz);
+    const v = parado && dist < .6 ? 0 : Math.min(mo.vel * (dist > 2 ? 1.6 : 1), dist / Math.max(dt, 1e-3) * .9);
+    if (dist > .02) { mo.pos.x += dx / dist * v * dt; mo.pos.z += dz / dist * v * dt; }
+    const alvoYaw = v > .15 ? Math.atan2(dx, dz) : Math.atan2(tio.pos.x - mo.pos.x, tio.pos.z - mo.pos.z);
+    mo.yaw = lerpAng(mo.yaw, alvoYaw, Math.min(1, dt * 5));
+    mo.act.timeScale = Math.min(1.6, v / mo.vel);
+    mo.mixer.update(dt);
+    mo.obj.position.copy(mo.pos); mo.obj.rotation.y = mo.yaw;
+    const perto = Math.hypot(mo.pos.x - camera.position.x, mo.pos.z - camera.position.z) < 1.6;
+    mo.obj.visible = !perto;
+    // nome e foto em cima da cabeça
+    _lv.copy(mo.pos); _lv.y += mo.alt + .38; _lv.project(camera);
+    const vis = !perto && _lv.z < 1 && Math.abs(_lv.x) < 1.1 && Math.abs(_lv.y) < 1.1;
+    mo.rotulo.style.display = vis ? 'flex' : 'none';
+    if (vis) {
+      const dc = Math.hypot(mo.pos.x - camera.position.x, mo.pos.z - camera.position.z), esc = Math.max(.7, Math.min(1.15, 6.5 / dc));
+      mo.rotulo.style.zIndex = String(100 - Math.round(dc));
+      mo.rotulo.style.transform = `translate(${Math.round((_lv.x * .5 + .5) * SW)}px, ${Math.round((-_lv.y * .5 + .5) * SH)}px) translate(-50%, -100%) scale(${esc.toFixed(2)})`;
+    }
+  }
+}
+window.__turma = sincronizaTurma; window.__manchas = manchas;
+window.__evento = (ev) => receberFala({ nome: 'teste', foto: '', pergunta: '🎁 teste', resposta: ev === 'patrao' ? 'Não acredito que você chamou meu patrão!' : 'Ah, como você faz uma coisa dessas?', resposta2: ev === 'patrao' ? 'Hoje é minha folga!' : null, tipo: 'presente', evento: ev });
 
 // ---------------- loop
 const clock = new THREE.Clock(); const perf = { n: 0, t: 0 };
@@ -483,6 +788,8 @@ function loop() {
     // cabeça acompanha a fala
     if (tio.falando && tio.cabeca) { tio.cabeca.rotation.x += Math.sin(now / 160) * .05; tio.cabeca.rotation.y += Math.sin(now / 410) * .06; }
 
+    if (tio.estado === 'andar') gravaRastro();
+    atualizaAnimadores(dt); atualizaTurma(dt);
     atualizaNpcs(dt); atualizaPombos(dt); city.atualizaSemaforos(now / 1000);
     // carros em movimento
     for (let k = 0; k < movers.length; k++) {
@@ -602,6 +909,7 @@ export function iniciar(cfg) {
   sock.on('status', (s) => setStatus(s.texto, s.ok));
   sock.on('fala', (f) => { f.onDone = () => sock.emit('tocou', f.id); receberFala(f); });
   sock.on('seguiu', novoSeguidor);
+  sock.on('turma', sincronizaTurma);
   sock.on('disconnect', () => setStatus('Servidor desconectado, tentando de novo…'));
   window.__sock = sock;
 }

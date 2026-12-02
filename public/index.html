@@ -53,6 +53,14 @@
   @keyframes segSai { to { opacity: 0; transform: translateX(-50%) translateY(calc(var(--u) * -3)); } }
   .confete { position: absolute; z-index: 5; width: calc(var(--u) * 1.3); height: calc(var(--u) * 2.1); border-radius: 2px; pointer-events: none; animation: cai 2s ease-in both; }
   @keyframes cai { from { opacity: 1; transform: translate(0,0) rotate(0); } to { opacity: 0; transform: translate(var(--dx), calc(var(--u) * 38)) rotate(var(--r)); } }
+  /* turma do bairro: foto e @ em cima de cada morador */
+  .morador { position: absolute; left: 0; top: 0; z-index: 2; transform-origin: 50% 100%; display: none; align-items: center; gap: calc(var(--u) * .6); padding: calc(var(--u) * .35) calc(var(--u) * 1.2) calc(var(--u) * .35) calc(var(--u) * .35); background: rgba(15,81,50,.92); color: #fff; border: calc(var(--u) * .3) solid #fff; border-radius: 999px; font: 700 calc(var(--u) * 2.3) 'Segoe UI', Arial, sans-serif; white-space: nowrap; pointer-events: none; transition: opacity .5s; will-change: transform; }
+  .morador img { width: calc(var(--u) * 4.4); height: calc(var(--u) * 4.4); border-radius: 50%; object-fit: cover; background: #0f5132; }
+  .morador.sai { opacity: 0; }
+  /* cardápio dos presentes (canto direito, abaixo da placa) */
+  #cardapio { position: absolute; top: calc(var(--u) * 20); right: calc(var(--u) * 2); z-index: 2; background: rgba(20,14,10,.78); color: #fff; border: calc(var(--u) * .35) solid #f2c14e; border-radius: calc(var(--u) * 1.6); padding: calc(var(--u) * 1) calc(var(--u) * 1.6); font: 700 calc(var(--u) * 2.15) 'Segoe UI', Arial, sans-serif; line-height: 1.45; box-shadow: 0 calc(var(--u) * .5) 0 rgba(0,0,0,.35); }
+  #cardapio b { display: block; color: #f2c14e; font-size: calc(var(--u) * 2.3); margin-bottom: calc(var(--u) * .3); letter-spacing: .5px; }
+  #cardapio span { color: #f2c14e; }
 </style>
 </head>
 <body>
@@ -62,6 +70,7 @@
 <div id="placa">BAIRRO DO TIO JULIUS</div>
 <div id="balao"><div class="b-topo"><img id="b-foto" alt=""><span id="b-nome"></span></div><div id="b-perg"></div><div id="b-resp"></div></div>
 <div id="seguiu"><img alt=""><div><span></span><small>agora é vizinho do bairro ⭐</small></div></div>
+<div id="cardapio"><b>🎁 PRESENTES</b><span>5 moedas</span> 🦢 garça na farda<br><span>10 moedas</span> 🚚 chama o patrão<br><span>30 moedas</span> 🐹 entra no bairro</div>
 <div id="status"></div>
 </div>
 <div id="carregando">Carregando o bairro…</div>
