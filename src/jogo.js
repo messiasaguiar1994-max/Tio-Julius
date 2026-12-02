@@ -895,10 +895,23 @@ function demoTick() {
   receberFala({ nome, pergunta: perg, resposta: resp, tipo: 'comentario' });
 }
 
+// botões só no modo teste (nunca aparecem na live)
+let nTeste = 0;
+function botoesTeste() {
+  if (document.getElementById('testes')) return;
+  const box = document.createElement('div'); box.id = 'testes';
+  const bt = (txt, fn) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = fn; box.appendChild(b); };
+  bt('🦢 Garça', () => receberFala({ nome: 'teste_garca', foto: '', pergunta: '🎁 Finger Heart', resposta: 'Ah, como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda!', tipo: 'presente', evento: 'garca' }));
+  bt('🚚 Patrão', () => receberFala({ nome: 'teste_patrao', foto: '', pergunta: '🎁 Mini Dino', resposta: 'Não acredito que você chamou meu patrão! Eu não tenho paz!', resposta2: 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!', tipo: 'presente', evento: 'patrao' }));
+  bt('🐹 Entrar no bairro', () => { nTeste++; const lista = turma.map(m => ({ nome: m.nome, foto: '' })); lista.push({ nome: 'morador_' + nTeste, foto: '' }); while (lista.length > 10) lista.shift(); sincronizaTurma(lista); });
+  bt('🧹 Limpar turma', () => sincronizaTurma([]));
+  document.getElementById('palco').appendChild(box);
+}
 export function iniciar(cfg) {
   Object.assign(CFG, cfg);
   try { localStorage.setItem('tioJulius', JSON.stringify({ usuario: CFG.usuario, voz: CFG.voz })); } catch { }
   document.getElementById('inicio').style.display = 'none';
+  if (CFG.modoTeste || !CFG.usuario) botoesTeste();
   if (CFG.demo || typeof io === 'undefined') {
     setStatus('Modo teste (sem servidor): comentários de exemplo', true);
     setTimeout(demoTick, 3000); setInterval(demoTick, 16000);
