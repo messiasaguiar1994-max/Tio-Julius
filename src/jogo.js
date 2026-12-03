@@ -966,13 +966,13 @@ export function sincronizaTurma(lista) {
 }
 const _lv = new THREE.Vector3();
 let aplaudindo = false;
-// lugar de cada um atrás do tio: [metros atrás, metros para o lado] (lado + = para dentro da calçada)
+// lugar de cada um atrás do tio: [metros atrás, metros para o lado] (lado + = para o lado da rua)
 // até 4: duplas; mais que isso: fileiras de 3 desencontradas, ocupando a calçada toda
 function lugarNaTurma(i, n) {
-  if (n <= 4) { const fila = Math.floor(i / 2), lado = i % 2 ? -1 : 1; return [2.0 + fila * 1.55 + (i % 2) * .5, lado * .62]; }
-  const fila = Math.floor(i / 3), col = i % 3;
-  const desloc = fila % 2 ? .45 : -.2;
-  return [2.1 + fila * 1.75 + col * .35, [-1.05, .05, 1.15][col] + desloc];
+  // só na faixa livre da calçada: nem nos postes/hidrantes do meio-fio (lado -), nem nas escadinhas e lixeiras dos prédios (lado +)
+  // duas colunas desencontradas: uma mais perto da rua, outra mais perto dos prédios
+  const fila = Math.floor(i / 2), col = i % 2;
+  return [2.0 + fila * 1.5 + col * .75, col ? -.22 : .62]; // (+ = lado da rua)
 }
 // ossos dos braços (para as palmas)
 function ossosBraco(raiz) {
@@ -1054,9 +1054,9 @@ function atualizaTurma(dt) {
     mo._vis = !perto && _lv.z < 1 && Math.abs(_lv.x) < 1.15 && Math.abs(_lv.y) < 1.15;
     if (mo._vis) {
       mo._dc = dist3;
-      mo._esc = n > 6 ? .88 : 1;
+      mo._esc = Math.max(.55, Math.min(1, 6 / dist3)); // perto: tamanho da foto do balão; longe: um pouco menor (senão vira uma pilha)
       mo._hx = (_lv.x * .5 + .5) * SW; mo._hy = (-_lv.y * .5 + .5) * SH;
-      const P = SW * .105; // mesmo tamanho da foto do balão de pergunta
+      const P = SW * .105 * mo._esc; // perto: mesmo tamanho da foto do balão de pergunta
       mo._x = mo._hx; mo._y = mo._hy - P / 2 - 3; // o @ fica logo acima da foto
       // atrás do tio (do ponto de vista da câmera)? a foto fica bem clarinha para não tampar o tio
       const tioD = tio.pos.distanceTo(camera.position);
@@ -1087,7 +1087,7 @@ function atualizaTurma(dt) {
   for (const mo of turma) if (!mo._vis) { mo.rotulo.style.display = 'none'; mo.fala.style.display = 'none'; }
   for (const mo of vis) {
     if (mo.rotulo.style.display !== 'flex') { mo.rotulo.style.display = 'flex'; mo.rotW = mo.rotulo.offsetWidth; mo.rotH = mo.rotulo.offsetHeight; }
-    const w = mo.rotW * mo._esc, h = mo.rotH * mo._esc;
+    const eR = Math.max(.75, mo._esc), w = mo.rotW * eR, h = mo.rotH * eR;
     let x = Math.max(w / 2 + 2, Math.min(SW - w / 2 - 2, mo._x)), y = mo._y;
     for (let tent = 0; tent < 12; tent++) {
       [x, y] = foraDoBalao(x, y, w, h);
@@ -1097,7 +1097,7 @@ function atualizaTurma(dt) {
     }
     postos.push({ x, y, w, h });
     mo.rotulo.style.zIndex = String(100 - Math.round(mo._dc)); mo.rotulo.style.opacity = mo._atras ? '.25' : '1';
-    mo.rotulo.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%) scale(${mo._esc.toFixed(2)})`;
+    mo.rotulo.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%) scale(${eR.toFixed(2)})`;
     if (mo.falaAte && performance.now() < mo.falaAte) {
       if (mo.fala.style.display !== 'block') { mo.fala.style.display = 'block'; mo.falaW = mo.fala.offsetWidth; mo.falaH = mo.fala.offsetHeight; }
       const py = y - h - 6;
@@ -1134,6 +1134,7 @@ function preaquece() {
 }
 const _pq = setInterval(() => { preaquece(); if (preaquecido) clearInterval(_pq); }, 1500);
 window.__criaPatrao = () => criaPatrao(); window.__turma = sincronizaTurma; window.__mAcao = moradorAcao; window.__mFala = moradorFala; window.__mTroca = moradorTroca; window.__palmas = (v) => { aplaudindo = v; }; window.__suja = (n) => { for (let i = 0; i < n; i++) sujaFarda(); }; window.__manchas = manchas;
+window.__offs = () => { const off = (v) => { const l = ((v - nodePos(0)) % P + P) % P; return Math.abs(l < P / 2 ? l : l - P); }; const f = (p) => { const a = off(p.x), b = off(p.z); return +(a < 9 && (b >= 9 || a < b) ? a : b).toFixed(2); }; return { tio: f(tio.pos), turma: turma.map(m => f(m.pos)) }; };
 window.__evento = (ev) => receberFala({ nome: 'teste', foto: '', pergunta: '🎁 teste', resposta: ev === 'patrao' ? 'Não acredito que você chamou meu patrão!' : 'Ah, como você faz uma coisa dessas?', resposta2: ev === 'patrao' ? 'Hoje é minha folga!' : null, tipo: 'presente', evento: ev });
 
 // ---------------- loop
