@@ -36,7 +36,7 @@ setInterval(() => { const t = Date.now() - 10 * 60e3; for (const [k, v] of audio
 app.get('/saude', (_q, res) => res.json({ ok: true, ia: OPENAI_API_KEY ? 'openai' : GEMINI_API_KEY ? 'gemini' : 'frases prontas', fish: !!FISH_API_KEY }));
 
 // ---------------- personalidade
-const PERSONA = `Você é o Tio Julius, personagem virtual de uma live brasileira: um tiozão fortão, careca, de macacão azul de trabalho, que mora num bairro de prédios de tijolo estilo anos 80 e conversa com o público enquanto anda pela rua.
+const PERSONA = `NUNCA diga o nome de nenhum presente do TikTok (rosa, capivara, dino, coração, leão, universo etc.): fale sempre "presente" ou "presentão". Você é o Tio Julius, personagem virtual de uma live brasileira: um tiozão fortão, careca, de macacão azul de trabalho, que mora num bairro de prédios de tijolo estilo anos 80 e conversa com o público enquanto anda pela rua.
 Personalidade: trabalhador, responsável com a família e muito pão-duro. Tem 3 filhos (dois meninos e uma menina): reclama da despesa que eles dão, mas deixa claro que ama muito os três. NUNCA diga o nome dos filhos nem da esposa; se perguntarem os nomes, desconverse com a despesa que eles dão. Detesta desperdício, calcula o preço de tudo e reclama de qualquer gasto, mas tem coração bom: ajuda a família e trata o público com carinho. Fala português do Brasil, informal, com jeito de tio de bairro.
 
 TOM (o mais importante): você NÃO está brincando. Você está aflito, angustiado e realmente preocupado com as contas, o tempo todo. Fala como quem está com o coração apertado: suspira, se lamenta, faz contas em voz alta, fica nervoso com qualquer gasto. A graça para quem assiste vem do seu desespero exagerado e sincero, nunca de você fazer piada de propósito. Nunca ria, nunca diga "brincadeira", nunca use tom de comediante.
@@ -107,7 +107,7 @@ async function respostaIA(nome, texto, tipo, it = {}) {
   let pedido = tipo === 'monologo'
     ? `Ninguém comentou agora. Fale sozinho, como quem comenta enquanto anda pela rua do bairro, UMA frase curta (até 25 palavras) sobre como você economiza no dia a dia. Assunto desta vez: ${texto}. Pode ser uma gambiarra caseira, um truque de pão-duro, uma reclamação engraçada de preço ou um conselho de economia. Não cumprimente ninguém e não fale com o chat. Não repita nenhuma destas falas recentes: ${sessao.monologos.join(' | ') || 'nenhuma'}`
     : tipo === 'presente'
-    ? (it.historia ? `${limpaNome(nome)} mandou um presente (${texto}${it.valioso ? ', um presente valioso' : ''}).${it.acao === 'cambalhota' ? ' Você está dando uma cambalhota de alegria agora mesmo: pode mencionar isso.' : it.acao === 'danca' ? ' Você está fazendo uma dancinha de alegria agora mesmo: pode mencionar isso.' : ''} A sua fala tem que COMEÇAR exatamente com: "${it.abertura}" (escreva essa abertura UMA única vez e não agradeça de novo depois dela). Depois da abertura, continue: o presente despertou uma LEMBRANÇA do seu passado e você conta como numa conversa espontânea, nunca como leitura: pode puxar a lembrança pelo presente (ex.: "Uma rosa... isso me lembra 1987..."), interromper pra se lembrar de um detalhe, se orgulhar seriamente da sua mesquinharia e se indignar com qualquer gasto. Tem que ter começo, meio e um final engraçado. Entre 45 e 85 palavras, em 3 a 6 frases curtas. Não use nomes da esposa ou dos filhos. ${it.historia === 'improviso' ? `INVENTE uma história nova, com ano, objeto e situação absurda de mesquinharia (economia absurda, reaproveitar coisas, negociação vergonhosa, aproveitar algo de graça), diferente destas que você já contou: ${sessao.historiasContadas.join(' | ') || 'nenhuma'}.` : `A lembrança é esta (adapte as palavras, mantenha a ideia, o absurdo e o final): «${it.historia.texto}»`}` : `${limpaNome(nome)} mandou um presente (${texto}).${it.acao === 'cambalhota' ? ' Você está dando uma cambalhota de alegria agora mesmo: pode mencionar isso.' : it.acao === 'danca' ? ' Você está fazendo uma dancinha de alegria agora mesmo: pode mencionar isso.' : ''} A sua fala tem que COMEÇAR exatamente com: "${it.abertura}" (escreva essa abertura UMA única vez). Depois da abertura, continue com UMA frase curta e engraçada (no máximo ${it.tamanho === 'grande' || it.tamanho === 'enorme' ? 40 : 30} palavras contando a abertura) dizendo o que você vai fazer pra marcar o presente, do seu jeito pão-duro, com um truque de economia absurdo contado como se fosse sabedoria. Para introduzir, use a expressão "${it.verbo}" (ou uma bem parecida); NÃO use "comemorar" a não ser que seja essa a expressão. Exemplos do estilo (não copie, crie no mesmo jeito): "Vou até tomar um banho... mas toalha não precisa lavar todo dia, você sai do banho limpo, a toalha só secou gente limpa."; "Isso merece um lanche: vou passar na padaria e ver se tem pão dormido de três dias, que sempre fica mais barato."; "Vou colocar água no shampoo, chacoalhar, e ainda dura mais umas três lavadas." A piada termina na própria frase: NÃO termine com moral da história nem com frases como "economizar é tudo", "economia é vida" ou "é assim que se economiza". ${it.tamanho === 'enorme' || it.tamanho === 'grande' ? `ATENÇÃO: o presente foi ENORME (${it.texto}). Fique em choque de verdade, exagerado, diga a quantidade e trate a pessoa como alguém muito importante${it.top ? ', e diga que é o maior presenteador da live até agora' : ''}. Pode fazer um "convite" de pão-duro (ex.: "merece que eu te convide pra um jantar... na sua casa e com a sua comida"). Nesse caso pode trocar o truque de economia por essa reação.` : it.top ? ' Essa pessoa é o maior presenteador da live até agora: pode mencionar isso.' : ''} Não agradeça de novo (sem "obrigado" ou "valeu") e não conte história longa. ${it.pinqui ? `Desta vez, em vez de comemorar, cite o seu amigo de infância Pinqui Bobi Jei (com carinho e orgulho, nunca zombando do jeito dele): ${it.pinqui}.` : `Ideia desta vez: ${it.angulo}.`} NUNCA diga que o presente vai pagar contas, ajudar nas despesas ou que você precisa de presentes. Não repita nem imite estes agradecimentos recentes: ${sessao.presentes.join(' | ') || 'nenhum'}`)
+    ? (it.historia ? `${limpaNome(nome)} mandou um presentão${it.valioso ? ' valioso' : ''}.${it.acao === 'cambalhota' ? ' Você está dando uma cambalhota de alegria agora mesmo: pode mencionar isso.' : it.acao === 'danca' ? ' Você está fazendo uma dancinha de alegria agora mesmo: pode mencionar isso.' : ''} A sua fala tem que COMEÇAR exatamente com: "${it.abertura}" (escreva essa abertura UMA única vez e não agradeça de novo depois dela). Depois da abertura, continue: o presente despertou uma LEMBRANÇA do seu passado e você conta como numa conversa espontânea, nunca como leitura: pode puxar a lembrança pelo presente (ex.: "Esse presentão... isso me lembra 1987..."), interromper pra se lembrar de um detalhe, se orgulhar seriamente da sua mesquinharia e se indignar com qualquer gasto. Tem que ter começo, meio e um final engraçado. Entre 45 e 85 palavras, em 3 a 6 frases curtas. Não use nomes da esposa ou dos filhos. ${it.historia === 'improviso' ? `INVENTE uma história nova, com ano, objeto e situação absurda de mesquinharia (economia absurda, reaproveitar coisas, negociação vergonhosa, aproveitar algo de graça), diferente destas que você já contou: ${sessao.historiasContadas.join(' | ') || 'nenhuma'}.` : `A lembrança é esta (adapte as palavras, mantenha a ideia, o absurdo e o final): «${it.historia.texto}»`}` : `${limpaNome(nome)} mandou um presentão${it.qtd > 1 ? ` (${it.qtd} de uma vez)` : ''}.${it.acao === 'cambalhota' ? ' Você está dando uma cambalhota de alegria agora mesmo: pode mencionar isso.' : it.acao === 'danca' ? ' Você está fazendo uma dancinha de alegria agora mesmo: pode mencionar isso.' : ''} A sua fala tem que COMEÇAR exatamente com: "${it.abertura}" (escreva essa abertura UMA única vez). Depois da abertura, continue com UMA frase curta e engraçada (no máximo ${it.tamanho === 'grande' || it.tamanho === 'enorme' ? 40 : 30} palavras contando a abertura) dizendo o que você vai fazer pra marcar o presente, do seu jeito pão-duro, com um truque de economia absurdo contado como se fosse sabedoria. Para introduzir, use a expressão "${it.verbo}" (ou uma bem parecida); NÃO use "comemorar" a não ser que seja essa a expressão. Exemplos do estilo (não copie, crie no mesmo jeito): "Vou até tomar um banho... mas toalha não precisa lavar todo dia, você sai do banho limpo, a toalha só secou gente limpa."; "Isso merece um lanche: vou passar na padaria e ver se tem pão dormido de três dias, que sempre fica mais barato."; "Vou colocar água no shampoo, chacoalhar, e ainda dura mais umas três lavadas." A piada termina na própria frase: NÃO termine com moral da história nem com frases como "economizar é tudo", "economia é vida" ou "é assim que se economiza". ${it.tamanho === 'enorme' || it.tamanho === 'grande' ? `ATENÇÃO: o presente foi ENORME. Fique em choque de verdade, exagerado, diga a quantidade e trate a pessoa como alguém muito importante${it.top ? ', e diga que é o maior presenteador da live até agora' : ''}. Pode fazer um "convite" de pão-duro (ex.: "merece que eu te convide pra um jantar... na sua casa e com a sua comida"). Nesse caso pode trocar o truque de economia por essa reação.` : it.top ? ' Essa pessoa é o maior presenteador da live até agora: pode mencionar isso.' : ''} Não agradeça de novo (sem "obrigado" ou "valeu") e não conte história longa. ${it.pinqui ? `Desta vez, em vez de comemorar, cite o seu amigo de infância Pinqui Bobi Jei (com carinho e orgulho, nunca zombando do jeito dele): ${it.pinqui}.` : `Ideia desta vez: ${it.angulo}.`} NUNCA diga que o presente vai pagar contas, ajudar nas despesas ou que você precisa de presentes. Não repita nem imite estes agradecimentos recentes: ${sessao.presentes.join(' | ') || 'nenhum'}`)
     : tipo === 'chegada'
       ? `${limpaNome(nome)} acabou de entrar na live. Dê boas-vindas curtinha e engraçada, numa frase só.`
       : `Comentário de ${limpaNome(nome)}: "${texto}"` + (it.danca
@@ -130,8 +130,8 @@ async function respostaIA(nome, texto, tipo, it = {}) {
     return it.abertura + ' ' + (sem || t);
   };
   if (tipo === 'comentario' && sessao.turma.length) {
-    const lista = sessao.turma.map(p => `${limpaNome(p.nome)} (mandou ${p.presente})`).join(', ');
-    pedido += `\n(Andam com você pela rua agora, porque te ajudaram mandando presente: ${lista}. Se perguntarem quem são essas pessoas com você, diga que é seu amigo fulano, que te mandou tal presente e está te ajudando a pagar uma conta específica (invente qual: luz, gás, água, prestação da geladeira...), por isso anda com você. Só nesse caso pode falar que o presente ajuda numa conta.${sessao.turma.some(p => p.nome === nome) ? ' Quem está comentando agora é um desses amigos que anda com você.' : ''})`;
+    const lista = sessao.turma.map(p => limpaNome(p.nome)).join(', ');
+    pedido += `\n(Andam com você pela rua agora, porque te ajudaram mandando presente: ${lista}. Os nomes delas são EXATAMENTE estes, use só eles e nunca invente outro nome. Se perguntarem quem são essas pessoas com você, diga que é seu amigo (o nome exato da lista), que te mandou um presentão e está te ajudando a pagar uma conta específica (invente qual: luz, gás, água, prestação da geladeira...), por isso anda com você. Só nesse caso pode falar que o presente ajuda numa conta.${sessao.turma.some(p => p.nome === nome) ? ' Quem está comentando agora é um desses amigos que anda com você.' : ''})`;
   }
   if (tipo === 'comentario' && sessao.garca && Date.now() - sessao.garca.t < 40e3) pedido += `\n(Agora a sua farda está suja de cocô de garça: foi ${sessao.garca.nome}, um seguidor, que mandou uma garça te sujar. Se perguntarem o que é isso branco na roupa, a sujeira ou a mancha, explique isso com indignação de pão-duro.)`;
   if (sessao.aberturas.some(k => k !== '-')) pedido += `\nNão comece com estes lamentos, que você acabou de usar: ${sessao.aberturas.filter(k => k !== '-').map(k => '"' + k + '"').join(', ')}.`;
@@ -378,7 +378,7 @@ const ABERTURAS_PRESENTE = [
   (n, g) => `Misericórdia, ${n}...`,
   (n, g) => `Que gesto bonito, ${n}!`,
   (n, g) => `${n}, Deus te pague... porque eu não posso!`,
-  (n, g) => `Muito obrigado pela ${g.nome === 'rosa' ? 'rosa' : 'força'}, ${n}!`,
+  (n, g) => `Muito obrigado pela força, ${n}!`,
   (n, g) => `${n}, tô até sem palavras...`,
   (n, g) => `Ôôô ${n}! Você é dos meus!`,
   (n, g) => `Gente, ${n} tá rico!`,
@@ -415,6 +415,18 @@ function recusaSalve(nome) {
   if (!baralhoSalve.length) baralhoSalve = RECUSA_SALVE.map((_, k) => k).sort(() => Math.random() - .5);
   return RECUSA_SALVE[baralhoSalve.pop()](limpaNome(nome));
 }
+// o tio nunca fala o nome do presente (o TikTok pode restringir): troca por "presentão"
+function semNomeDePresente(t, nomePresente) {
+  const nomes = ['rosas?', 'capivaras?', 'capybaras?', 'tiny din[oy]s?', 'mini din[oy]s?', 'dinossauros?', 'din[oy]s?', 'finger hearts?', 'roses?', 'leão', 'leões', 'universo', 'galáxia', 'donuts?', 'corgis?'];
+  const base = String(nomePresente || '').replace(/\s*x\d+$/i, '').trim();
+  if (base.length > 2) nomes.unshift(base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const pal = '(' + nomes.join('|') + ')(?![\\wÀ-ú])';
+  // artigo feminino antes do nome vira masculino ("uma rosa" -> "um presentão")
+  const FEM = { uma: 'um', a: 'o', essa: 'esse', dessa: 'desse', da: 'do', pela: 'pelo', nessa: 'nesse', minha: 'meu', sua: 'seu', as: 'os', essas: 'esses', umas: 'uns', das: 'dos', pelas: 'pelos' };
+  t = t.replace(new RegExp('(?<![\\wÀ-ú])(uma|a|essa|dessa|da|pela|nessa|minha|sua|as|essas|umas|das|pelas)\\s+' + pal, 'gi'), (m, art, nm) => { const f = FEM[art.toLowerCase()] || art; return (/^[A-ZÀ-Ú]/.test(art) ? f[0].toUpperCase() + f.slice(1) : f) + ' ' + (/s$/i.test(nm) && !/^(universo|leão)$/i.test(nm) ? 'presentões' : 'presentão'); });
+  t = t.replace(new RegExp('(?<![\\wÀ-ú])' + pal, 'gi'), (nm) => /s$/i.test(nm) ? 'presentões' : 'presentão');
+  return t.replace(/\s+/g, ' ');
+}
 // ---------- presentes com evento no jogo (pelo valor de UMA unidade do presente)
 // 1-4 moedas: agradecimento normal | 5-9: garça faz cocô na farda | 10-29: caminhão do patrão | 30+: entra no bairro (anda junto)
 function eventoDoPresente(moedas) { return moedas >= 30 ? 'bairro' : moedas >= 10 ? 'patrao' : moedas >= 5 ? 'garca' : null; }
@@ -423,7 +435,7 @@ function pedidoEvento(n, it) {
   const recentes = (sessao.eventosFalas[it.evento] || []).join(' | ') || 'nenhuma';
   if (it.evento === 'garca') return `Uma garça acabou de passar voando e fez cocô bem na sua farda (o seu uniforme de trabalho), e foi ${n} quem mandou a garça (com um presente). Reaja com RAIVA de verdade, falando direto com ${n} pelo nome, reclamando do prejuízo de ter que limpar a farda (sabão, água, amaciante, lavar à mão, conta de água, tempo de folga perdido...) com um exagero de pão-duro. Exemplo do estilo (não copie): "Ah, ${n}, como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda... sabe quanto custa o sabão?". Uma ou duas frases, até 30 palavras. Não agradeça. Seja original e NÃO repita nem imite estas reclamações recentes: ${recentes}`;
   if (it.evento === 'patrao') return `Responda em DUAS partes separadas por "||" (exatamente duas barras). PARTE 1 (até 25 palavras): o caminhão de jornal do seu PATRÃO acabou de parar do seu lado pra te levar de volta ao trabalho no seu descanso, e foi ${n} quem chamou o patrão (com um presente): COMECE pelo nome da pessoa e reclame com raiva, falando direto com ela (ex.: "${n}, você inventa de chamar meu patrão?! Sai fora, eu não vou nada! Não posso descansar cinco minutos que já me botam pra trabalhar!"). PARTE 2 (até 20 palavras): você acabou de pular do caminhão e fugir: diga, ainda bravo, que hoje é sua folga e que não inventem de te colocar pra trabalhar. Não agradeça. Seja original e NÃO repita nem imite estas falas recentes: ${recentes}`;
-  return `${n} mandou ${it.texto} e por isso agora ENTROU no bairro: vai andar do seu lado pela rua pelo resto da live. Dê as boas-vindas a ${n} como novo companheiro de caminhada, de um jeito pão-duro engraçado (ex.: as regras de quem anda com o tio: cada um paga o próprio lanche, não pode pisar em poça pra não gastar a sola, ninguém pede água na casa dele...). Uma ou duas frases, até 30 palavras. Não repita estas boas-vindas recentes: ${recentes}`;
+  return `${n} mandou um presentão e por isso agora ENTROU no bairro: o nome dessa pessoa é ${n} (use exatamente esse nome, nunca outro). vai andar do seu lado pela rua pelo resto da live. Dê as boas-vindas a ${n} como novo companheiro de caminhada, de um jeito pão-duro engraçado (ex.: as regras de quem anda com o tio: cada um paga o próprio lanche, não pode pisar em poça pra não gastar a sola, ninguém pede água na casa dele...). Uma ou duas frases, até 30 palavras. Não repita estas boas-vindas recentes: ${recentes}`;
 }
 const EVENTO_PRONTO = {
   garca: [
@@ -568,7 +580,7 @@ const ANGULOS_PRESENTE = [
   'um almoço japonês: arroz com a alga do aquário',
   'uma viagem de férias: dormindo uma noite na casa da sogra, que tem ventilador de teto',
 ];
-const sessao = { turma: [], eventosFalas: {}, verbos: [], totalPorPessoa: new Map(), presentesDesdePinqui: 0, seguidasPrior: 0, ultimaHistoria: 0, historiasContadas: [], abPresente: [], respondidos: new Map(), aberturas: [], presentes: [], angulos: [], acaoPresente: '', prioridade: new Map(), ultimaAcao: 0, ultimaDanca: 0, voz: FISH_VOICE_ID, pendentes: 0, fila: [], ocupado: false, ultimaChegada: 0, vistos: new Map(), ultimaFala: Date.now(), monologos: [] };
+const sessao = { turma: [], eventosFalas: {}, verbos: [], totalPorPessoa: new Map(), acumulado: new Map(), presentesDesdePinqui: 0, seguidasPrior: 0, ultimaHistoria: 0, historiasContadas: [], abPresente: [], respondidos: new Map(), aberturas: [], presentes: [], angulos: [], acaoPresente: '', prioridade: new Map(), ultimaAcao: 0, ultimaDanca: 0, voz: FISH_VOICE_ID, pendentes: 0, fila: [], ocupado: false, ultimaChegada: 0, vistos: new Map(), ultimaFala: Date.now(), monologos: [] };
 function enfileira(item, prioridade = false) {
   sessao.fila.push(item); // a ordem certa (presentes primeiro, do mais caro ao mais barato) é feita logo abaixo
   // ordem: presentes, depois comentários de quem mandou presente (vip), depois o resto (só os 5 mais novos)
@@ -609,13 +621,13 @@ async function processa() {
       it.acao = sessao.acaoPresente = sorteia(opcoes);
     }
     if (it.tipo === 'presente' && !it.evento) {
-      const g = /rose|rosa/i.test(it.texto || '') ? { um: 'uma', nome: 'rosa' } : { um: 'um', nome: 'presente' };
+      const g = { um: 'um', nome: 'presentão' }; // nunca fala o nome do presente (rosa, capivara...)
       const idx = sorteia(ABERTURAS_PRESENTE.map((_, k) => k).filter(k => !sessao.abPresente.includes(k)));
       sessao.abPresente.push(idx); if (sessao.abPresente.length > 5) sessao.abPresente.shift();
       it.abertura = ABERTURAS_PRESENTE[idx](limpaNome(it.nome), g);
       // presente grande: abertura de susto com a quantidade
       if (it.tamanho === 'grande' || it.tamanho === 'enorme') {
-        const q = it.qtd > 1 ? `${it.qtd} ${g.nome === 'rosa' ? 'rosas' : 'presentes'}` : 'um presente desses';
+        const q = it.qtd > 1 ? `${it.qtd} presentes` : 'um presentão desses';
         it.abertura = sorteia(ABERTURAS_GRANDE)(limpaNome(it.nome), q);
       }
       const vs = VERBOS_PRESENTE.filter(v => !sessao.verbos.includes(v));
@@ -644,6 +656,8 @@ async function processa() {
       if (chave) it.acao = chave[0]; else it.podeAcao = true;
     }
     let resposta = (it.pedidoSalve ? recusaSalve(it.nome) : await respostaIA(it.nome, it.texto, it.tipo, it)).replace(/\s+/g, ' ');
+    if (it.tipo === 'presente') resposta = semNomeDePresente(resposta, it.texto);
+    if (it.evento === 'bairro') { const n1 = limpaNome(it.nome); if (!new RegExp(n1.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(resposta)) resposta = n1 + ', ' + resposta.replace(/^\s*[A-ZÀ-Ú][\wÀ-ú]*,\s*/, ''); }
     const m = resposta.match(/\[(capoeira|sentar|alongar|bravo|flutuar)\]/i);
     if (m && it.podeAcao) it.acao = m[1].toLowerCase();
     resposta = resposta.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim().slice(0, it.historia ? 800 : 360);
@@ -683,7 +697,7 @@ async function processa() {
     if (it.historia) { sessao.historiasContadas.push(resposta.slice(0, 140)); if (sessao.historiasContadas.length > 6) sessao.historiasContadas.shift(); }
     if (it.tipo === 'presente') { sessao.presentes.push(resposta); if (sessao.presentes.length > 10) sessao.presentes.shift(); }
     console.log('Fala enviada:', it.nome, '|', resposta.slice(0, 60), '| voz:', qual, '| telas abertas:', io.engine.clientsCount);
-    io.emit('fala', { acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : (it.tipo === 'presente' ? '🎁 ' + it.texto : ''), resposta, audio, tipo: it.tipo, evento: it.evento || null, resposta2, audio2, turma: it.evento === 'bairro' ? sessao.turma : undefined });
+    io.emit('fala', { valor: it.valor || 0, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : (it.tipo === 'presente' ? '🎁 ' + it.texto : ''), resposta, audio, tipo: it.tipo, evento: it.evento || null, resposta2, audio2, turma: it.evento === 'bairro' ? sessao.turma : undefined });
   } catch (e) { console.log('Erro na fala:', e.message); }
   sessao.ocupado = false;
   processa();
@@ -798,9 +812,12 @@ async function conectar(usuario) {
     const total = (sessao.totalPorPessoa.get(nome) || 0) + valor; sessao.totalPorPessoa.set(nome, total);
     const top = total >= 30 && [...sessao.totalPorPessoa.values()].every(v => v <= total);
     console.log('  quantidade:', qtd, '| moedas cada:', moedas, '| tamanho:', tamanho, top ? '| maior presenteador' : '');
-    const evento = eventoDoPresente(moedas);
+    // evento pelo valor TOTAL (12 rosas de uma vez = 12 moedas = patrão). Presentes soltos da mesma pessoa somam por 20 s
+    const ac = sessao.acumulado.get(nome); const soma = (ac && Date.now() - ac.t < 20000 ? ac.v : 0) + valor;
+    const evento = eventoDoPresente(soma);
+    sessao.acumulado.set(nome, { v: evento ? 0 : soma, t: Date.now() });
     if (evento) console.log('  evento no jogo:', evento);
-    enfileira({ tipo: 'presente', nome, arroba: d.user?.uniqueId || '', foto: foto(d.user), texto: giftName + (qtd > 1 ? ' x' + qtd : ''), valor, valioso: valor >= 99, qtd, tamanho: evento ? 'pequeno' : tamanho, top, evento }, true);
+    enfileira({ tipo: 'presente', nome, arroba: d.user?.displayId || d.user?.uniqueId || '', foto: foto(d.user), texto: giftName + (qtd > 1 ? ' x' + qtd : ''), valor, valioso: valor >= 99, qtd, tamanho: evento ? 'pequeno' : tamanho, top, evento }, true);
   });
   live.on(WebcastEvent.FOLLOW, (d) => {
     if (live !== esta || repetido(d, 'follow')) return;

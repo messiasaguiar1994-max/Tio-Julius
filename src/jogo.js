@@ -190,6 +190,74 @@ function recolorTex(img, roupa, pele) {
   g.putImageData(d, 0, 0);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; return t;
 }
+// ---- cada pedestre ganha um visual diferente do tio: cabelo, chapéu, boné, óculos, bigode, barba
+function medeCabeca(base) {
+  const m = cloneSkinned(base); m.updateMatrixWorld(true);
+  let head = null; m.traverse(o => { if (o.isBone && /Head$/.test(o.name)) head = o; });
+  if (!head) return null;
+  const hp = head.getWorldPosition(new THREE.Vector3()), v = new THREE.Vector3();
+  let top = -1e9, xmin = 1e9, xmax = -1e9; const pts = [];
+  m.traverse(o => { if (!o.isSkinnedMesh) return; const pa = o.geometry.attributes.position;
+    for (let k = 0; k < pa.count; k += 2) { v.fromBufferAttribute(pa, k); o.applyBoneTransform(k, v); v.applyMatrix4(o.matrixWorld);
+      if (v.y > hp.y && Math.abs(v.x - hp.x) < (hp.y * .12)) { pts.push(v.clone()); top = Math.max(top, v.y); xmin = Math.min(xmin, v.x); xmax = Math.max(xmax, v.x); } } });
+  if (!pts.length) return null;
+  const H = top - hp.y; let front = -1e9, back = 1e9;
+  for (const q of pts) if (q.y > hp.y + H * .3 && q.y < hp.y + H * .75) { front = Math.max(front, q.z); back = Math.min(back, q.z); }
+  // altura do rosto: nariz/olhos, para óculos e bigode
+  return { head, neck: hp.y, top, H, cx: (xmin + xmax) / 2, w: xmax - xmin, front, back, cz: (front + back) / 2, d: front - back, hx: hp.x };
+}
+const CABELOS = [0x2a1a10, 0x4a2e1a, 0x111111, 0x8a6a3a, 0xc9a25a, 0x9a9a9a, 0x6a2a14];
+function enfeita(m, c, k) {
+  const R = c.w / 2, mats = (cor, rough = .8) => new THREE.MeshStandardMaterial({ color: cor, roughness: rough, metalness: 0 });
+  const g = new THREE.Group(); // em coordenadas do modelo (antes da escala do boneco)
+  const sorte = (n) => Math.floor(rnd() * n);
+  const cabelo = CABELOS[sorte(CABELOS.length)];
+  const cima = c.top, cx = c.cx, cz = c.cz, frente = c.front;
+  const tipo = k % 6; // garante variedade entre os pedestres
+  // 1) cabeça: cabelo, boné, chapéu ou careca
+  const cabeca = [ 'cabelo', 'bone', 'chapeu', 'cabelo', 'black', 'careca' ][tipo];
+  if (cabeca === 'cabelo' || cabeca === 'black') {
+    const r = R * (cabeca === 'black' ? 1.35 : 1.06);
+    const h = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10, 0, Math.PI * 2, 0, Math.PI * (cabeca === 'black' ? .62 : .5)), mats(cabelo, .95));
+    h.position.set(cx, cima - r * (cabeca === 'black' ? .55 : .62), cz - c.d * .06); h.scale.set(1, cabeca === 'black' ? 1 : .8, c.d / c.w * 1.05); g.add(h);
+  } else if (cabeca === 'bone') {
+    const cor = [0xc0392b, 0x2c3e50, 0x27ae60, 0xf1c40f, 0xffffff][sorte(5)];
+    const cop = new THREE.Mesh(new THREE.SphereGeometry(R * 1.08, 14, 8, 0, Math.PI * 2, 0, Math.PI * .5), mats(cor)); cop.position.set(cx, cima - R * .7, cz); cop.scale.set(1, .75, c.d / c.w * 1.08); g.add(cop);
+    const aba = new THREE.Mesh(new THREE.CylinderGeometry(R * .75, R * .75, R * .08, 16, 1, false, -Math.PI / 2, Math.PI), mats(cor)); aba.position.set(cx, cima - R * .68, frente - R * .15); aba.scale.set(1, 1, 1.1); g.add(aba);
+  } else if (cabeca === 'chapeu') {
+    const cor = [0x3b2a1a, 0x222222, 0xb89a5a, 0x5a5a5a][sorte(4)];
+    const aba = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.75, R * 1.75, R * .07, 20), mats(cor)); aba.position.set(cx, cima - R * .3, cz); g.add(aba);
+    const copa = new THREE.Mesh(new THREE.CylinderGeometry(R * .9, R * 1.02, R * .85, 18), mats(cor)); copa.position.set(cx, cima + R * .08, cz); g.add(copa);
+    const fita = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.03, R * 1.03, R * .16, 18), mats(0x111111)); fita.position.set(cx, cima - R * .2, cz); g.add(fita);
+  }
+  // 2) rosto: óculos, bigode, barba (combinações diferentes)
+  const temOculos = [true, false, true, false, false, true][tipo] || rnd() < .25;
+  const pelo = [ 'bigode', 'barba', '', 'barba', 'bigode', 'cavanhaque' ][tipo];
+  const olhoY = c.neck + c.H * .55, narizY = c.neck + c.H * .36;
+  if (temOculos) {
+    const mat = mats(0x111111, .4), lente = R * .24;
+    for (const sx of [-1, 1]) { const o = new THREE.Mesh(new THREE.TorusGeometry(lente, lente * .18, 6, 16), mat); o.position.set(cx + sx * R * .38, olhoY, frente + R * .02); g.add(o); }
+    const ponte = new THREE.Mesh(new THREE.BoxGeometry(R * .25, lente * .25, lente * .25), mat); ponte.position.set(cx, olhoY, frente + R * .03); g.add(ponte);
+    for (const sx of [-1, 1]) { const h = new THREE.Mesh(new THREE.BoxGeometry(lente * .2, lente * .2, c.d * .55), mat); h.position.set(cx + sx * R * .78, olhoY, frente - c.d * .27); g.add(h); }
+  }
+  const corPelo = rnd() < .3 ? 0x9a9a9a : cabelo;
+  if (pelo === 'bigode' || pelo === 'barba') {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(R * .7, R * .13, R * .12), mats(corPelo, .95)); b.position.set(cx, narizY - R * .05, frente - R * .04); g.add(b);
+  }
+  if (pelo === 'barba') {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(R * .74, 12, 8, 0, Math.PI * 2, Math.PI * .55, Math.PI * .45), mats(corPelo, .95));
+    b.position.set(cx, narizY - R * .15, cz + c.d * .1); b.scale.set(1.05, 1.15, c.d / c.w * 1.08); g.add(b);
+  }
+  if (pelo === 'cavanhaque') {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(R * .32, R * .42, R * .16), mats(corPelo, .95)); b.position.set(cx, narizY - R * .62, frente - R * .1); g.add(b);
+  }
+  // gruda tudo no osso da cabeça (acompanha o balanço da caminhada)
+  let head = null; m.traverse(o => { if (o.isBone && /Head$/.test(o.name)) head = o; });
+  const sc = m.scale.clone(), py = m.position.y; m.scale.set(1, 1, 1); m.position.y = 0; m.updateMatrixWorld(true);
+  m.add(g); m.updateMatrixWorld(true);
+  for (const ch of [...g.children]) head ? head.attach(ch) : null;
+  m.remove(g); m.scale.copy(sc); m.position.y = py;
+}
 function nodeNear() {
   const w = tio.walker; const i = Math.max(0, Math.min(N, w.i + Math.floor(rnd() * 5) - 2)), j = Math.max(0, Math.min(N, w.j + Math.floor(rnd() * 5) - 2));
   return [i, j];
@@ -230,12 +298,14 @@ new GLTFLoader().load(window.MODELO_NPC || 'models/npc.glb', (g) => {
   npcKit = { base, clip, srcMat, img, box, h0, passo };
   const sombra = new THREE.MeshBasicMaterial({ map: glowTex(), color: 0x000000, transparent: true, opacity: .35, depthWrite: false });
   const sGeo = new THREE.CircleGeometry(.45, 16);
+  const cab = medeCabeca(base);
   for (let k = 0; k < NPC_N; k++) {
     const m = cloneSkinned(base);
     const altura = 1.6 + rnd() * .3, s = altura / h0, larg = .9 + rnd() * .25;
     const mat = srcMat.clone(); mat.map = texs[k % texs.length]; mat.metalness = 0; mat.roughness = .9;
     m.traverse(o => { if (o.isMesh) { o.material = mat; o.frustumCulled = false; } });
     m.scale.set(s * larg, s, s * larg); m.position.y = -box.min.y * s;
+    if (cab) try { enfeita(m, cab, k); } catch (e) { relata('enfeite falhou: ' + e.message); }
     const holder = new THREE.Group(); holder.add(m);
     const sh = new THREE.Mesh(sGeo, sombra); sh.rotation.x = -Math.PI / 2; sh.position.y = .18; holder.add(sh);
     scene.add(holder);
@@ -473,7 +543,9 @@ async function falarAudio(texto, audioUrl) {
   bResp.textContent = texto;
 }
 const falasVistas = new Set(); // a mesma fala nunca toca duas vezes nesta tela
-export function receberFala(f) { if (f.id) { if (falasVistas.has(f.id)) return; falasVistas.add(f.id); if (falasVistas.size > 300) falasVistas.clear(); } fila.push(f); tocarProxima(); }
+export function receberFala(f) { if (f.id) { if (falasVistas.has(f.id)) return; falasVistas.add(f.id); if (falasVistas.size > 300) falasVistas.clear(); }
+  if (f.tipo === 'presente' && f.valor) { const i = fila.findIndex(x => x.tipo === 'presente' && (x.valor || 0) < f.valor); if (i >= 0) { fila.splice(i, 0, f); tocarProxima(); return; } }
+  fila.push(f); tocarProxima(); }
 function receberFalaJa(f) { f.forcaSom = true; fila.unshift(f); tocarProxima(); } // teste: passa na frente
 async function tocarProxima() {
   if (tocando || !fila.length) return;
@@ -555,7 +627,7 @@ new GLTFLoader().load('models/turma.glb', (g) => {
     const rig = g.scene.getObjectByName(nm); if (!rig) return null;
     const clips = g.animations.filter(a => a.name.startsWith('c' + k + '_')).map(a => { const c = a.clone(); c.name = a.name.slice(a.name.indexOf('_') + 1); return c; });
     return { rig, clips, k, alt: TURMA_ALT[k] };
-  }).filter(Boolean);
+  }).filter(x => x && x.alt >= 1.4); // sem o personagem criança
   console.log('turma carregada', turmaKit.length);
 }, undefined, (e) => relata('turma.glb falhou: ' + e.message));
 new GLTFLoader().load('models/patrao.glb', (g) => { patraoBase = g.scene; patraoClips = g.animations; }, undefined, (e) => relata('patrao.glb falhou: ' + e.message));
@@ -679,9 +751,9 @@ function sujaFarda() {
   osso.attach(m);
   manchas.push(m);
   while (manchas.length > 40) { const v = manchas.shift(); v.parent && v.parent.remove(v); v.geometry.dispose(); }
-  // todas somem juntas 20 s depois da ÚLTIMA garça (se continuarem mandando, ele vai ficando cada vez mais sujo)
+  // todas somem juntas 1 minuto depois da ÚLTIMA garça (se continuarem mandando, ele vai ficando cada vez mais sujo)
   clearTimeout(fimManchas);
-  fimManchas = setTimeout(() => { for (const v of manchas) { v.parent && v.parent.remove(v); v.geometry.dispose(); } manchas.length = 0; }, 20000);
+  fimManchas = setTimeout(() => { for (const v of manchas) { v.parent && v.parent.remove(v); v.geometry.dispose(); } manchas.length = 0; }, 60000);
 }
 function eventoGarca() {
   return new Promise(res => {
@@ -844,10 +916,14 @@ function criaMorador(p) {
   const im = document.createElement('img'); im.alt = ''; im.src = p.foto || 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#0f5132"/><text x="20" y="27" font-size="20" text-anchor="middle" fill="#fff" font-family="Arial">' + (p.nome || '?')[0].toUpperCase() + '</text></svg>');
   const sp = document.createElement('span'); sp.textContent = '@' + (p.arroba || p.nome).slice(0, 18);
   im.onerror = () => { im.onerror = null; im.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#0f5132"/><text x="20" y="27" font-size="20" text-anchor="middle" fill="#fff" font-family="Arial">' + (p.nome || '?')[0].toUpperCase() + '</text></svg>'); };
-  rot.append(im, sp); document.getElementById('palco').appendChild(rot);
+  rot.append(sp); document.getElementById('palco').appendChild(rot);
+  // a cabeça do boneco vira a foto da pessoa (a cabeça 3D encolhe até sumir)
+  const cab = document.createElement('div'); cab.className = 'cabeca-foto'; cab.appendChild(im); document.getElementById('palco').appendChild(cab);
+  let osCab = null; pe.inner.traverse(o => { if (!osCab && o.isBone && /(^|[_\s])head/i.test(o.name) && !/headtop|head_end|nub/i.test(o.name)) osCab = o; });
+  if (osCab) osCab.scale.setScalar(.001);
   const fala = document.createElement('div'); fala.className = 'fala-morador'; document.getElementById('palco').appendChild(fala);
   const ini = pontoAtras(8 + turma.length * 1.2);
-  return { nome: p.nome, foto: p.foto || '', arroba: p.arroba || '', troca: p.troca || 0, ossos: ossosBraco(pe.inner), palma: 0, k, obj: holder, mixer: pe.mixer, acts: pe.acts, act: pe.acts.andar, vel: (tio.passo || 1.5) * kit.alt / 1.78, pos: new THREE.Vector3(ini.x, .16, ini.z), yaw: Math.atan2(ini.dx, ini.dz), rotulo: rot, fala, caixote: cx, alt: kit.alt, estado: 'andar', resto: 0 };
+  return { nome: p.nome, foto: p.foto || '', arroba: p.arroba || '', troca: p.troca || 0, ossos: ossosBraco(pe.inner), palma: 0, k, obj: holder, mixer: pe.mixer, acts: pe.acts, act: pe.acts.andar, vel: (tio.passo || 1.5) * kit.alt / 1.78, pos: new THREE.Vector3(ini.x, .16, ini.z), yaw: Math.atan2(ini.dx, ini.dz), rotulo: rot, cab, osCab, fala, caixote: cx, alt: kit.alt, estado: 'andar', resto: 0 };
 }
 // o próprio morador pede um movimento no chat ("dança", "capoeira"...)
 export function moradorAcao(nome, acao) {
@@ -875,7 +951,7 @@ export function moradorTroca(nome, troca) {
   turma[i] = novo; tiraMorador(velho);
 }
 function tiraMorador(mo) {
-  scene.remove(mo.obj); mo.rotulo.classList.add('sai'); setTimeout(() => mo.rotulo.remove(), 600); mo.fala.remove();
+  scene.remove(mo.obj); mo.rotulo.classList.add('sai'); setTimeout(() => mo.rotulo.remove(), 600); mo.fala.remove(); mo.cab.remove();
   mo.obj.traverse(o => { if (o.isMesh) { o.material.map?.dispose(); o.material.dispose(); } });
 }
 let turmaPendente = null;
@@ -936,7 +1012,13 @@ function bateePalma(mo, w, t) {
     miraOsso(fo, _pa.b.copy(_pa.H).sub(_pa.E), _pa.d.copy(_pa.T).sub(_pa.E));
   }
 }
+let tioBox = null;
 function atualizaTurma(dt) {
+  if (tio.obj) { // retângulo do tio na tela
+    const a = tio.pos.clone(); a.y += .1; a.project(camera); const b = tio.pos.clone(); b.y += 1.95; b.project(camera);
+    const d = tio.pos.distanceTo(camera.position), wpx = .42 / Math.max(.5, d) / Math.tan(camera.fov * Math.PI / 360) * SH / 2;
+    const cx = (a.x * .5 + .5) * SW; tioBox = { x0: cx - wpx, x1: cx + wpx, y0: (-b.y * .5 + .5) * SH, y1: (-a.y * .5 + .5) * SH };
+  }
   if (turmaPendente && turmaKit) { const l = turmaPendente; turmaPendente = null; sincronizaTurma(l); }
   const n = turma.length; if (!n) return;
   const parado = tio.estado !== 'andar';
@@ -965,13 +1047,29 @@ function atualizaTurma(dt) {
     const perto = Math.hypot(mo.pos.x - camera.position.x, mo.pos.z - camera.position.z) < 1.6;
     mo.obj.visible = !perto;
     // nome e foto em cima da cabeça (a posição final é decidida depois, para nenhum cobrir o outro)
-    _lv.copy(mo.pos); _lv.y += mo.alt + .38; _lv.project(camera);
-    mo._vis = !perto && _lv.z < 1 && Math.abs(_lv.x) < 1.1 && Math.abs(_lv.y) < 1.1;
+    // centro da cabeça (onde fica a foto)
+    if (mo.osCab) { mo.obj.updateMatrixWorld(true); mo.osCab.getWorldPosition(_lv); _lv.y += .1 * mo.alt / 1.75; } else { _lv.copy(mo.pos); _lv.y += mo.alt - .1; }
+    const dist3 = _lv.distanceTo(camera.position);
+    _lv.project(camera);
+    mo._vis = !perto && _lv.z < 1 && Math.abs(_lv.x) < 1.15 && Math.abs(_lv.y) < 1.15;
     if (mo._vis) {
-      mo._dc = Math.hypot(mo.pos.x - camera.position.x, mo.pos.z - camera.position.z);
-      mo._esc = Math.max(.72, Math.min(1.15, 6.5 / mo._dc)) * (n > 6 ? .85 : 1);
-      mo._x = (_lv.x * .5 + .5) * SW; mo._y = (-_lv.y * .5 + .5) * SH;
+      mo._dc = dist3;
+      mo._esc = n > 6 ? .88 : 1;
+      mo._hx = (_lv.x * .5 + .5) * SW; mo._hy = (-_lv.y * .5 + .5) * SH;
+      const P = SW * .105; // mesmo tamanho da foto do balão de pergunta
+      mo._x = mo._hx; mo._y = mo._hy - P / 2 - 3; // o @ fica logo acima da foto
+      // atrás do tio (do ponto de vista da câmera)? a foto fica bem clarinha para não tampar o tio
+      const tioD = tio.pos.distanceTo(camera.position);
+      mo._atras = tioBox && dist3 > tioD && mo._hx > tioBox.x0 && mo._hx < tioBox.x1 && mo._hy > tioBox.y0 && mo._hy < tioBox.y1;
     }
+  }
+  // fotos no lugar da cabeça (ficam sempre na cabeça; a mais perto da câmera fica por cima)
+  for (const mo of turma) {
+    if (!mo._vis) { if (mo.cab.style.display !== 'none') mo.cab.style.display = 'none'; continue; }
+    if (mo.cab.style.display !== 'block') mo.cab.style.display = 'block';
+    mo.cab.style.zIndex = String(60 - Math.round(mo._dc));
+    mo.cab.style.opacity = mo._atras ? '.2' : '1';
+    mo.cab.style.transform = `translate(${Math.round(mo._hx)}px, ${Math.round(mo._hy)}px) translate(-50%, -50%) scale(${mo._esc})`;
   }
   // arruma os rótulos: o mais perto da câmera fica no lugar; quem encostar em outro sobe um pouco
   const vis = turma.filter(m => m._vis).sort((a, b) => a._dc - b._dc), postos = [];
@@ -998,7 +1096,7 @@ function atualizaTurma(dt) {
       y = bate.y - bate.h - 3; // fica logo acima de quem já está ali
     }
     postos.push({ x, y, w, h });
-    mo.rotulo.style.zIndex = String(100 - Math.round(mo._dc));
+    mo.rotulo.style.zIndex = String(100 - Math.round(mo._dc)); mo.rotulo.style.opacity = mo._atras ? '.25' : '1';
     mo.rotulo.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%) scale(${mo._esc.toFixed(2)})`;
     if (mo.falaAte && performance.now() < mo.falaAte) {
       if (mo.fala.style.display !== 'block') { mo.fala.style.display = 'block'; mo.falaW = mo.fala.offsetWidth; mo.falaH = mo.fala.offsetHeight; }
