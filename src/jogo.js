@@ -922,7 +922,7 @@ async function eventoPatraoEntra(gritoUrl) {
     tio.yaw = Math.atan2(praRua.x, praRua.z);
     const atras = tio.pos.clone().addScaledVector(r, .75); atras.y = pat.position.y;
     troca('andar'); await andaAte(atras, praRua, 1.3); troca('bravo');
-    let ossNeck = null, ossHips = null; tio.obj.traverse(o => { if (o.isBone && /Neck$/.test(o.name)) ossNeck = o; if (o.isBone && /Hips$/.test(o.name)) ossHips = o; });
+    let ossNeck = null, ossHips = null; const ossosTio = [], _pv = new THREE.Vector3(); tio.obj.traverse(o => { if (o.isBone && /Neck$/.test(o.name)) ossNeck = o; if (o.isBone && /Hips$/.test(o.name)) ossHips = o; if (o.isBone && /(Head|Neck|Spine2|Hips|Arm|ForeArm|Hand|UpLeg|Leg|Foot)$/.test(o.name)) ossosTio.push(o); });
     let alto = 0;
     const segura = () => {
       const bF = new THREE.Vector3(Math.sin(pat.rotation.y), 0, Math.cos(pat.rotation.y)), bR = new THREE.Vector3(-bF.z, 0, bF.x);
@@ -935,6 +935,9 @@ async function eventoPatraoEntra(gritoUrl) {
       const { bF, bR } = segura();
       if (!ossNeck || !ossHips) return;
       tio.obj.position.copy(tio.carregado.pos); tio.obj.quaternion.copy(tio.carregado.quat); tio.obj.updateMatrixWorld(true);
+      // não deixa o corpo do tio entrar no do patrão: nenhum osso do tio fica a menos de 35 cm na frente dele
+      let perto = 1e9; for (const o of ossosTio) { o.getWorldPosition(_pv); perto = Math.min(perto, _pv.sub(pat.position).dot(bF)); }
+      if (perto < .35) { tio.carregado.pos.addScaledVector(bF, .35 - perto); tio.obj.position.copy(tio.carregado.pos); tio.obj.updateMatrixWorld(true); }
       const gola = ossNeck.getWorldPosition(new THREE.Vector3()).addScaledVector(bF, -.1); gola.y += .04;
       const cos = ossHips.getWorldPosition(new THREE.Vector3()).addScaledVector(bF, -.14);
       ikBraco(pat.userData.bracos.R, gola, bR); ikBraco(pat.userData.bracos.L, cos, bR.clone().negate());
