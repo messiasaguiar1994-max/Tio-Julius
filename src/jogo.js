@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildCity, buildCars, nodePos, N, P, STREET, rnd, glowTex } from './cidade.js';
+import { buildCity, buildCars, nodePos, N, P, STREET, ROAD_HALF, SIDEWALK_OUT, rnd, glowTex } from './cidade.js';
 
 // ---------------- configuração (URL > localStorage)
 const qs = new URLSearchParams(location.search);
@@ -44,8 +44,8 @@ const luzFrente = new THREE.DirectionalLight(0xfff1e0, 1.0); scene.add(luzFrente
 const city = buildCity(scene);
 
 // ---------------- rotas (grafo das esquinas)
-const OFF = 5.4; // distância da calçada ao eixo da rua (tio)
-const OFF_NPC = 4.75; // pedestres andam mais perto do meio-fio
+const OFF = 6.6; // distância do eixo da rua até onde o tio anda (meio da faixa livre da calçada larga)
+const OFF_NPC = 4.9; // pedestres andam mais perto do meio-fio
 const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 function makeWalker(off, startI, startJ) {
   return { i: startI, j: startJ, d: [1, 0], pts: [], off };
@@ -268,6 +268,7 @@ function spawnNpc(n) {
   if (modo < .7 && tw.d) {
     // na mesma rua do tio, vindo na direção dele (metade na calçada dele, metade na da frente)
     i = tw.i; j = tw.j; d = [-tw.d[0], -tw.d[1]]; off = rnd() < .5 ? -OFF_NPC : OFF_NPC;
+    if (turma.length >= 3) off = OFF_NPC; // com a turma grande na calçada do tio, os pedestres vêm pela calçada da frente
   } else {
     [i, j] = nodeNear(); d = dirs[Math.floor(rnd() * 4)]; off = rnd() < .5 ? -OFF_NPC : OFF_NPC;
   }
@@ -411,7 +412,7 @@ const CAMS = { // [frente, direita, altura] da câmera ; [frente, altura] do alv
 // impede a câmera de entrar nos prédios: fica sempre no corredor da rua
 function naRua(v) {
   const lx = ((v.x - nodePos(0)) % P + P) % P, lz = ((v.z - nodePos(0)) % P + P) % P;
-  const dx = Math.min(lx, P - lx), dz = Math.min(lz, P - lz), lim = 6.3;
+  const dx = Math.min(lx, P - lx), dz = Math.min(lz, P - lz), lim = SIDEWALK_OUT - .7;
   if (dx > lim && dz > lim) {
     if (dx - lim < dz - lim) v.x += (lx < P / 2 ? -1 : 1) * (dx - lim);
     else v.z += (lz < P / 2 ? -1 : 1) * (dz - lim);
@@ -604,7 +605,7 @@ function eixosTio() { // f = sentido do caminhão na rua, r = lado da calçada (
   // e se ele estivesse de lado ou virando numa esquina o caminhão vinha atravessado ou de ré)
   const off = (v) => { const l = ((v - nodePos(0)) % P + P) % P; return l < P / 2 ? l : l - P; }; // distância até o meio da rua mais perto
   const ox = off(tio.pos.x), oz = off(tio.pos.z);
-  const okX = Math.abs(ox) > 2.5 && Math.abs(ox) < 8.5, okZ = Math.abs(oz) > 2.5 && Math.abs(oz) < 8.5;
+  const lo = ROAD_HALF - 1.5, hi = SIDEWALK_OUT + 1.5, okX = Math.abs(ox) > lo && Math.abs(ox) < hi, okZ = Math.abs(oz) > lo && Math.abs(oz) < hi;
   let aoLongoZ; // a rua corre no eixo Z (o tio está ao lado de uma rua de x constante)
   if (okX && !okZ) aoLongoZ = true; else if (okZ && !okX) aoLongoZ = false;
   else aoLongoZ = Math.abs(Math.cos(tio.yaw)) >= Math.abs(Math.sin(tio.yaw)); // na esquina: segue para onde ele olha
@@ -835,7 +836,7 @@ function eventoPatraoChega() {
     entraEvento(); trocar('bravo', .5);
     const { f, r } = eixosTio();
     const cam = criaCaminhao(); scene.add(cam);
-    const parada = tio.pos.clone().addScaledVector(r, -2.35).addScaledVector(f, -1.6); parada.y = 0; // do lado do tio, na rua (lado -r), com a porta da cabine na frente dele
+    const parada = tio.pos.clone().addScaledVector(r, -(OFF - 3.05)).addScaledVector(f, -1.6); parada.y = 0; // do lado do tio, na rua (lado -r), com a porta da cabine na frente dele
     tio.planoEvento = { base: tio.pos.clone(), f, r };
     const inicio = parada.clone().addScaledVector(f, -34);
     cam.position.copy(inicio); cam.lookAt(inicio.clone().add(f));
@@ -969,10 +970,12 @@ let aplaudindo = false;
 // lugar de cada um atrás do tio: [metros atrás, metros para o lado] (lado + = para o lado da rua)
 // até 4: duplas; mais que isso: fileiras de 3 desencontradas, ocupando a calçada toda
 function lugarNaTurma(i, n) {
-  // só na faixa livre da calçada: nem nos postes/hidrantes do meio-fio (lado -), nem nas escadinhas e lixeiras dos prédios (lado +)
-  // duas colunas desencontradas: uma mais perto da rua, outra mais perto dos prédios
-  const fila = Math.floor(i / 2), col = i % 2;
-  return [2.0 + fila * 1.5 + col * .75, col ? -.22 : .62]; // (+ = lado da rua)
+  // calçada larga: 1ª fileira com 5 lado a lado, 2ª fileira com 4 nos espaços entre eles, e o 10º atrás, no meio
+  // (a ordem enche primeiro os lados, para ninguém ficar escondido bem atrás do tio)
+  const F1 = [-.85, .85, -1.7, 1.7, 0], F2 = [-.425, .425, -1.275, 1.275];
+  if (i < 5) return [2.1, F1[i]];
+  if (i < 9) return [3.15, F2[i - 5]];
+  return [4.2, 0];
 }
 // ossos dos braços (para as palmas)
 function ossosBraco(raiz) {

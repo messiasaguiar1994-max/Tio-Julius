@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-export const BLOCK = 36, STREET = 14, P = BLOCK + STREET, N = 4; // nós 0..N
-export const ROAD_HALF = 4, SIDEWALK_OUT = STREET / 2;           // calçada de 4 a 7 m do eixo
+export const BLOCK = 36, STREET = 20, P = BLOCK + STREET, N = 4; // nós 0..N
+export const ROAD_HALF = 4, SIDEWALK_OUT = STREET / 2;           // calçada de 4 a 10 m do eixo (larga: cabe a turma do tio)
+const SWW = SIDEWALK_OUT - ROAD_HALF; // largura da calçada
 export const nodePos = (i) => (i - N / 2) * P;
 
 let seed = 1984;
@@ -205,8 +206,8 @@ export function buildCity(scene) {
     const x0 = nodePos(bi) + STREET / 2, z0 = nodePos(bj) + STREET / 2, x1 = x0 + BLOCK, z1 = z0 + BLOCK;
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     // calçada (laje) do quarteirão
-    sideG.push(boxUV(BLOCK + 6, .16, BLOCK + 6, 3, 3, cx, .08, cz));
-    curbG.push(box(BLOCK + 6.2, .17, .25, cx, .085, z0 - 3.05), box(BLOCK + 6.2, .17, .25, cx, .085, z1 + 3.05), box(.25, .17, BLOCK + 6.2, x0 - 3.05, .085, cz), box(.25, .17, BLOCK + 6.2, x1 + 3.05, .085, cz));
+    sideG.push(boxUV(BLOCK + 2 * SWW, .16, BLOCK + 2 * SWW, 3 * (BLOCK + 2 * SWW) / (BLOCK + 6), 3 * (BLOCK + 2 * SWW) / (BLOCK + 6), cx, .08, cz));
+    curbG.push(box(BLOCK + 2 * SWW + .2, .17, .25, cx, .085, z0 - SWW - .05), box(BLOCK + 2 * SWW + .2, .17, .25, cx, .085, z1 + SWW + .05), box(.25, .17, BLOCK + 2 * SWW + .2, x0 - SWW - .05, .085, cz), box(.25, .17, BLOCK + 2 * SWW + .2, x1 + SWW + .05, .085, cz));
     const isCourt = bi === courtBlock[0] && bj === courtBlock[1];
     const far = bi < 0 || bj < 0 || bi >= N || bj >= N; // quarteirões de fundo: menos detalhe
     // 4 lados: fachada voltada para a rua
@@ -333,8 +334,9 @@ export function buildCity(scene) {
   for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
     const X = nodePos(i), Z = nodePos(j);
     for (let k = -3; k <= 3; k++) {
-      crossG.push(box(.5, .02, 2, X + k * 1.05, .016, Z - 5.2), box(.5, .02, 2, X + k * 1.05, .016, Z + 5.2));
-      crossG.push(box(2, .02, .5, X - 5.2, .016, Z + k * 1.05), box(2, .02, .5, X + 5.2, .016, Z + k * 1.05));
+      const CW = SIDEWALK_OUT - 1.8; // faixa de pedestre na boca do cruzamento
+      crossG.push(box(.5, .02, 2, X + k * 1.05, .016, Z - CW), box(.5, .02, 2, X + k * 1.05, .016, Z + CW));
+      crossG.push(box(2, .02, .5, X - CW, .016, Z + k * 1.05), box(2, .02, .5, X + CW, .016, Z + k * 1.05));
     }
     // postes nas esquinas
     for (const [sx, sz] of [[1, 1], [-1, -1]]) {
