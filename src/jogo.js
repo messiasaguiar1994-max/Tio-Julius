@@ -889,25 +889,37 @@ async function eventoPatraoEntra() {
     const anda = (on) => { if (!ac.andar || !ac.bravo) return; if (on) { ac.andar.reset().play(); ac.andar.crossFadeFrom(ac.bravo, .25, false); } else { ac.bravo.reset().play(); ac.bravo.crossFadeFrom(ac.andar, .25, false); } };
     const andaAte = (alvo, olhar, T) => new Promise(res => { const ini = pat.position.clone(), y0 = pat.rotation.y, y1 = Math.atan2(olhar.x, olhar.z); let t = 0;
       anima((dt) => { t += dt; const k = Math.min(1, t / T); pat.rotation.y = lerpAng(y0, y1, Math.min(1, k * 2.5)); pat.position.lerpVectors(ini, alvo, suave(k)); if (k >= 1) { res(); return false; } }); });
-    // 1) o patrão vai até o tio (fica atrás dele, olhando para a câmera)
-    const junto = tio.pos.clone().addScaledVector(f, -.8); junto.y = pat.position.y;
-    tio.yaw = Math.atan2(-f.x, -f.z); // o tio vira para encarar o patrão
-    anda(true); await andaAte(junto, f, 1.5); anda(false);
-    // 2) agarra pela gola e pelos pés, deitado como um peixe, e leva até o caminhão
-    const segura = () => { // posição do tio na mão do patrão (segue para onde o patrão olha)
+    // 1) o tio dá as costas tentando escapar e o patrão chega por trás (do lado da calçada)
+    const praRua = r.clone().negate();
+    tio.yaw = Math.atan2(praRua.x, praRua.z);
+    const atras = tio.pos.clone().addScaledVector(r, .75); atras.y = pat.position.y;
+    anda(true); await andaAte(atras, praRua, 1.5); anda(false);
+    // 2) agarra pela gola e pelo cós da calça, com o tio inclinado para a frente, pés fora do chão, e leva até o caminhão
+    let ossNeck = null, ossHips = null; tio.obj.traverse(o => { if (o.isBone && /Neck$/.test(o.name)) ossNeck = o; if (o.isBone && /Hips$/.test(o.name)) ossHips = o; });
+    const incl = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), .85); // inclina para a frente (~50°)
+    let alto = 0; // sobe aos poucos (tira os pés do chão)
+    const segura = () => {
       const bF = new THREE.Vector3(Math.sin(pat.rotation.y), 0, Math.cos(pat.rotation.y)), bR = new THREE.Vector3(-bF.z, 0, bF.x);
-      const H = pat.position.clone().addScaledVector(bF, .38); H.y += 1.22;
-      // a animação "debatendo" já deita o corpo: aqui só gira o tio de lado, na frente do peito do patrão
-      const yaw = Math.atan2(bR.x, bR.z);
-      tio.carregado = { pos: H.clone().addScaledVector(bF, .12).setY(H.y - .95), quat: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw) };
-      return { H, bR, bF };
+      // gira em torno do quadril: o quadril fica logo na frente do patrão, na altura da mão dele
+      const quat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), pat.rotation.y).multiply(incl);
+      const quadril = pat.position.clone().addScaledVector(bF, .5); quadril.y = .95 + .2 * alto;
+      const pos = quadril.sub(new THREE.Vector3(0, .95, 0).applyQuaternion(quat));
+      tio.carregado = { pos, quat };
+      return { bF, bR };
     };
-    pat.userData.ik = () => { const { H, bR } = segura(); ikBraco(pat.userData.bracos.R, H.clone().addScaledVector(bR, .72), bR); ikBraco(pat.userData.bracos.L, H.clone().addScaledVector(bR, -.73), bR.clone().negate()); };
-    trocar(tio.acts.debatendo ? 'debatendo' : 'flutuar', .2); // o tio fica se debatendo no ar
-    await new Promise(res => { let t = 0; anima((dt) => { t += dt; if (t > .9) { res(); return false; } }); });
-    const beira = porta.clone().addScaledVector(r, 1.0); beira.y = pat.position.y;
-    const carrega = (on) => { if (!ac.carregando || !ac.bravo) return anda(on); if (on) { ac.carregando.reset().play(); ac.carregando.crossFadeFrom(ac.bravo, .25, false); } else { ac.bravo.reset().play(); ac.bravo.crossFadeFrom(ac.carregando, .25, false); } };
-    carrega(true); await andaAte(beira, r.clone().negate(), 2.4); carrega(false);
+    pat.userData.ik = () => {
+      const { bF, bR } = segura();
+      if (!ossNeck || !ossHips) return;
+      tio.obj.position.copy(tio.carregado.pos); tio.obj.quaternion.copy(tio.carregado.quat); tio.obj.updateMatrixWorld(true);
+      const gola = ossNeck.getWorldPosition(new THREE.Vector3()).addScaledVector(bF, -.1); gola.y += .05;
+      const cos = ossHips.getWorldPosition(new THREE.Vector3()).addScaledVector(bF, -.12);
+      ikBraco(pat.userData.bracos.R, gola, bR); // braço esticado na gola
+      ikBraco(pat.userData.bracos.L, cos, bR.clone().negate()); // a outra mão no cós da calça
+    };
+    trocar('flutuar', .2); // braços e pernas soltos no ar, tentando se segurar
+    await new Promise(res => { let t = 0; anima((dt) => { t += dt; alto = Math.min(1, t / .5); if (t > 1) { res(); return false; } }); });
+    const beira = porta.clone().addScaledVector(r, 1.35); beira.y = pat.position.y;
+    anda(true); if (ac.andar) ac.andar.timeScale = 1.3; await andaAte(beira, praRua, 1.6); anda(false);
     // 3) arremessa dentro da cabine
     const ini = tio.carregado.pos.clone(), q0 = tio.carregado.quat.clone();
     pat.userData.ik = null;
