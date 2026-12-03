@@ -429,6 +429,16 @@ function semNomeDePresente(t, nomePresente) {
   t = t.replace(new RegExp('(?<![\\wÀ-ú])' + pal, 'gi'), (nm) => /s$/i.test(nm) ? 'presentões' : 'presentão');
   return t.replace(/\s+/g, ' ');
 }
+// grito do tio quando o patrão joga ele no caminhão (gerado com a voz dele uma vez e guardado)
+const GRITOS = ['Aaaaaaahhhh! Ooowww!', 'Aaaaahhhhh! Aiii, ooowww!', 'Uaaaaahhh! Ooooww, minha coluna!'];
+const gritoCache = new Map();
+async function gritoAudio() {
+  const t = GRITOS[Math.floor(Math.random() * GRITOS.length)], chave = sessao.voz + '|' + t;
+  let id = gritoCache.get(chave);
+  if (id && audios.has(id)) return '/audio/' + id;
+  let b = await vozFish(t, sessao.voz); if (!b) b = await vozEdge(t); if (!b) return null;
+  id = randomUUID(); audios.set(id, { buf: b, t: Date.now() + 864e5 }); gritoCache.set(chave, id); return '/audio/' + id;
+}
 // ---------- presentes com evento no jogo (pelo valor de UMA unidade do presente)
 // 1-4 moedas: agradecimento normal | 5-9: garça faz cocô na farda | 10-29: caminhão do patrão | 30+: entra no bairro (anda junto)
 function eventoDoPresente(moedas) { return moedas >= 30 ? 'bairro' : moedas >= 10 ? 'patrao' : moedas >= 5 ? 'garca' : null; }
@@ -683,7 +693,8 @@ async function processa() {
       if (it.evento === 'garca') sessao.garca = { nome: limpaNome(it.nome), t: Date.now() };
       console.log('Evento de presente:', it.evento, 'por', it.nome);
     }
-    let audio2 = null;
+    let audio2 = null, audio3 = null;
+    if (it.evento === 'patrao') audio3 = await gritoAudio();
     if (resposta2) {
       let b2 = await vozFish(resposta2, sessao.voz); if (!b2) b2 = await vozEdge(resposta2);
       if (b2) { const id2 = randomUUID(); audios.set(id2, { buf: b2, t: Date.now() }); audio2 = '/audio/' + id2; }
@@ -702,7 +713,7 @@ async function processa() {
     if (it.historia) { sessao.historiasContadas.push(resposta.slice(0, 140)); if (sessao.historiasContadas.length > 6) sessao.historiasContadas.shift(); }
     if (it.tipo === 'presente') { sessao.presentes.push(resposta); if (sessao.presentes.length > 10) sessao.presentes.shift(); }
     console.log('Fala enviada:', it.nome, '|', resposta.slice(0, 60), '| voz:', qual, '| telas abertas:', io.engine.clientsCount);
-    io.emit('fala', { valor: it.valor || 0, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : (it.tipo === 'presente' ? '🎁 ' + it.texto : ''), resposta, audio, tipo: it.tipo, evento: it.evento || null, resposta2, audio2, turma: it.evento === 'bairro' ? sessao.turma : undefined });
+    io.emit('fala', { valor: it.valor || 0, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : (it.tipo === 'presente' ? '🎁 ' + it.texto : ''), resposta, audio, tipo: it.tipo, evento: it.evento || null, resposta2, audio2, audio3, turma: it.evento === 'bairro' ? sessao.turma : undefined });
   } catch (e) { console.log('Erro na fala:', e.message); }
   sessao.ocupado = false;
   processa();
@@ -910,9 +921,9 @@ io.on('connection', (s) => {
         resposta = partes[0].trim(); resposta2 = partes.slice(1).join(' ').trim();
       } else resposta = resposta.replace(/\s*\|\|\s*/g, ' ');
       const voz = async (t) => { if (!t) return null; let b = await vozFish(t, sessao.voz); if (!b) b = await vozEdge(t); if (!b) return null; const id = randomUUID(); audios.set(id, { buf: b, t: Date.now() }); return '/audio/' + id; };
-      const [audio, audio2] = await Promise.all([voz(resposta), voz(resposta2)]);
+      const [audio, audio2, audio3] = await Promise.all([voz(resposta), voz(resposta2), ev === 'patrao' ? gritoAudio() : null]);
       console.log('Teste de evento:', ev, '|', resposta.slice(0, 60));
-      cb({ id: randomUUID(), nome, foto: '', pergunta: '🎁 ' + texto, resposta, resposta2, audio, audio2, tipo: 'presente', evento: ev });
+      cb({ id: randomUUID(), nome, foto: '', pergunta: '🎁 ' + texto, resposta, resposta2, audio, audio2, audio3, tipo: 'presente', evento: ev });
     } catch (e) { cb({ erro: e.message }); }
   });
   s.on('tocou', () => {

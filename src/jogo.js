@@ -90,7 +90,7 @@ new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
   let armScale = 1; root.traverse(o => { if (o.name === 'Armature') armScale = o.scale.x; });
   for (const clip of g.animations) {
     // andar no lugar: o quadril anda para a frente no eixo 1 (e de lado no 0) — trava os dois e deixa só o sobe-e-desce (eixo 2)
-    if (/^(andar|virar|cambalhota)/.test(clip.name)) for (const tr of clip.tracks) if (/Hips\.position$/.test(tr.name)) {
+    if (/^(andar|virar|cambalhota|saltando|levantando)/.test(clip.name)) for (const tr of clip.tracks) if (/Hips\.position$/.test(tr.name)) {
       const v = tr.values, n = v.length;
       if (clip.name === 'andar') tio.passo = Math.abs(v[n - 2] - v[1]) * armScale * s / clip.duration; // metros por segundo dos pés
       for (let k = 0; k < n; k += 3) { v[k] = v[0]; v[k + 1] = v[1]; }
@@ -99,7 +99,7 @@ new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
     if (clip.name === 'debatendo') { const ref = g.animations.find(c => c.name === 'bravo')?.tracks.find(t => /Hips\.position$/.test(t.name));
       for (const tr of clip.tracks) if (/Hips\.position$/.test(tr.name)) { const v = tr.values, r0 = ref ? ref.values : v; for (let k = 0; k < v.length; k += 3) { v[k] = r0[0]; v[k + 1] = r0[1]; v[k + 2] = r0[2]; } } }
     const a = tio.mixer.clipAction(clip); tio.acts[clip.name] = a;
-    if (ACOES[clip.name]?.once) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+    if (ACOES[clip.name]?.once || /^(saltando|levantando)$/.test(clip.name)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
   }
   tio.clips = g.animations;
   // caixote de madeira para ele sentar: mede a altura do quadril sentado
@@ -501,6 +501,22 @@ async function efeito(nome, vol = 1) {
   } catch (e) { relata('efeito ' + nome + ' falhou: ' + e.message); }
   try { const a = new Audio(EFEITOS[nome]); a.volume = Math.min(1, vol); await a.play(); return new Promise(r => { a.onended = r; a.onerror = r; setTimeout(r, 8000); }); } catch { }
 }
+function batida() { // pancada seca (tio batendo dentro do caminhão)
+  if (!somDaFala) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const t0 = actx.currentTime;
+    const n = actx.createBuffer(1, actx.sampleRate * .35, actx.sampleRate), d = n.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+    const ns = actx.createBufferSource(); ns.buffer = n; const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700;
+    const gn = actx.createGain(); gn.gain.value = Math.min(2.5, GANHO) * .9; ns.connect(lp); lp.connect(gn); gn.connect(actx.destination); ns.start(t0);
+    const o = actx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(110, t0); o.frequency.exponentialRampToValueAtTime(40, t0 + .3);
+    const go = actx.createGain(); go.gain.setValueAtTime(Math.min(2.5, GANHO) * .9, t0); go.gain.exponentialRampToValueAtTime(.001, t0 + .35); o.connect(go); go.connect(actx.destination); o.start(t0); o.stop(t0 + .4);
+  } catch { }
+}
+function tocaAudio(url) { // toca um áudio do servidor (ex.: o grito) sem mexer no balão
+  if (!url || !somDaFala) return;
+  try { const a = new Audio(url); a.volume = 1; a.play().catch(() => { }); } catch { }
+}
 function relata(t) { console.warn(t); try { window.__sock && window.__sock.emit('log', t); } catch { } }
 async function falarAudio(texto, audioUrl) {
   let dur = Math.max(2.5, texto.length / 14);
@@ -583,8 +599,8 @@ async function tocarProxima() {
   await falarAudio(f.resposta, f.audio);
   if (f.evento === 'patrao' && tio.caminhao) {
     try {
-      await eventoPatraoEntra();
-      eventoPatraoVai();
+      await eventoPatraoEntra(f.audio3);
+      if (tio.caminhao) eventoPatraoVai();
       if (f.resposta2) { bResp.textContent = ''; await falarAudio(f.resposta2, f.audio2); }
     } catch (e) { relata('caminhão falhou: ' + e.message); }
     saiEvento();
@@ -836,8 +852,11 @@ function criaCaminhao() {
   const cap = new THREE.Mesh(new THREE.BoxGeometry(2.1, .8, .8), azul); cap.position.set(0, .95, 3.35); g.add(cap);
   const para = new THREE.Mesh(new THREE.BoxGeometry(2.05, .7, .05), vidro); para.position.set(0, 1.8, 3.06); para.rotation.x = -.15; g.add(para);
   for (const s of [-1, 1]) { const jan = new THREE.Mesh(new THREE.BoxGeometry(.05, .6, .9), vidro); jan.position.set(s * 1.11, 1.75, 2.25); g.add(jan); }
-  const porta = new THREE.Mesh(new THREE.BoxGeometry(.04, 1.25, .95), new THREE.MeshStandardMaterial({ color: 0x2a4c8f, roughness: .5 })); porta.position.set(-1.12, 1.25, 2.2); g.add(porta);
-  g.userData.portaGeo = porta;
+  // porta do motorista (lado da calçada) com dobradiça na frente: abre para fora
+  const dobra = new THREE.Group(); dobra.position.set(-1.12, 1.25, 2.2 + .475); g.add(dobra);
+  const porta = new THREE.Mesh(new THREE.BoxGeometry(.04, 1.25, .95), new THREE.MeshStandardMaterial({ color: 0x2a4c8f, roughness: .5 })); porta.position.set(0, 0, -.475); dobra.add(porta);
+  const janP = new THREE.Mesh(new THREE.BoxGeometry(.05, .45, .7), vidro); janP.position.set(-.01, .3, -.45); dobra.add(janP);
+  g.userData.portaGeo = porta; g.userData.dobra = dobra;
   const grade = new THREE.Mesh(new THREE.BoxGeometry(1.4, .5, .05), cromo); grade.position.set(0, .95, 3.76); g.add(grade);
   for (const s of [-1, 1]) { const farol = new THREE.Mesh(new THREE.CircleGeometry(.15, 12), new THREE.MeshBasicMaterial({ color: 0xfff3c4 })); farol.position.set(s * .78, 1.0, 3.77); g.add(farol); }
   const chassi = new THREE.Mesh(new THREE.BoxGeometry(2.0, .3, 6.6), new THREE.MeshStandardMaterial({ color: 0x222222 })); chassi.position.set(0, .55, .35); g.add(chassi);
@@ -879,31 +898,36 @@ function eventoPatraoChega() {
     tio.caminhao = { cam, f, r };
   });
 }
-async function eventoPatraoEntra() {
+async function eventoPatraoEntra(gritoUrl) {
   const { cam, f, r } = tio.caminhao;
   const pat = tio.caminhao.patrao;
   const porta = cam.position.clone().addScaledVector(r, 1.35).addScaledVector(f, 2.2); porta.y = tio.pos.y;
+  const dobra = cam.userData.dobra;
+  const abrePorta = (ang, T) => new Promise(res => { if (!dobra) return res(); const a0 = dobra.rotation.y; let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / T); dobra.rotation.y = a0 + (ang - a0) * suave(k); if (k >= 1) { res(); return false; } }); });
+  const espera = (T) => new Promise(res => { let t = 0; anima((dt) => { t += dt; if (t > T) { res(); return false; } }); });
+  const sacode = (forca, T) => new Promise(res => { let t = 0; anima((dt) => { t += dt; const e = forca * (1 - t / T); cam.rotation.z = Math.sin(t * 22) * .04 * e; cam.position.y = Math.abs(Math.sin(t * 13)) * .08 * e; if (t > T) { cam.rotation.z = 0; cam.position.y = 0; res(); return false; } }); });
+  const dentro = cam.localToWorld(new THREE.Vector3(0, 1.3, 2.15));
   if (pat) {
     const ac = pat.userData.acts;
-    if (ac.carregando) ac.carregando.timeScale = .8;
-    const anda = (on) => { if (!ac.andar || !ac.bravo) return; if (on) { ac.andar.reset().play(); ac.andar.crossFadeFrom(ac.bravo, .25, false); } else { ac.bravo.reset().play(); ac.bravo.crossFadeFrom(ac.andar, .25, false); } };
+    const troca = (nome, fade = .25) => { const nova = ac[nome]; if (!nova) return; for (const [k, a] of Object.entries(ac)) if (k !== nome && a.isRunning()) { nova.reset().play(); nova.crossFadeFrom(a, fade, false); return; } nova.reset().play(); };
     const andaAte = (alvo, olhar, T) => new Promise(res => { const ini = pat.position.clone(), y0 = pat.rotation.y, y1 = Math.atan2(olhar.x, olhar.z); let t = 0;
       anima((dt) => { t += dt; const k = Math.min(1, t / T); pat.rotation.y = lerpAng(y0, y1, Math.min(1, k * 2.5)); pat.position.lerpVectors(ini, alvo, suave(k)); if (k >= 1) { res(); return false; } }); });
-    // 1) o tio dá as costas tentando escapar e o patrão chega por trás (do lado da calçada)
     const praRua = r.clone().negate();
+    // 1) o patrão abre a porta do caminhão
+    const naPorta = cam.position.clone().addScaledVector(r, 1.75).addScaledVector(f, 1.55); naPorta.y = pat.position.y;
+    troca('andar'); await andaAte(naPorta, praRua, .8);
+    if (ac.abrir_porta) { ac.abrir_porta.timeScale = 1.7; ac.abrir_porta.setLoop(THREE.LoopOnce, 1); ac.abrir_porta.clampWhenFinished = true; troca('abrir_porta', .2); }
+    await espera(1.1); await abrePorta(1.25, .7); await espera(.6);
+    // 2) vai até o tio, que dá as costas tentando escapar, e agarra pela gola e pelo cós da calça
     tio.yaw = Math.atan2(praRua.x, praRua.z);
     const atras = tio.pos.clone().addScaledVector(r, .75); atras.y = pat.position.y;
-    anda(true); await andaAte(atras, praRua, 1.5); anda(false);
-    // 2) agarra pela gola e pelo cós da calça, com o tio inclinado para a frente, pés fora do chão, e leva até o caminhão
+    troca('andar'); await andaAte(atras, praRua, 1.3); troca('bravo');
     let ossNeck = null, ossHips = null; tio.obj.traverse(o => { if (o.isBone && /Neck$/.test(o.name)) ossNeck = o; if (o.isBone && /Hips$/.test(o.name)) ossHips = o; });
-    const incl = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), .85); // inclina para a frente (~50°)
-    let alto = 0; // sobe aos poucos (tira os pés do chão)
+    let alto = 0;
     const segura = () => {
       const bF = new THREE.Vector3(Math.sin(pat.rotation.y), 0, Math.cos(pat.rotation.y)), bR = new THREE.Vector3(-bF.z, 0, bF.x);
-      // gira em torno do quadril: o quadril fica logo na frente do patrão, na altura da mão dele
-      const quat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), pat.rotation.y).multiply(incl);
-      const quadril = pat.position.clone().addScaledVector(bF, .5); quadril.y = .95 + .2 * alto;
-      const pos = quadril.sub(new THREE.Vector3(0, .95, 0).applyQuaternion(quat));
+      const quat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), pat.rotation.y);
+      const pos = pat.position.clone().addScaledVector(bF, .55); pos.y = .12 + .25 * alto;
       tio.carregado = { pos, quat };
       return { bF, bR };
     };
@@ -911,39 +935,55 @@ async function eventoPatraoEntra() {
       const { bF, bR } = segura();
       if (!ossNeck || !ossHips) return;
       tio.obj.position.copy(tio.carregado.pos); tio.obj.quaternion.copy(tio.carregado.quat); tio.obj.updateMatrixWorld(true);
-      const gola = ossNeck.getWorldPosition(new THREE.Vector3()).addScaledVector(bF, -.1); gola.y += .05;
-      const cos = ossHips.getWorldPosition(new THREE.Vector3()).addScaledVector(bF, -.12);
-      ikBraco(pat.userData.bracos.R, gola, bR); // braço esticado na gola
-      ikBraco(pat.userData.bracos.L, cos, bR.clone().negate()); // a outra mão no cós da calça
+      const gola = ossNeck.getWorldPosition(new THREE.Vector3()).addScaledVector(bF, -.1); gola.y += .04;
+      const cos = ossHips.getWorldPosition(new THREE.Vector3()).addScaledVector(bF, -.14);
+      ikBraco(pat.userData.bracos.R, gola, bR); ikBraco(pat.userData.bracos.L, cos, bR.clone().negate());
     };
-    trocar('flutuar', .2); // braços e pernas soltos no ar, tentando se segurar
-    await new Promise(res => { let t = 0; anima((dt) => { t += dt; alto = Math.min(1, t / .5); if (t > 1) { res(); return false; } }); });
-    const beira = porta.clone().addScaledVector(r, 1.35); beira.y = pat.position.y;
-    anda(true); if (ac.andar) ac.andar.timeScale = 1.3; await andaAte(beira, praRua, 1.6); anda(false);
-    // 3) arremessa dentro da cabine
+    trocar(tio.acts.debatendo ? 'debatendo' : 'flutuar', .2); // o tio se debate
+    await new Promise(res => { let t = 0; anima((dt) => { t += dt; alto = Math.min(1, t / .5); if (t > 1.3) { res(); return false; } }); });
+    // 3) leva até a porta aberta e joga lá dentro
+    const beira = porta.clone().addScaledVector(r, 1.3); beira.y = pat.position.y;
+    troca('andar'); if (ac.andar) ac.andar.timeScale = 1.3; await andaAte(beira, praRua, 1.6); troca('bravo');
     const ini = tio.carregado.pos.clone(), q0 = tio.carregado.quat.clone();
     pat.userData.ik = null;
-    const dentro = cam.localToWorld(new THREE.Vector3(0, 1.3, 2.15));
-    await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / .7);
-      const p = ini.clone().lerp(dentro, k); p.y += Math.sin(k * Math.PI) * 1.4;
-      const q = q0.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), k * Math.PI * 2));
+    tocaAudio(gritoUrl); // AAAHHH OWWW
+    await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / .6);
+      const p = ini.clone().lerp(dentro.clone().setY(.4), k); p.y += Math.sin(k * Math.PI) * 1.0;
+      const q = q0.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), k * Math.PI * 1.5));
       tio.carregado = { pos: p, quat: q }; if (k >= 1) { res(); return false; } }); });
     tio.carregado = null; tio.obj.visible = false; tio.pos.copy(porta);
-    // 4) o patrão sobe na cabine
-    anda(true); await andaAte(porta, r.clone().negate(), .7);
-    scene.remove(pat); tio.caminhao.patrao = null;
+    pat.visible = false; // o patrão sobe atrás
+    batida(); const tremor = sacode(1.4, .9); // pancada lá dentro: o caminhão balança
+    // 4) bate a porta
+    await espera(.3); await abrePorta(0, .25); batida(); await tremor;
+    await espera(.6);
   } else {
     trocar('andar', .3); tio.acts.andar.timeScale = 1;
     await new Promise(res => { const ini = tio.pos.clone(), yaw0 = tio.yaw, alvoYaw = Math.atan2(porta.x - ini.x, porta.z - ini.z); let t = 0;
       anima((dt) => { t += dt; const k = Math.min(1, t / 1.4); tio.yaw = lerpAng(yaw0, alvoYaw, Math.min(1, k * 3)); tio.pos.lerpVectors(ini, porta, suave(k)); if (k >= 1) { res(); return false; } }); });
-    tio.obj.visible = false; // entrou no caminhão
-    scene.remove(tio.caminhao.patrao || new THREE.Object3D()); tio.caminhao.patrao = null;
+    tio.obj.visible = false;
+    await sacode(1, 1.5);
   }
-  await new Promise(res => { let t = 0; anima((dt) => { t += dt; cam.rotation.z = Math.sin(t * 18) * .015; cam.position.y = Math.abs(Math.sin(t * 9)) * .04; if (t > 2.6) { cam.rotation.z = 0; cam.position.y = 0; res(); return false; } }); });
-  // pula fora com a cambalhota e volta pra calçada
-  tio.yaw = Math.atan2(r.x, r.z); tio.obj.visible = true; trocar('cambalhota', .15);
-  const fora = porta.clone().addScaledVector(r, 1.1).addScaledVector(f, .4);
-  await new Promise(res => { const ini = tio.pos.clone(); let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / 2.4); tio.pos.lerpVectors(ini, fora, suave(Math.min(1, k * 1.6))); if (k >= 1) { res(); return false; } }); });
+  // 5) o tio abre a porta e pula de volta para fora
+  await abrePorta(1.3, .25);
+  const saida = porta.clone().addScaledVector(r, .3);
+  tio.pos.copy(saida); tio.yaw = Math.atan2(r.x, r.z); tio.obj.visible = true;
+  if (tio.acts.saltando) {
+    trocar('saltando', .05);
+    const D = tio.acts.saltando.getClip().duration, chao = porta.clone().addScaledVector(r, 2.4);
+    const sa = tio.acts.saltando; // segue o tempo da própria animação (assim o corpo e o deslocamento ficam juntos)
+    await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, sa.time / D); tio.pos.lerpVectors(saida, chao, Math.min(1, k * 1.25)); if (k >= .98 || t > D * 3) { res(); return false; } }); });
+  } else { trocar('cambalhota', .15); await espera(2.4); }
+  // o patrão (já lá dentro) fecha a porta e vai embora enquanto o tio se levanta
+  abrePorta(0, .3);
+  if (tio.acts.levantando) {
+    tio.acts.levantando.timeScale = 1.6; trocar('levantando', .1);
+    const D = tio.acts.levantando.getClip().duration / 1.6;
+    setTimeout(() => { if (tio.caminhao) eventoPatraoVai(); }, 900);
+    const lv = tio.acts.levantando, Dl = lv.getClip().duration;
+    await new Promise(res => { let t = 0; anima((dt) => { t += dt; if (lv.time >= Dl - .3 || t > D * 3) { res(); return false; } }); });
+  } else eventoPatraoVai();
+  scene.remove(pat || new THREE.Object3D()); if (tio.caminhao) tio.caminhao.patrao = null;
   tio.yaw = Math.atan2(f.x, f.z); trocar('bravo', .4);
 }
 function eventoPatraoVai() {
