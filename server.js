@@ -129,11 +129,13 @@ async function respostaIA(nome, texto, tipo, it = {}) {
     const sem = m && /obrigad|valeu/i.test(m[0]) && m[0].trim().split(/\s+/).length <= 7 ? t.slice(m[0].length) : t;
     return it.abertura + ' ' + (sem || t);
   };
-  if (tipo === 'comentario' && sessao.turma.length) {
+  // a turma só entra na conversa quando perguntam dela (falar de presente toda hora derruba o alcance da live)
+  const perguntaTurma = /\b(quem|esses?|essas?|amig|turma|galera|personage|boneco|foto|cabe[çc]a|acompanh|anda(ndo)? com|atr[aá]s de voc|seguindo)/i;
+  if (tipo === 'comentario' && sessao.turma.length && perguntaTurma.test(texto || '')) {
     const lista = sessao.turma.map(p => limpaNome(p.nome)).join(', ');
-    pedido += `\n(Andam com você pela rua agora, porque te ajudaram mandando presente: ${lista}. Os nomes delas são EXATAMENTE estes, use só eles e nunca invente outro nome. Se perguntarem quem são essas pessoas com você, diga que é seu amigo (o nome exato da lista), que te mandou um presentão e está te ajudando a pagar uma conta específica (invente qual: luz, gás, água, prestação da geladeira...), por isso anda com você. Só nesse caso pode falar que o presente ajuda numa conta.${sessao.turma.some(p => p.nome === nome) ? ' Quem está comentando agora é um desses amigos que anda com você.' : ''})`;
+    pedido += `\n(Andam com você pela rua agora: ${lista}. Os nomes são EXATAMENTE estes, use só eles e nunca invente outro. SÓ se a pessoa estiver perguntando quem são essas pessoas/personagens com você, responda RÁPIDO, em uma frase curta, no estilo: "É meu amigão ${limpaNome(sessao.turma[sessao.turma.length - 1].nome)}, que deu uma ajuda danada pra pagar a conta de luz!" (troque a conta: gás, água, internet, prestação da geladeira...). NÃO fale a palavra presente nesse caso. Se a pergunta não for sobre eles, ignore esta informação e não cite essas pessoas.${sessao.turma.some(p => p.nome === nome) ? ' Quem está comentando agora é um desses amigos que anda com você.' : ''})`;
   }
-  if (tipo === 'comentario' && sessao.garca && Date.now() - sessao.garca.t < 40e3) pedido += `\n(Agora a sua farda está suja de cocô de garça: foi ${sessao.garca.nome}, um seguidor, que mandou uma garça te sujar. Se perguntarem o que é isso branco na roupa, a sujeira ou a mancha, explique isso com indignação de pão-duro.)`;
+  if (tipo === 'comentario' && sessao.garca && Date.now() - sessao.garca.t < 100e3) pedido += `\n(Agora a sua farda está suja de cocô de garça: foi ${sessao.garca.nome}, um seguidor, que mandou uma garça te sujar. Se perguntarem o que é isso branco na roupa, a sujeira ou a mancha, explique isso com indignação de pão-duro.)`;
   if (sessao.aberturas.some(k => k !== '-')) pedido += `\nNão comece com estes lamentos, que você acabou de usar: ${sessao.aberturas.filter(k => k !== '-').map(k => '"' + k + '"').join(', ')}.`;
   if (OPENAI_API_KEY) {
     for (const model of [...new Set([OPENAI_MODEL, 'gpt-4o-mini', 'gpt-4.1-mini', 'gpt-5-mini'])]) {
@@ -435,7 +437,7 @@ function pedidoEvento(n, it) {
   const recentes = (sessao.eventosFalas[it.evento] || []).join(' | ') || 'nenhuma';
   if (it.evento === 'garca') return `Uma garça acabou de passar voando e fez cocô bem na sua farda (o seu uniforme de trabalho), e foi ${n} quem mandou a garça (com um presente). Reaja com RAIVA de verdade, falando direto com ${n} pelo nome, reclamando do prejuízo de ter que limpar a farda (sabão, água, amaciante, lavar à mão, conta de água, tempo de folga perdido...) com um exagero de pão-duro. Exemplo do estilo (não copie): "Ah, ${n}, como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda... sabe quanto custa o sabão?". Uma ou duas frases, até 30 palavras. Não agradeça. Seja original e NÃO repita nem imite estas reclamações recentes: ${recentes}`;
   if (it.evento === 'patrao') return `Responda em DUAS partes separadas por "||" (exatamente duas barras). PARTE 1 (até 25 palavras): o caminhão de jornal do seu PATRÃO acabou de parar do seu lado pra te levar de volta ao trabalho no seu descanso, e foi ${n} quem chamou o patrão (com um presente): COMECE pelo nome da pessoa e reclame com raiva, falando direto com ela (ex.: "${n}, você inventa de chamar meu patrão?! Sai fora, eu não vou nada! Não posso descansar cinco minutos que já me botam pra trabalhar!"). PARTE 2 (até 20 palavras): você acabou de pular do caminhão e fugir: diga, ainda bravo, que hoje é sua folga e que não inventem de te colocar pra trabalhar. Não agradeça. Seja original e NÃO repita nem imite estas falas recentes: ${recentes}`;
-  return `${n} mandou um presentão e por isso agora ENTROU no bairro: o nome dessa pessoa é ${n} (use exatamente esse nome, nunca outro). vai andar do seu lado pela rua pelo resto da live. Dê as boas-vindas a ${n} como novo companheiro de caminhada, de um jeito pão-duro engraçado (ex.: as regras de quem anda com o tio: cada um paga o próprio lanche, não pode pisar em poça pra não gastar a sola, ninguém pede água na casa dele...). Uma ou duas frases, até 30 palavras. Não repita estas boas-vindas recentes: ${recentes}`;
+  return `${n} agora ENTROU no bairro: o nome dessa pessoa é ${n} (use exatamente esse nome, nunca outro). NÃO fale de presente nem agradeça presente: só dê as boas-vindas. ${n} vai andar do seu lado pela rua pelo resto da live. Dê as boas-vindas a ${n} como novo companheiro de caminhada, de um jeito pão-duro engraçado (ex.: as regras de quem anda com o tio: cada um paga o próprio lanche, não pode pisar em poça pra não gastar a sola, ninguém pede água na casa dele...). Uma ou duas frases, até 30 palavras. Não repita estas boas-vindas recentes: ${recentes}`;
 }
 const EVENTO_PRONTO = {
   garca: [
@@ -600,7 +602,10 @@ const ehPrioridade = (i) => i.tipo === 'presente' || i.vip;
 function proximoDaFila() {
   // no máximo 3 de prioridade seguidos (agradecimento de presente ou comentário 👑); depois 1 comentário normal, se tiver
   let k = 0;
-  if (sessao.seguidasPrior >= PRIORIDADE_SEGUIDAS) {
+  // presente grande (5 moedas ou mais, ou que chama a garça/patrão/capivara) não espera a vez do comentário normal
+  const grande = (i) => i && i.tipo === 'presente' && ((i.valor || 0) >= 5 || i.evento);
+  if (grande(sessao.fila[0])) k = 0;
+  else if (sessao.seguidasPrior >= PRIORIDADE_SEGUIDAS) {
     const n = sessao.fila.findIndex(i => !ehPrioridade(i));
     if (n >= 0) k = n;
   }

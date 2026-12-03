@@ -545,7 +545,13 @@ async function falarAudio(texto, audioUrl) {
 }
 const falasVistas = new Set(); // a mesma fala nunca toca duas vezes nesta tela
 export function receberFala(f) { if (f.id) { if (falasVistas.has(f.id)) return; falasVistas.add(f.id); if (falasVistas.size > 300) falasVistas.clear(); }
-  if (f.tipo === 'presente' && f.valor) { const i = fila.findIndex(x => x.tipo === 'presente' && (x.valor || 0) < f.valor); if (i >= 0) { fila.splice(i, 0, f); tocarProxima(); return; } }
+  // presente passa na frente das falas que ainda não tocaram: na frente de presentes mais baratos;
+  // e se for grande (5 moedas ou mais, ou com evento), na frente também dos comentários — no máximo a fala que já está tocando vem antes
+  if (f.tipo === 'presente' && (f.valor || f.evento)) {
+    const grande = (f.valor || 0) >= 5 || !!f.evento;
+    const i = fila.findIndex(x => grande ? !(x.tipo === 'presente' && ((x.valor || 0) >= (f.valor || 0))) : (x.tipo === 'presente' && (x.valor || 0) < f.valor));
+    if (i >= 0) { fila.splice(i, 0, f); tocarProxima(); return; }
+  }
   fila.push(f); tocarProxima(); }
 function receberFalaJa(f) { f.forcaSom = true; fila.unshift(f); tocarProxima(); } // teste: passa na frente
 async function tocarProxima() {
@@ -752,9 +758,9 @@ function sujaFarda() {
   osso.attach(m);
   manchas.push(m);
   while (manchas.length > 40) { const v = manchas.shift(); v.parent && v.parent.remove(v); v.geometry.dispose(); }
-  // todas somem juntas 1 minuto depois da ÚLTIMA garça (se continuarem mandando, ele vai ficando cada vez mais sujo)
+  // todas somem juntas 1 minuto e meio depois da ÚLTIMA garça (se continuarem mandando, ele vai ficando cada vez mais sujo)
   clearTimeout(fimManchas);
-  fimManchas = setTimeout(() => { for (const v of manchas) { v.parent && v.parent.remove(v); v.geometry.dispose(); } manchas.length = 0; }, 60000);
+  fimManchas = setTimeout(() => { for (const v of manchas) { v.parent && v.parent.remove(v); v.geometry.dispose(); } manchas.length = 0; }, 90000);
 }
 function eventoGarca() {
   return new Promise(res => {
@@ -920,7 +926,9 @@ function criaMorador(p) {
   rot.append(sp); document.getElementById('palco').appendChild(rot);
   // a cabeça do boneco vira a foto da pessoa (a cabeça 3D encolhe até sumir)
   const cab = document.createElement('div'); cab.className = 'cabeca-foto'; cab.appendChild(im); document.getElementById('palco').appendChild(cab);
-  let osCab = null; pe.inner.traverse(o => { if (!osCab && o.isBone && /(^|[_\s])head/i.test(o.name) && !/headtop|head_end|nub/i.test(o.name)) osCab = o; });
+  // nó da cabeça ("bip Head..."): em alguns bonecos a cabeça é uma peça separada pendurada nele, por isso não exige ser osso
+  let osCab = null; pe.inner.traverse(o => { if (!osCab && /^bip[_\s]?Head\d*_\d+$/i.test(o.name)) osCab = o; });
+  if (!osCab) pe.inner.traverse(o => { if (!osCab && o.isBone && /head/i.test(o.name) && !/nub|top|end/i.test(o.name)) osCab = o; });
   if (osCab) osCab.scale.setScalar(.001);
   const fala = document.createElement('div'); fala.className = 'fala-morador'; document.getElementById('palco').appendChild(fala);
   const ini = pontoAtras(8 + turma.length * 1.2);
@@ -1071,7 +1079,6 @@ function atualizaTurma(dt) {
     if (!mo._vis) { if (mo.cab.style.display !== 'none') mo.cab.style.display = 'none'; continue; }
     if (mo.cab.style.display !== 'block') mo.cab.style.display = 'block';
     mo.cab.style.zIndex = String(60 - Math.round(mo._dc));
-    mo.cab.style.opacity = mo._atras ? '.2' : '1';
     mo.cab.style.transform = `translate(${Math.round(mo._hx)}px, ${Math.round(mo._hy)}px) translate(-50%, -50%) scale(${mo._esc})`;
   }
   // arruma os rótulos: o mais perto da câmera fica no lugar; quem encostar em outro sobe um pouco
@@ -1099,7 +1106,7 @@ function atualizaTurma(dt) {
       y = bate.y - bate.h - 3; // fica logo acima de quem já está ali
     }
     postos.push({ x, y, w, h });
-    mo.rotulo.style.zIndex = String(100 - Math.round(mo._dc)); mo.rotulo.style.opacity = mo._atras ? '.25' : '1';
+    mo.rotulo.style.zIndex = String(100 - Math.round(mo._dc));
     mo.rotulo.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%) scale(${eR.toFixed(2)})`;
     if (mo.falaAte && performance.now() < mo.falaAte) {
       if (mo.fala.style.display !== 'block') { mo.fala.style.display = 'block'; mo.falaW = mo.fala.offsetWidth; mo.falaH = mo.fala.offsetHeight; }
@@ -1137,6 +1144,7 @@ function preaquece() {
 }
 const _pq = setInterval(() => { preaquece(); if (preaquecido) clearInterval(_pq); }, 1500);
 window.__criaPatrao = () => criaPatrao(); window.__turma = sincronizaTurma; window.__mAcao = moradorAcao; window.__mFala = moradorFala; window.__mTroca = moradorTroca; window.__palmas = (v) => { aplaudindo = v; }; window.__suja = (n) => { for (let i = 0; i < n; i++) sujaFarda(); }; window.__manchas = manchas;
+window.__cabOk = () => turma.map(m => [m.k, m.osCab ? m.osCab.name : null]);
 window.__offs = () => { const off = (v) => { const l = ((v - nodePos(0)) % P + P) % P; return Math.abs(l < P / 2 ? l : l - P); }; const f = (p) => { const a = off(p.x), b = off(p.z); return +(a < 9 && (b >= 9 || a < b) ? a : b).toFixed(2); }; return { tio: f(tio.pos), turma: turma.map(m => f(m.pos)) }; };
 window.__evento = (ev) => receberFala({ nome: 'teste', foto: '', pergunta: '🎁 teste', resposta: ev === 'patrao' ? 'Não acredito que você chamou meu patrão!' : 'Ah, como você faz uma coisa dessas?', resposta2: ev === 'patrao' ? 'Hoje é minha folga!' : null, tipo: 'presente', evento: ev });
 
