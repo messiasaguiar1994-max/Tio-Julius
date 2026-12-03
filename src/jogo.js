@@ -95,6 +95,9 @@ new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
       if (clip.name === 'andar') tio.passo = Math.abs(v[n - 2] - v[1]) * armScale * s / clip.duration; // metros por segundo dos pés
       for (let k = 0; k < n; k += 3) { v[k] = v[0]; v[k + 1] = v[1]; }
     }
+    // carregado: o quadril fica parado no lugar de sempre (o arquivo dessa animação veio em outra escala)
+    if (clip.name === 'debatendo') { const ref = g.animations.find(c => c.name === 'bravo')?.tracks.find(t => /Hips\.position$/.test(t.name));
+      for (const tr of clip.tracks) if (/Hips\.position$/.test(tr.name)) { const v = tr.values, r0 = ref ? ref.values : v; for (let k = 0; k < v.length; k += 3) { v[k] = r0[0]; v[k + 1] = r0[1]; v[k + 2] = r0[2]; } } }
     const a = tio.mixer.clipAction(clip); tio.acts[clip.name] = a;
     if (ACOES[clip.name]?.once) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
   }
@@ -639,7 +642,10 @@ new GLTFLoader().load('models/turma.glb', (g) => {
   }).filter(x => x && x.alt >= 1.4); // sem o personagem criança
   console.log('turma carregada', turmaKit.length);
 }, undefined, (e) => relata('turma.glb falhou: ' + e.message));
-new GLTFLoader().load('models/patrao.glb', (g) => { patraoBase = g.scene; patraoClips = g.animations; }, undefined, (e) => relata('patrao.glb falhou: ' + e.message));
+new GLTFLoader().load('models/patrao.glb', (g) => { patraoBase = g.scene; patraoClips = g.animations;
+  // "carregando" veio de um arquivo em outra escala: o quadril fica na altura da pose de bravo
+  const ref = g.animations.find(c => c.name.startsWith('bravo'))?.tracks.find(t => /Hips\.position$/.test(t.name)), car = g.animations.find(c => c.name.startsWith('carregando'));
+  if (ref && car) for (const tr of car.tracks) if (/Hips\.position$/.test(tr.name)) { const v = tr.values; for (let k = 0; k < v.length; k += 3) { v[k] = ref.values[0]; v[k + 1] = ref.values[1]; v[k + 2] = ref.values[2]; } } }, undefined, (e) => relata('patrao.glb falhou: ' + e.message));
 new GLTFLoader().load('models/gaivota.glb', (g) => {
   // junta tudo num grupo só, já na posição final (asas no eixo X, frente em +Z)
   g.scene.updateMatrixWorld(true);
@@ -878,7 +884,9 @@ async function eventoPatraoEntra() {
   const pat = tio.caminhao.patrao;
   const porta = cam.position.clone().addScaledVector(r, 1.35).addScaledVector(f, 2.2); porta.y = tio.pos.y;
   if (pat) {
-    const ac = pat.userData.acts, anda = (on) => { if (!ac.andar || !ac.bravo) return; if (on) { ac.andar.reset().play(); ac.andar.crossFadeFrom(ac.bravo, .25, false); } else { ac.bravo.reset().play(); ac.bravo.crossFadeFrom(ac.andar, .25, false); } };
+    const ac = pat.userData.acts;
+    if (ac.carregando) ac.carregando.timeScale = .8;
+    const anda = (on) => { if (!ac.andar || !ac.bravo) return; if (on) { ac.andar.reset().play(); ac.andar.crossFadeFrom(ac.bravo, .25, false); } else { ac.bravo.reset().play(); ac.bravo.crossFadeFrom(ac.andar, .25, false); } };
     const andaAte = (alvo, olhar, T) => new Promise(res => { const ini = pat.position.clone(), y0 = pat.rotation.y, y1 = Math.atan2(olhar.x, olhar.z); let t = 0;
       anima((dt) => { t += dt; const k = Math.min(1, t / T); pat.rotation.y = lerpAng(y0, y1, Math.min(1, k * 2.5)); pat.position.lerpVectors(ini, alvo, suave(k)); if (k >= 1) { res(); return false; } }); });
     // 1) o patrão vai até o tio (fica atrás dele, olhando para a câmera)
@@ -889,15 +897,17 @@ async function eventoPatraoEntra() {
     const segura = () => { // posição do tio na mão do patrão (segue para onde o patrão olha)
       const bF = new THREE.Vector3(Math.sin(pat.rotation.y), 0, Math.cos(pat.rotation.y)), bR = new THREE.Vector3(-bF.z, 0, bF.x);
       const H = pat.position.clone().addScaledVector(bF, .38); H.y += 1.22;
-      const Y = bR.clone(), Z = bF.clone(), X = new THREE.Vector3().crossVectors(Y, Z);
-      tio.carregado = { pos: H.clone().addScaledVector(Y, -.83), quat: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)) };
+      // a animação "debatendo" já deita o corpo: aqui só gira o tio de lado, na frente do peito do patrão
+      const yaw = Math.atan2(bR.x, bR.z);
+      tio.carregado = { pos: H.clone().addScaledVector(bF, .12).setY(H.y - .95), quat: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw) };
       return { H, bR, bF };
     };
     pat.userData.ik = () => { const { H, bR } = segura(); ikBraco(pat.userData.bracos.R, H.clone().addScaledVector(bR, .72), bR); ikBraco(pat.userData.bracos.L, H.clone().addScaledVector(bR, -.73), bR.clone().negate()); };
-    trocar('flutuar', .2); // o tio fica se debatendo no ar
+    trocar(tio.acts.debatendo ? 'debatendo' : 'flutuar', .2); // o tio fica se debatendo no ar
     await new Promise(res => { let t = 0; anima((dt) => { t += dt; if (t > .9) { res(); return false; } }); });
     const beira = porta.clone().addScaledVector(r, 1.0); beira.y = pat.position.y;
-    anda(true); await andaAte(beira, r.clone().negate(), 1.9); anda(false);
+    const carrega = (on) => { if (!ac.carregando || !ac.bravo) return anda(on); if (on) { ac.carregando.reset().play(); ac.carregando.crossFadeFrom(ac.bravo, .25, false); } else { ac.bravo.reset().play(); ac.bravo.crossFadeFrom(ac.carregando, .25, false); } };
+    carrega(true); await andaAte(beira, r.clone().negate(), 2.4); carrega(false);
     // 3) arremessa dentro da cabine
     const ini = tio.carregado.pos.clone(), q0 = tio.carregado.quat.clone();
     pat.userData.ik = null;
