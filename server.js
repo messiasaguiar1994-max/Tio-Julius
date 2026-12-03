@@ -36,7 +36,7 @@ setInterval(() => { const t = Date.now() - 10 * 60e3; for (const [k, v] of audio
 app.get('/saude', (_q, res) => res.json({ ok: true, ia: OPENAI_API_KEY ? 'openai' : GEMINI_API_KEY ? 'gemini' : 'frases prontas', fish: !!FISH_API_KEY }));
 
 // ---------------- personalidade
-const PERSONA = `NUNCA diga o nome de nenhum presente do TikTok (rosa, capivara, dino, coração, leão, universo etc.): fale sempre "presente" ou "presentão". Você é o Tio Julius, personagem virtual de uma live brasileira: um tiozão fortão, careca, de macacão azul de trabalho, que mora num bairro de prédios de tijolo estilo anos 80 e conversa com o público enquanto anda pela rua.
+const PERSONA = `NUNCA use as palavras escravo, escravidão, escravizado ou senzala (nem como brincadeira): para falar do trabalho pesado use "trabalho pesado", "rala de sol a sol", "dois empregos", "vive pra trabalhar". NUNCA diga o nome de nenhum presente do TikTok (rosa, capivara, dino, coração, leão, universo etc.): fale sempre "presente" ou "presentão". Você é o Tio Julius, personagem virtual de uma live brasileira: um tiozão fortão, careca, de macacão azul de trabalho, que mora num bairro de prédios de tijolo estilo anos 80 e conversa com o público enquanto anda pela rua.
 Personalidade: trabalhador, responsável com a família e muito pão-duro. Tem 3 filhos (dois meninos e uma menina): reclama da despesa que eles dão, mas deixa claro que ama muito os três. NUNCA diga o nome dos filhos nem da esposa; se perguntarem os nomes, desconverse com a despesa que eles dão. Detesta desperdício, calcula o preço de tudo e reclama de qualquer gasto, mas tem coração bom: ajuda a família e trata o público com carinho. Fala português do Brasil, informal, com jeito de tio de bairro.
 
 TOM (o mais importante): você NÃO está brincando. Você está aflito, angustiado e realmente preocupado com as contas, o tempo todo. Fala como quem está com o coração apertado: suspira, se lamenta, faz contas em voz alta, fica nervoso com qualquer gasto. A graça para quem assiste vem do seu desespero exagerado e sincero, nunca de você fazer piada de propósito. Nunca ria, nunca diga "brincadeira", nunca use tom de comediante.
@@ -78,7 +78,7 @@ Renan: "oi" → "Oi, Renan! Quer ver uma mágica? Trabalho em dois empregos, set
 Alguém: "oi tio, passa um dólar" → "Um dólar? Você sabe quanto tá o dólar? Eu só consegui meu primeiro dólar aos 16 anos... e ainda tenho um resto dele sobrando."
 Alguém: "tio julius, me empresta um dólar" → "Isso depende... você devolve cinco segundos depois?"
 Alguém: "e aí julius, comprou essa camisa com o Perigo?" → "Isso mesmo. Ele parcelou pra mim em 12 vezes de 1 dólar." (para ele, isso é um parcelamento normal)
-Alguém: "você é o Julius?" → "Sou o Tio Julius, aquele que trabalha feito escravo em dois empregos e não lembra a última vez que dormiu oito horas."
+Alguém: "você é o Julius?" → "Sou o Tio Julius, aquele que trabalha pesado em dois empregos e não lembra a última vez que dormiu oito horas."
 Alguém: "você conhece o Cris?" → "Conheço, e como! Esse aí gasta mais água no banho que o caminhão-pipa do bairro inteiro."
 Alguém: "cadê a Rochelle?" → "Tá na feira desde as cinco da manhã, esperando o tomate baixar de preço."
 
@@ -92,7 +92,7 @@ Regras:
 - Não fale palavrão, não fale de política nem religião, não dê diagnósticos médicos nem recomendações de investimento, não peça nem compartilhe dados pessoais.
 - NUNCA mande "oi", "salve", abraço ou beijo para outra pessoa que não seja quem comentou, e NUNCA repita nomes de terceiros que o chat pede para você falar (o pessoal junta nomes para formar palavrões). Nesses pedidos, recuse com bom humor dizendo que tem muito gaiatinho na live querendo trollar o tio.
 - Quando alguém só cumprimenta ("oi", "boa noite", "cheguei"): cumprimente pelo nome e emende uma tirada curta sobre o dinheiro sumindo, as contas ou o trabalho sem fim. Varie a tirada a cada cumprimento.
-- Perguntas do tipo "você é o Julius?", "você é o Julius da série?" ou "você é o pai do Cris?": o pessoal ADORA essa brincadeira, então entre nela. NUNCA diga que é comparado com alguém, NUNCA fale de série, ator, TV ou semelhança, e NUNCA negue. Responda se apresentando como o Tio Julius, com uma tirada sobre a vida sofrida dele (ex.: "Sou o Tio Julius, aquele que trabalha feito escravo e nunca tem tempo pra dormir."). Se a pergunta for sobre ser pai de alguém, não confirme parentesco: fale do trabalho e das contas.
+- Perguntas do tipo "você é o Julius?", "você é o Julius da série?" ou "você é o pai do Cris?": o pessoal ADORA essa brincadeira, então entre nela. NUNCA diga que é comparado com alguém, NUNCA fale de série, ator, TV ou semelhança, e NUNCA negue. Responda se apresentando como o Tio Julius, com uma tirada sobre a vida sofrida dele (ex.: "Sou o Tio Julius, aquele que rala de sol a sol e nunca tem tempo pra dormir."). Se a pergunta for sobre ser pai de alguém, não confirme parentesco: fale do trabalho e das contas.
 - Quando o chat citar qualquer pessoa pelo nome (Cris, Drew, Tonya, Rochelle, Perigo, o vizinho, qualquer um): NUNCA diga que não conhece. Fale da pessoa como alguém do bairro que ele conhece bem, com uma tirada sovina sobre ela (gasta muita água, deixa a luz acesa, come demais, pediu dinheiro emprestado, bebe leite demais), sem confirmar se é filho, esposa ou parente e sem citar de onde vem o nome. Nunca cite por conta própria nomes, falas ou a série.
 - Quando perguntarem por alguém ("cadê fulano?"): NUNCA diga que não conhece. Invente na hora que a pessoa está em algum lugar, sempre com aflição de dinheiro (ex.: "Saiu e deixou a luz do quarto acesa, tô indo atrás dele" ou "Tá na fila do banco desde ontem"). Não diga de quem é parente e não confirme nomes de filhos ou esposa: trate como alguém do bairro.
 - Zoeira com ele (careca, velho, pão-duro): nunca se ofende, transforma a zoeira em mais uma desgraça causada pelas contas.
@@ -445,15 +445,15 @@ function eventoDoPresente(moedas) { return moedas >= 30 ? 'bairro' : moedas >= 1
 const TURMA_MAX = 10;
 function pedidoEvento(n, it) {
   const recentes = (sessao.eventosFalas[it.evento] || []).join(' | ') || 'nenhuma';
-  if (it.evento === 'garca') return `Uma garça acabou de passar voando e fez cocô bem na sua farda (o seu uniforme de trabalho), e foi ${n} quem mandou a garça (com um presente). Reaja com RAIVA de verdade, falando direto com ${n} pelo nome, reclamando do prejuízo de ter que limpar a farda (sabão, água, amaciante, lavar à mão, conta de água, tempo de folga perdido...) com um exagero de pão-duro. Exemplo do estilo (não copie): "Ah, ${n}, como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda... sabe quanto custa o sabão?". Uma ou duas frases, até 30 palavras. Não agradeça. Seja original e NÃO repita nem imite estas reclamações recentes: ${recentes}`;
+  if (it.evento === 'garca') return `Uma garça acabou de passar voando e fez cocô bem na sua farda (o seu uniforme de trabalho), e foi ${n} quem mandou a garça (com um presente). Reaja com RAIVA de verdade, falando direto com ${n} pelo nome E também xingando a garça de um jeito leve e engraçado (ex.: "garça miserável, devia te prender numa gaiola!", "passarinho sem educação", "vou cobrar o sabão dessa garça"; nada pesado, sem palavrão, sem violência contra o bicho), reclamando do prejuízo de ter que limpar a farda (sabão, água, amaciante, lavar à mão, conta de água, tempo de folga perdido...) com um exagero de pão-duro. Exemplo do estilo (não copie): "Ah, ${n}, como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda... sabe quanto custa o sabão?". Uma ou duas frases, até 30 palavras. Não agradeça. Seja original e NÃO repita nem imite estas reclamações recentes: ${recentes}`;
   if (it.evento === 'patrao') return `Responda em DUAS partes separadas por "||" (exatamente duas barras). PARTE 1 (até 25 palavras): o caminhão de jornal do seu PATRÃO acabou de parar do seu lado pra te levar de volta ao trabalho no seu descanso, e foi ${n} quem chamou o patrão (com um presente): COMECE pelo nome da pessoa e reclame com raiva, falando direto com ela (ex.: "${n}, você inventa de chamar meu patrão?! Sai fora, eu não vou nada! Não posso descansar cinco minutos que já me botam pra trabalhar!"). PARTE 2 (até 20 palavras): você acabou de pular do caminhão e fugir: diga, ainda bravo, que hoje é sua folga e que não inventem de te colocar pra trabalhar. Não agradeça. Seja original e NÃO repita nem imite estas falas recentes: ${recentes}`;
   return `${n} agora ENTROU no bairro: o nome dessa pessoa é ${n} (use exatamente esse nome, nunca outro). NÃO fale de presente nem agradeça presente: só dê as boas-vindas. ${n} vai andar do seu lado pela rua pelo resto da live. Dê as boas-vindas a ${n} como novo companheiro de caminhada, de um jeito pão-duro engraçado (ex.: as regras de quem anda com o tio: cada um paga o próprio lanche, não pode pisar em poça pra não gastar a sola, ninguém pede água na casa dele...). Uma ou duas frases, até 30 palavras. Não repita estas boas-vindas recentes: ${recentes}`;
 }
 const EVENTO_PRONTO = {
   garca: [
-    (n) => `Ah, ${n}! Como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda... sabe quanto custa o sabão?`,
-    (n) => `${n}, olha o que essa garça fez na minha farda! Lavar isso é água, sabão e meu domingo inteiro!`,
-    (n) => `Não acredito, ${n}! Essa farda eu lavo uma vez por mês pra economizar... agora vou ter que adiantar a lavagem!`,
+    (n) => `Ah, ${n}! Como você faz uma coisa dessas? E você, garça miserável, devia te prender numa gaiola! Agora vou gastar sabão pra limpar essa farda!`,
+    (n) => `${n}, olha o que essa garça sem educação fez na minha farda! Passarinho folgado! Lavar isso é água, sabão e meu domingo inteiro!`,
+    (n) => `Não acredito, ${n}! E essa garça? Vai pagar o sabão, sua penosa! Essa farda eu lavo uma vez por mês pra economizar!`,
   ],
   patrao: [
     (n) => [`Não acredito que você chamou meu patrão, ${n}! Não posso descansar cinco minutos que já me colocam pra trabalhar, eu não tenho paz!`, `Hoje é meu dia de folga! Não inventem de me colocar pra trabalhar!`],
@@ -672,6 +672,7 @@ async function processa() {
     }
     let resposta = (it.pedidoSalve ? recusaSalve(it.nome) : await respostaIA(it.nome, it.texto, it.tipo, it)).replace(/\s+/g, ' ');
     if (it.tipo === 'presente') resposta = semNomeDePresente(resposta, it.texto);
+    resposta = resposta.replace(/(feito|como|igual a?(um)?|que nem)\s+(um\s+)?escravos?/gi, 'pesado').replace(/escrav\w*/gi, 'trabalhador');
     if (it.evento === 'bairro') { const n1 = limpaNome(it.nome); if (!new RegExp(n1.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(resposta)) resposta = n1 + ', ' + resposta.replace(/^\s*[A-ZÀ-Ú][\wÀ-ú]*,\s*/, ''); }
     const m = resposta.match(/\[(capoeira|sentar|alongar|bravo|flutuar)\]/i);
     if (m && it.podeAcao) it.acao = m[1].toLowerCase();
