@@ -867,7 +867,13 @@ function criaCaminhao() {
   g.userData.rodas = rodas;
   return g;
 }
-function eventoPatraoChega() {
+function naEsquina() {
+  const off = (v) => { const l = ((v - nodePos(0)) % P + P) % P; return Math.abs(l < P / 2 ? l : l - P); };
+  const lim = SIDEWALK_OUT + 1.5; return off(tio.pos.x) < lim && off(tio.pos.z) < lim;
+}
+async function eventoPatraoChega() {
+  // na esquina o caminhão não tem como chegar certinho (ia vir pela rua errada, atravessando prédio): espera o tio sair dela
+  for (let t = 0; t < 14 && naEsquina(); t += .25) await new Promise(r => setTimeout(r, 250));
   return new Promise(res => {
     entraEvento(); trocar('bravo', .5);
     const { f, r } = eixosTio();
@@ -971,16 +977,32 @@ async function eventoPatraoEntra(gritoUrl) {
   await abrePorta(1.3, .25);
   const saida = porta.clone().addScaledVector(r, .3);
   tio.pos.copy(saida); tio.yaw = Math.atan2(r.x, r.z); tio.obj.visible = true;
-  if (tio.acts.saltando) {
-    trocar('saltando', .05);
-    const D = tio.acts.saltando.getClip().duration, chao = porta.clone().addScaledVector(r, 2.4);
-    const sa = tio.acts.saltando; // segue o tempo da própria animação (assim o corpo e o deslocamento ficam juntos)
-    await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, sa.time / D); tio.pos.lerpVectors(saida, chao, Math.min(1, k * 1.25)); if (k >= .98 || t > D * 3) { res(); return false; } }); });
-  } else { trocar('cambalhota', .15); await espera(2.4); }
+  {
+    // "peixinho": sai voando de barriga pra baixo, braços na frente, e cai deslizando na calçada
+    trocar('flutuar', .05);
+    tio.yaw = Math.atan2(r.x * 1.7 + f.x * .8, r.z * 1.7 + f.z * .8); // voa na direção onde vai cair
+    const yawQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), tio.yaw);
+    const quadDe = (pitch) => yawQ.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), pitch));
+    const H = new THREE.Vector3(0, .95, 0); // altura do quadril no boneco
+    const q0 = porta.clone().addScaledVector(r, .2); q0.y = 1.25; // quadril saindo da cabine
+    const q1 = porta.clone().addScaledVector(r, 1.7).addScaledVector(f, .8); q1.y = .2;  // quadril no chão (dentro do plano da câmera)
+    const T = .85;
+    await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / T);
+      const qq = q0.clone().lerp(q1, k); qq.y = q0.y + (q1.y - q0.y) * k + Math.sin(k * Math.PI) * .55;
+      const qt = quadDe(Math.min(Math.PI / 2, .6 + k * 1.2)); // vai deitando até ficar de barriga pra baixo
+      tio.carregado = { pos: qq.clone().sub(H.clone().applyQuaternion(qt)), quat: qt };
+      if (k >= 1) { res(); return false; } }); });
+    batida(); // pancada no chão
+    // desliza um pouco de barriga
+    const ini = q1.clone(), fim = q1.clone().addScaledVector(r, .45).addScaledVector(f, .2);
+    await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / .45); const qq = ini.clone().lerp(fim, 1 - Math.pow(1 - k, 2)); const qt = quadDe(Math.PI / 2);
+      tio.carregado = { pos: qq.clone().sub(H.clone().applyQuaternion(qt)), quat: qt }; if (k >= 1) { res(); return false; } }); });
+    tio.carregado = null; tio.pos.copy(fim).setY(saida.y);
+  }
   // o patrão (já lá dentro) fecha a porta e vai embora enquanto o tio se levanta
   abrePorta(0, .3);
   if (tio.acts.levantando) {
-    tio.acts.levantando.timeScale = 1.6; trocar('levantando', .1);
+    tio.acts.levantando.timeScale = 1.6; trocar('levantando', .25);
     const D = tio.acts.levantando.getClip().duration / 1.6;
     setTimeout(() => { if (tio.caminhao) eventoPatraoVai(); }, 900);
     const lv = tio.acts.levantando, Dl = lv.getClip().duration;
