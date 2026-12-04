@@ -27,6 +27,23 @@ const io = new Server(http, { cors: { origin: '*' } });
 
 // ---------------- áudios gerados (guardados por 10 minutos)
 const audios = new Map();
+// fotos de perfil do TikTok passam por aqui (o jogo precisa delas como textura 3D, e o TikTok não deixa usar direto)
+const fotos = new Map();
+app.get('/foto', async (req, res) => {
+  const u = String(req.query.u || '');
+  let host = ''; try { host = new URL(u).hostname; } catch { }
+  if (!/^https:/.test(u) || !/(tiktokcdn|byteimg|ibyteimg|muscdn)/.test(host) || !/\.com$/.test(host)) return res.status(400).end();
+  try {
+    let f = fotos.get(u);
+    if (!f) {
+      const r = await fetch(u); if (!r.ok) return res.status(404).end();
+      f = { tipo: r.headers.get('content-type') || 'image/jpeg', buf: Buffer.from(await r.arrayBuffer()) };
+      if (f.buf.length > 2e6) return res.status(413).end();
+      fotos.set(u, f); if (fotos.size > 300) fotos.delete(fotos.keys().next().value);
+    }
+    res.set('Content-Type', f.tipo); res.set('Cache-Control', 'public, max-age=86400'); res.send(f.buf);
+  } catch { res.status(502).end(); }
+});
 app.get('/audio/:id', (req, res) => {
   const a = audios.get(req.params.id);
   if (!a) return res.status(404).end();

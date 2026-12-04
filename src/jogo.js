@@ -1032,7 +1032,8 @@ function criaMorador(p) {
   im.onerror = () => { im.onerror = null; im.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#0f5132"/><text x="20" y="27" font-size="20" text-anchor="middle" fill="#fff" font-family="Arial">' + (p.nome || '?')[0].toUpperCase() + '</text></svg>'); };
   rot.append(sp); document.getElementById('palco').appendChild(rot);
   // a cabeça do boneco vira a foto da pessoa (a cabeça 3D encolhe até sumir)
-  const cab = document.createElement('div'); cab.className = 'cabeca-foto'; cab.appendChild(im); document.getElementById('palco').appendChild(cab);
+  // a foto vira uma "cabeça" de verdade dentro da cena 3D: quem estiver na frente (o tio, um poste) tampa ela, e não o contrário
+  const cab = fotoCabeca(p.foto, p.nome); scene.add(cab);
   // nó da cabeça ("bip Head..."): em alguns bonecos a cabeça é uma peça separada pendurada nele, por isso não exige ser osso
   let osCab = null; pe.inner.traverse(o => { if (!osCab && /^bip[_\s]?Head\d*_\d+$/i.test(o.name)) osCab = o; });
   if (!osCab) pe.inner.traverse(o => { if (!osCab && o.isBone && /head/i.test(o.name) && !/nub|top|end/i.test(o.name)) osCab = o; });
@@ -1066,8 +1067,27 @@ export function moradorTroca(nome, troca) {
   if (velho.falaAte) { novo.fala.textContent = velho.fala.textContent; novo.falaAte = velho.falaAte; }
   turma[i] = novo; tiraMorador(velho);
 }
+// foto redonda com borda laranja, desenhada numa textura (a foto passa pelo nosso servidor para poder virar textura)
+function fotoCabeca(url, nome) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const desenha = (img) => {
+    g.clearRect(0, 0, 256, 256);
+    g.fillStyle = '#1b1b1b'; g.beginPath(); g.arc(128, 128, 127, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#f97316'; g.beginPath(); g.arc(128, 128, 120, 0, Math.PI * 2); g.fill();
+    g.save(); g.beginPath(); g.arc(128, 128, 106, 0, Math.PI * 2); g.clip();
+    if (img) { const sz = Math.min(img.width, img.height); g.drawImage(img, (img.width - sz) / 2, (img.height - sz) / 2, sz, sz, 22, 22, 212, 212); }
+    else { g.fillStyle = '#0f5132'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#fff'; g.font = 'bold 120px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText((nome || '?')[0].toUpperCase(), 128, 136); }
+    g.restore(); tex.needsUpdate = true;
+  };
+  desenha(null);
+  if (url) { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => desenha(im); im.src = /^https?:/.test(url) ? 'foto?u=' + encodeURIComponent(url) : url; }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, alphaTest: .5, depthTest: true, depthWrite: true }));
+  sp.scale.set(.44, .44, 1); sp.renderOrder = 1;
+  return sp;
+}
 function tiraMorador(mo) {
-  scene.remove(mo.obj); mo.rotulo.classList.add('sai'); setTimeout(() => mo.rotulo.remove(), 600); mo.fala.remove(); mo.cab.remove();
+  scene.remove(mo.obj); mo.rotulo.classList.add('sai'); setTimeout(() => mo.rotulo.remove(), 600); mo.fala.remove(); scene.remove(mo.cab); mo.cab.material.map.dispose(); mo.cab.material.dispose();
   mo.obj.traverse(o => { if (o.isMesh) { o.material.map?.dispose(); o.material.dispose(); } });
 }
 let turmaPendente = null;
@@ -1196,10 +1216,8 @@ function atualizaTurma(dt) {
   }
   // fotos no lugar da cabeça (ficam sempre na cabeça; a mais perto da câmera fica por cima)
   for (const mo of turma) {
-    if (!mo._vis) { if (mo.cab.style.display !== 'none') mo.cab.style.display = 'none'; continue; }
-    if (mo.cab.style.display !== 'block') mo.cab.style.display = 'block';
-    mo.cab.style.zIndex = String(60 - Math.round(mo._dc));
-    mo.cab.style.transform = `translate(${Math.round(mo._hx)}px, ${Math.round(mo._hy)}px) translate(-50%, -50%) scale(${mo._esc})`;
+    if (mo.osCab) { mo.osCab.getWorldPosition(mo.cab.position); mo.cab.position.y += .1 * mo.alt / 1.75; } else { mo.cab.position.copy(mo.pos); mo.cab.position.y += mo.alt - .1; }
+    mo.cab.visible = mo.obj.visible !== false;
   }
   // arruma os rótulos: o mais perto da câmera fica no lugar; quem encostar em outro sobe um pouco
   const vis = turma.filter(m => m._vis).sort((a, b) => a._dc - b._dc), postos = [];
