@@ -484,7 +484,7 @@ async function amplifica() {
   } catch (e) { relata('amplificador falhou: ' + e.message); }
 }
 // efeitos sonoros curtos (garça chegando, peido) — tocados pelo Web Audio, com o mesmo volume da voz
-const EFEITOS = { garca: 'sons/garca.mp3', peido: 'sons/peido.mp3', freio: 'sons/freio.mp3', patrao: 'sons/patrao.mp3', passos: 'sons/touro_passos.mp3', touroBravo: 'sons/touro_bravo.mp3', mugido: 'sons/touro_mugido.mp3', bizarro: 'sons/touro_bizarro.mp3', grito: 'sons/touro_grito.mp3', subindo: 'sons/touro_subindo.mp3', caindo: 'sons/touro_caindo.mp3', impacto: 'sons/touro_impacto.mp3' }, efBuf = {}, efRaw = {};
+const EFEITOS = { garca: 'sons/garca.mp3', peido: 'sons/peido.mp3', freio: 'sons/freio.mp3', patrao: 'sons/patrao.mp3', passos: 'sons/touro_passos.mp3', touroBravo: 'sons/touro_bravo.mp3', mugido: 'sons/touro_mugido.mp3', bizarro: 'sons/touro_bizarro.mp3', grito: 'sons/touro_grito.mp3', subindo: 'sons/touro_subindo.mp3', caindo: 'sons/touro_caindo.mp3', impacto: 'sons/touro_impacto.mp3', survive: 'sons/survive.mp3' }, efBuf = {}, efRaw = {};
 for (const [k, u] of Object.entries(EFEITOS)) efRaw[k] = fetch(u).then(r => r.arrayBuffer()).catch(() => null); // já baixa os sons no começo
 let temVoz = true, somDaFala = true; // temVoz: esta tela é a que fala (o servidor escolhe uma só)
 const efTocando = {};
@@ -599,6 +599,9 @@ async function tocarProxima() {
     if (f.evento === 'garca') { balao.style.display = 'none'; await eventoGarca(); acao('bravo'); balao.style.display = 'block'; bw = 0; await espera(.3); }
     else if (f.evento === 'patrao') { await eventoPatraoChega(); await efeito('patrao'); } // o patrão desce brigando e rindo; depois o tio responde
   } catch (e) { relata('evento falhou: ' + e.message); }
+  if (f.evento === 'diva') {
+    try { await eventoDiva(f); } catch (e) { relata('diva falhou: ' + e.message); fimDiva(); }
+  } else
   if (f.evento === 'touro' && touroBase && turmaKit) {
     try { await eventoTouro(f); } catch (e) { relata('touro falhou: ' + e.message); fimTouro(); }
   } else
@@ -1200,6 +1203,102 @@ async function eventoTouro(f) {
   fimTouro(); tio.planoEvento = null;
   saiEvento();
 }
+// =====================================================================
+// ---------------- OVERREACT: o tio vira de costas e volta de vestido rosa e peruca loira, dançando contrariado
+let roupaDiva = null, divaAtiva = false;
+function montaRoupaDiva() {
+  if (roupaDiva) return roupaDiva;
+  const m0 = tio.malhas[0]; if (!m0 || !m0.material.map) return null;
+  // 1) o macacão azul vira rosa (só os pixels azuis da textura; pele, sapato e crachá ficam iguais)
+  const img = m0.material.map.image, cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+  const g = cv.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, cv.width, cv.height), px = d.data;
+  for (let i = 0; i < px.length; i += 4) { const R = px[i], G = px[i + 1], B = px[i + 2];
+    if (B > R + 18 && B >= G + 6) { const L = Math.min(1.25, Math.max(.35, (R + G + B) / 3 / 70)); px[i] = Math.min(255, 245 * L); px[i + 1] = Math.min(255, 75 * L); px[i + 2] = Math.min(255, 165 * L); } }
+  g.putImageData(d, 0, 0);
+  const rosa = new THREE.CanvasTexture(cv); rosa.colorSpace = m0.material.map.colorSpace; rosa.flipY = m0.material.map.flipY; rosa.needsUpdate = true;
+  // 2) medidas da cabeça e do quadril (para a peruca e a saia)
+  tio.obj.updateMatrixWorld(true);
+  let hip = null; tio.obj.traverse(o => { if (!hip && o.isBone && /Hips$/.test(o.name)) hip = o; });
+  const hp = tio.cabeca.getWorldPosition(new THREE.Vector3()), qp = hip.getWorldPosition(new THREE.Vector3()), v = new THREE.Vector3();
+  let topo = hp.y + .2, cint = .2;
+  for (const m of tio.malhas) { const pa = m.geometry.attributes.position; for (let k = 0; k < pa.count; k += 3) { v.fromBufferAttribute(pa, k); m.applyBoneTransform(k, v); v.applyMatrix4(m.matrixWorld);
+    const dh = Math.hypot(v.x - hp.x, v.z - hp.z); if (dh < .13 && v.y > hp.y) topo = Math.max(topo, v.y);
+    const dq = Math.hypot(v.x - qp.x, v.z - qp.z); if (Math.abs(v.y - (qp.y + .02)) < .05 && dq < .3) cint = Math.max(cint, dq); } } // (ignora as mãos)
+  const fw = new THREE.Vector3(Math.sin(tio.yaw), 0, Math.cos(tio.yaw)), lado = new THREE.Vector3(-fw.z, 0, fw.x);
+  const H = topo - hp.y, Rc = H * .62;
+  const loiro = new THREE.MeshStandardMaterial({ color: 0xf5d26b, roughness: .65 });
+  const peruca = [];
+  const bola = (r, pos, esc) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), loiro); m.position.copy(pos); if (esc) m.scale.copy(esc); m.lookAt(pos.clone().add(fw)); scene.add(m); peruca.push(m); return m; };
+  // (deixa o rosto livre: o volume fica em cima e atrás da cabeça)
+  const Rh = Math.max(.1, H * .5); // raio da cabeça
+  bola(Rh * 1.12, new THREE.Vector3(hp.x, topo - Rh * .55, hp.z).addScaledVector(fw, -Rh * .45), new THREE.Vector3(1.15, .9, 1.05));   // volume em cima
+  bola(Rh * 1.05, new THREE.Vector3(hp.x, hp.y - Rh * .35, hp.z).addScaledVector(fw, -Rh * 1.0), new THREE.Vector3(1.2, 1.8, .6));     // cabelo comprido atrás
+  for (const sg of [-1, 1]) bola(Rh * .45, new THREE.Vector3(hp.x, hp.y - Rh * .1, hp.z).addScaledVector(lado, sg * Rh * 1.05).addScaledVector(fw, -Rh * .35), new THREE.Vector3(1, 2, 1)); // cachos dos lados
+  bola(Rh * .5, new THREE.Vector3(hp.x, topo - Rh * .3, hp.z).addScaledVector(fw, Rh * .55), new THREE.Vector3(1.7, .5, .6));          // franja
+  for (const m of peruca) tio.cabeca.attach(m);
+  // 3) saia rodada presa no quadril
+  const saia = new THREE.Mesh(new THREE.CylinderGeometry(cint * 1.08, cint * 1.9, .58, 28, 1, true), new THREE.MeshStandardMaterial({ color: 0xff4fa3, roughness: .45, metalness: .15, side: THREE.DoubleSide }));
+  saia.position.copy(qp); saia.position.y -= .22; scene.add(saia); hip.attach(saia);
+  roupaDiva = { rosa, azul: m0.material.map, pecas: [...peruca, saia] };
+  for (const p of roupaDiva.pecas) p.visible = false;
+  return roupaDiva;
+}
+function vesteDiva(on) {
+  const r = montaRoupaDiva(); if (!r) return;
+  for (const m of tio.malhas) { m.material.map = on ? r.rosa : r.azul; m.material.needsUpdate = true; }
+  for (const p of r.pecas) p.visible = on;
+}
+function fimDiva() { divaAtiva = false; try { vesteDiva(false); } catch { } paraEfeito('survive', .3); }
+async function eventoDiva(f) {
+  const espera = (T) => new Promise(res => { let t = 0; anima((dt) => { t += dt; if (t > T) { res(); return false; } }); });
+  const gira = (de, ate, T) => new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / T); tio.yaw = de + (ate - de) * suave(k); if (k >= 1) { res(); return false; } }); });
+  tio.estado = 'evento'; tio.cenaLivre = true; trocar('bravo', .3);
+  const y0 = tio.yaw, fw = new THREE.Vector3(Math.sin(y0), 0, Math.cos(y0));
+  const base = tio.pos.clone();
+  tio.planoEvento = { cam: base.clone().addScaledVector(fw, 4.3).setY(base.y + 1.6), olha: base.clone().setY(base.y + 1.15), corte: true };
+  montaRoupaDiva();
+  // vira de costas... e na volta já está de vestido e peruca
+  await gira(y0, y0 + Math.PI, .55);
+  await espera(.35);
+  divaAtiva = true;
+  const musica = efeito('survive', 1.1);
+  vesteDiva(true);
+  await gira(y0 + Math.PI, y0 + Math.PI * 2, .6);
+  tio.yaw = y0;
+  trocar(tio.acts.danca2 ? 'danca2' : 'danca1', .3); // dancinha de discoteca
+  const baixa = (v) => { const e = efTocando.survive; if (e) e.g.gain.setTargetAtTime(Math.min(2.5, GANHO * .75) * v, actx.currentTime, .15); };
+  await espera(1.2);
+  baixa(.45); await falarAudio(f.resposta, f.audio); baixa(1.1);
+  await espera(2.5);
+  if (f.resposta2) { bResp.textContent = ''; baixa(.45); await falarAudio(f.resposta2, f.audio2); baixa(1.1); }
+  await Promise.race([musica, espera(14)]);
+  // acabou: vira de costas e volta de macacão
+  trocar('bravo', .3);
+  await gira(y0, y0 + Math.PI, .5);
+  vesteDiva(false); divaAtiva = false;
+  await gira(y0 + Math.PI, y0 + Math.PI * 2, .5);
+  tio.yaw = y0;
+  paraEfeito('survive', .3);
+  tio.cenaLivre = false; tio.planoEvento = null;
+  saiEvento();
+}
+// ---------------- trilha sonora de fundo (parte 1, depois parte 2, em loop); abaixa quando o tio fala
+const TRILHA = ['sons/trilha1.mp3', 'sons/trilha2.mp3'];
+const trilhaVol = Math.max(0, Math.min(1, parseFloat(qs.get('musica') ?? '0.22')));
+const trilha = { el: null, i: 0, vol: 0, tocando: false };
+function trilhaToca() {
+  if (!trilha.el) { trilha.el = new Audio(); trilha.el.preload = 'auto'; trilha.el.onended = () => { trilha.i = (trilha.i + 1) % TRILHA.length; trilha.el.src = TRILHA[trilha.i]; trilha.el.play().catch(() => { trilha.tocando = false; }); }; trilha.el.src = TRILHA[0]; trilha.el.volume = 0; }
+  trilha.el.play().then(() => { trilha.tocando = true; }).catch(() => { trilha.tocando = false; });
+}
+setInterval(() => {
+  if (trilhaVol <= 0) return;
+  const deveTocar = pronto && temVoz && qs.get('teste') !== '1';
+  if (deveTocar && !trilha.tocando) trilhaToca();
+  if (!trilha.el) return;
+  const alvo = !deveTocar || divaAtiva ? 0 : tio.falando ? trilhaVol * .3 : trilhaVol; // a fala do tio é o mais importante
+  trilha.vol += (alvo - trilha.vol) * .25; trilha.el.volume = Math.max(0, Math.min(1, trilha.vol));
+}, 100);
+document.addEventListener('pointerdown', () => { if (!trilha.tocando && trilha.el) trilhaToca(); });
 function eventoPatraoVai() {
   const c = tio.caminhao; if (!c) return; tio.caminhao = null;
   const { cam, f } = c; let t = 0, v = 0;
@@ -1494,7 +1593,7 @@ function preaquece() {
   } catch (e) { relata('pré-carga falhou: ' + e.message); }
 }
 const _pq = setInterval(() => { preaquece(); if (preaquecido) clearInterval(_pq); }, 1500);
-window.__criaPatrao = () => criaPatrao(); window.__turma = sincronizaTurma; window.__mAcao = moradorAcao; window.__mFala = moradorFala; window.__mTroca = moradorTroca; window.__touro = () => receberFalaJa({ nome: 'Maria', arroba: 'maria_teste', foto: '', pergunta: '🎁 teste', resposta: 'Meu Deus, o que é aquilo? Logo hoje!', resposta2: 'Maria, pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!', tipo: 'presente', evento: 'touro' }); window.__palmas = (v) => { aplaudindo = v; }; window.__suja = (n) => { for (let i = 0; i < n; i++) sujaFarda(); }; window.__manchas = manchas;
+window.__criaPatrao = () => criaPatrao(); window.__turma = sincronizaTurma; window.__mAcao = moradorAcao; window.__mFala = moradorFala; window.__mTroca = moradorTroca; window.__touro = () => receberFalaJa({ nome: 'Maria', arroba: 'maria_teste', foto: '', pergunta: '🎁 teste', resposta: 'Meu Deus, o que é aquilo? Logo hoje!', resposta2: 'Maria, pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!', tipo: 'presente', evento: 'touro' }); window.__diva = () => receberFalaJa({ nome: 'Joao', foto: '', pergunta: '🎁 teste', resposta: 'Joao! Que vergonha! Meus vizinhos tão tudo vendo isso!', resposta2: 'Essa peruca nem é minha! Se rasgar, quem paga é você!', tipo: 'presente', evento: 'diva' }); window.__palmas = (v) => { aplaudindo = v; }; window.__suja = (n) => { for (let i = 0; i < n; i++) sujaFarda(); }; window.__manchas = manchas;
 window.__cabOk = () => turma.map(m => [m.k, m.osCab ? m.osCab.name : null]);
 window.__offs = () => { const off = (v) => { const l = ((v - nodePos(0)) % P + P) % P; return Math.abs(l < P / 2 ? l : l - P); }; const f = (p) => { const a = off(p.x), b = off(p.z); return +(a < 9 && (b >= 9 || a < b) ? a : b).toFixed(2); }; return { tio: f(tio.pos), turma: turma.map(m => f(m.pos)) }; };
 window.__evento = (ev) => receberFala({ nome: 'teste', foto: '', pergunta: '🎁 teste', resposta: ev === 'patrao' ? 'Não acredito que você chamou meu patrão!' : 'Ah, como você faz uma coisa dessas?', resposta2: ev === 'patrao' ? 'Hoje é minha folga!' : null, tipo: 'presente', evento: ev });
@@ -1658,6 +1757,7 @@ function botoesTeste() {
   };
   bt('🦢 Garça', pede('garca', () => receberFalaJa({ nome: 'teste_garca', foto: '', pergunta: '🎁 Finger Heart', resposta: 'Ah, como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda!', tipo: 'presente', evento: 'garca' })));
   bt('🚚 Patrão', pede('patrao', () => receberFalaJa({ nome: 'teste_patrao', foto: '', pergunta: '🎁 Mini Dino', resposta: 'Não acredito que você chamou meu patrão! Eu não tenho paz!', resposta2: 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!', tipo: 'presente', evento: 'patrao' })));
+  bt('💃 Overreact', pede('diva', () => receberFalaJa({ nome: 'Joao', foto: '', pergunta: '🎁 teste', resposta: 'Joao! Que vergonha! Meus vizinhos tão tudo vendo isso!', resposta2: 'Essa peruca nem é minha! Se rasgar, quem paga é você!', tipo: 'presente', evento: 'diva' })));
   bt('🐂 Touro', pede('touro', () => receberFalaJa({ nome: 'Maria', arroba: 'maria_teste', foto: '', pergunta: '🎁 teste', resposta: 'Meu Deus, o que é aquilo? Logo hoje!', resposta2: 'Maria, pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!', tipo: 'presente', evento: 'touro' })));
   bt('🐹 Entrar no bairro', pede('bairro', () => { nTeste++; const lista = turma.map(m => ({ nome: m.nome, foto: m.foto, arroba: m.arroba, troca: m.troca })); lista.push({ nome: 'morador_' + nTeste, foto: '', arroba: 'morador_' + nTeste }); while (lista.length > 10) lista.shift(); sincronizaTurma(lista); }));
   const ultimo = () => turma[turma.length - 1]?.nome;
