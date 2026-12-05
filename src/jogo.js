@@ -1235,6 +1235,32 @@ async function eventoTouro(f) {
 // =====================================================================
 // ---------------- OVERREACT: o tio vira de costas e volta de vestido rosa e peruca loira, dançando contrariado
 let roupaDiva = null, divaAtiva = false;
+// peruca loira: montada na hora, com o tio parado, olhando para a frente do corpo (assim o cabelo nunca cai na cara)
+function fazPeruca(hp, topo) {
+  tio.obj.updateMatrixWorld(true);
+  const fw = new THREE.Vector3(0, 0, 1).transformDirection(tio.obj.matrixWorld); fw.y = 0; fw.normalize();
+  const lado = new THREE.Vector3(-fw.z, 0, fw.x);
+  const H = topo - hp.y, Rh = Math.max(.1, H * .5);
+  const loiro = new THREE.MeshStandardMaterial({ color: 0xf5d26b, roughness: .65 });
+  const peruca = [];
+  const bola = (r, pos, esc) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), loiro); m.position.copy(pos); if (esc) m.scale.copy(esc); m.lookAt(pos.clone().add(fw)); scene.add(m); peruca.push(m); return m; };
+  bola(Rh * 1.02, new THREE.Vector3(hp.x, topo - Rh * .45, hp.z).addScaledVector(fw, -Rh * .8), new THREE.Vector3(1.2, .9, 1.0));   // volume em cima, puxado pra trás
+  bola(Rh * 1.0, new THREE.Vector3(hp.x, hp.y - Rh * .3, hp.z).addScaledVector(fw, -Rh * 1.25), new THREE.Vector3(1.25, 1.8, .6));  // cabelo comprido atrás
+  for (const sg of [-1, 1]) bola(Rh * .42, new THREE.Vector3(hp.x, hp.y - Rh * .05, hp.z).addScaledVector(lado, sg * Rh * 1.2).addScaledVector(fw, -Rh * .6), new THREE.Vector3(1, 2, 1)); // cachos dos lados, atrás das orelhas
+  bola(Rh * .42, new THREE.Vector3(hp.x, topo + Rh * .02, hp.z).addScaledVector(fw, Rh * .1), new THREE.Vector3(1.7, .45, .6));      // topete, em cima da testa
+  for (const m of peruca) tio.cabeca.attach(m);
+  return peruca;
+}
+function trocaPeruca() { // refaz a peruca com o tio parado (na hora da cena)
+  if (!roupaDiva) return;
+  const velhas = roupaDiva.pecas.filter(p => p.userData.peruca);
+  for (const p of velhas) { p.parent && p.parent.remove(p); p.geometry.dispose(); }
+  tio.obj.updateMatrixWorld(true);
+  const hp = tio.cabeca.getWorldPosition(new THREE.Vector3());
+  const nova = fazPeruca(hp, hp.y + roupaDiva.alturaCabeca);
+  for (const p of nova) { p.userData.peruca = true; p.visible = false; }
+  roupaDiva.pecas = roupaDiva.pecas.filter(p => !p.userData.peruca).concat(nova);
+}
 function montaRoupaDiva() {
   if (roupaDiva) return roupaDiva;
   const m0 = tio.malhas[0]; if (!m0 || !m0.material.map) return null;
@@ -1253,18 +1279,8 @@ function montaRoupaDiva() {
   for (const m of tio.malhas) { const pa = m.geometry.attributes.position; for (let k = 0; k < pa.count; k += 3) { v.fromBufferAttribute(pa, k); m.applyBoneTransform(k, v); v.applyMatrix4(m.matrixWorld);
     const dh = Math.hypot(v.x - hp.x, v.z - hp.z); if (dh < .13 && v.y > hp.y) topo = Math.max(topo, v.y);
     const dq = Math.hypot(v.x - qp.x, v.z - qp.z); if (Math.abs(v.y - (qp.y + .02)) < .05 && dq < .3) cint = Math.max(cint, dq); } } // (ignora as mãos)
-  const fw = new THREE.Vector3(Math.sin(tio.yaw), 0, Math.cos(tio.yaw)), lado = new THREE.Vector3(-fw.z, 0, fw.x);
-  const H = topo - hp.y, Rc = H * .62;
-  const loiro = new THREE.MeshStandardMaterial({ color: 0xf5d26b, roughness: .65 });
-  const peruca = [];
-  const bola = (r, pos, esc) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), loiro); m.position.copy(pos); if (esc) m.scale.copy(esc); m.lookAt(pos.clone().add(fw)); scene.add(m); peruca.push(m); return m; };
-  // (deixa o rosto livre: o volume fica em cima e atrás da cabeça)
-  const Rh = Math.max(.1, H * .5); // raio da cabeça
-  bola(Rh * 1.12, new THREE.Vector3(hp.x, topo - Rh * .55, hp.z).addScaledVector(fw, -Rh * .45), new THREE.Vector3(1.15, .9, 1.05));   // volume em cima
-  bola(Rh * 1.05, new THREE.Vector3(hp.x, hp.y - Rh * .35, hp.z).addScaledVector(fw, -Rh * 1.0), new THREE.Vector3(1.2, 1.8, .6));     // cabelo comprido atrás
-  for (const sg of [-1, 1]) bola(Rh * .45, new THREE.Vector3(hp.x, hp.y - Rh * .1, hp.z).addScaledVector(lado, sg * Rh * 1.05).addScaledVector(fw, -Rh * .35), new THREE.Vector3(1, 2, 1)); // cachos dos lados
-  bola(Rh * .5, new THREE.Vector3(hp.x, topo - Rh * .3, hp.z).addScaledVector(fw, Rh * .55), new THREE.Vector3(1.7, .5, .6));          // franja
-  for (const m of peruca) tio.cabeca.attach(m);
+  const peruca = fazPeruca(hp, topo);
+
   // 3) saia rodada presa no quadril
   const SR = { rt: cint * 1.08, rb: cint * 1.9, h: .58, rad: 28, seg: 6 };
   const saia = new THREE.Mesh(new THREE.CylinderGeometry(SR.rt, SR.rb, SR.h, SR.rad, SR.seg, true), new THREE.MeshStandardMaterial({ color: 0xff4fa3, roughness: .45, metalness: .15, side: THREE.DoubleSide }));
@@ -1274,7 +1290,8 @@ function montaRoupaDiva() {
   saia.userData.pernas = [osso(/LeftLeg$/), osso(/LeftFoot$/), osso(/RightLeg$/), osso(/RightFoot$/)].filter(Boolean);
   // a cada quadro: a saia "levanta" por cima da perna que chuta (antes a perna atravessava o pano)
   anima(() => { if (saia.visible) dobraSaia(saia); });
-  roupaDiva = { rosa, azul: m0.material.map, pecas: [...peruca, saia] };
+  for (const p of peruca) p.userData.peruca = true;
+  roupaDiva = { rosa, azul: m0.material.map, pecas: [...peruca, saia], alturaCabeca: topo - hp.y };
   for (const p of roupaDiva.pecas) p.visible = false;
   return roupaDiva;
 }
@@ -1333,7 +1350,7 @@ async function eventoDiva(f) {
   const y0 = tio.yaw, fw = new THREE.Vector3(Math.sin(y0), 0, Math.cos(y0));
   const base = tio.pos.clone();
   tio.planoEvento = { cam: base.clone().addScaledVector(fw, 4.3).setY(base.y + 1.6), olha: base.clone().setY(base.y + 1.15), corte: true };
-  montaRoupaDiva();
+  montaRoupaDiva(); trocar('bravo', .01); tio.mixer.update(.5); trocaPeruca();
   // vira de costas ao som da introdução no piano (a música toca inteira, do começo, sem cortes)
   divaAtiva = true;
   const t0 = performance.now();
@@ -1350,6 +1367,7 @@ async function eventoDiva(f) {
   for (let i = pool.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [pool[i], pool[k]] = [pool[k], pool[i]]; }
   if (!pool.length) pool.push('danca1', 'danca2');
   const baixa = (v) => { const e = efTocando.survive; if (e) e.g.gain.setTargetAtTime(Math.min(2.5, GANHO * .75) * v, actx.currentTime, .15); };
+  baixa(.85);
   const fim = t0 + 19000; // a música segue tocando até ele sair do personagem
   let np = 0; const proxPasso = () => { trocar(pool[np++ % pool.length], .35); };
   proxPasso();
@@ -1357,9 +1375,9 @@ async function eventoDiva(f) {
   let dancando = true;
   anima(() => { if (!divaAtiva || !dancando) return false; if (performance.now() > trocaEm) { proxPasso(); trocaEm = performance.now() + 4200; } });
   await espera(.5);
-  baixa(.5); await falarAudio(f.resposta, f.audio); baixa(1.1);
+  baixa(.22); await falarAudio(f.resposta, f.audio); baixa(.85);
   await espera(1.2);
-  if (f.resposta2) { bResp.textContent = ''; baixa(.5); await falarAudio(f.resposta2, f.audio2); baixa(1.1); }
+  if (f.resposta2) { bResp.textContent = ''; baixa(.22); await falarAudio(f.resposta2, f.audio2); baixa(.85); }
   while (performance.now() < fim) await espera(.1);
   dancando = false;
   await espera(.3);
@@ -1370,6 +1388,8 @@ async function eventoDiva(f) {
   await gira(y0 + Math.PI, y0 + Math.PI * 2, .5);
   tio.yaw = y0;
   paraEfeito('survive', 1); divaAtiva = false; // a música só para quando ele volta de macacão
+  trocar('bravo', .3);
+  if (f.resposta3) { bResp.textContent = ''; await espera(.6); await falarAudio(f.resposta3, f.audio4); }
   tio.cenaLivre = false; tio.planoEvento = null;
   saiEvento();
 }
@@ -1688,7 +1708,7 @@ function preaquece() {
   } catch (e) { relata('pré-carga falhou: ' + e.message); }
 }
 const _pq = setInterval(() => { preaquece(); if (preaquecido) clearInterval(_pq); }, 1500);
-window.__criaPatrao = () => criaPatrao(); window.__turma = sincronizaTurma; window.__mAcao = moradorAcao; window.__mFala = moradorFala; window.__mTroca = moradorTroca; window.__touro = () => receberFalaJa({ nome: 'Maria', arroba: 'maria_teste', foto: '', pergunta: '🎁 teste', resposta: 'Meu Deus, o que é aquilo? Logo hoje!', resposta2: 'Ai! Ui! Maria, pra que isso?! Ai, minha coluna!', resposta3: 'Ai, Maria... nunca mais faz isso comigo, viu?', tipo: 'presente', evento: 'touro' }); window.__diva = () => receberFalaJa({ nome: 'Joao', foto: '', pergunta: '🎁 teste', resposta: 'Joao! Que vergonha! Meus vizinhos tão tudo vendo isso!', resposta2: 'Essa peruca nem é minha! Se rasgar, quem paga é você!', tipo: 'presente', evento: 'diva' }); window.__palmas = (v) => { aplaudindo = v; }; window.__suja = (n) => { for (let i = 0; i < n; i++) sujaFarda(); }; window.__manchas = manchas;
+window.__criaPatrao = () => criaPatrao(); window.__turma = sincronizaTurma; window.__mAcao = moradorAcao; window.__mFala = moradorFala; window.__mTroca = moradorTroca; window.__touro = () => receberFalaJa({ nome: 'Maria', arroba: 'maria_teste', foto: '', pergunta: '🎁 teste', resposta: 'Meu Deus, o que é aquilo? Logo hoje!', resposta2: 'Ai! Ui! Maria, pra que isso?! Ai, minha coluna!', resposta3: 'Ai, Maria... nunca mais faz isso comigo, viu?', tipo: 'presente', evento: 'touro' }); window.__diva = () => receberFalaJa({ nome: 'Joao', foto: '', pergunta: '🎁 teste', resposta: 'Joao! Que vergonha! Meus vizinhos tão tudo vendo isso!', resposta2: 'Essa peruca nem é minha! Se rasgar, quem paga é você!', resposta3: 'Joao, nunca mais me faz passar uma humilhação dessas, viu?', tipo: 'presente', evento: 'diva' }); window.__palmas = (v) => { aplaudindo = v; }; window.__suja = (n) => { for (let i = 0; i < n; i++) sujaFarda(); }; window.__manchas = manchas;
 window.__cabOk = () => turma.map(m => [m.k, m.osCab ? m.osCab.name : null]);
 window.__naEsquina = () => naEsquina(); window.__offs = () => { const off = (v) => { const l = ((v - nodePos(0)) % P + P) % P; return Math.abs(l < P / 2 ? l : l - P); }; const f = (p) => { const a = off(p.x), b = off(p.z); return +(a < 9 && (b >= 9 || a < b) ? a : b).toFixed(2); }; return { tio: f(tio.pos), turma: turma.map(m => f(m.pos)) }; };
 window.__evento = (ev) => receberFala({ nome: 'teste', foto: '', pergunta: '🎁 teste', resposta: ev === 'patrao' ? 'Não acredito que você chamou meu patrão!' : 'Ah, como você faz uma coisa dessas?', resposta2: ev === 'patrao' ? 'Hoje é minha folga!' : null, tipo: 'presente', evento: ev });
