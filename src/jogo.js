@@ -484,9 +484,11 @@ async function amplifica() {
   } catch (e) { relata('amplificador falhou: ' + e.message); }
 }
 // efeitos sonoros curtos (garça chegando, peido) — tocados pelo Web Audio, com o mesmo volume da voz
-const EFEITOS = { garca: 'sons/garca.mp3', peido: 'sons/peido.mp3', freio: 'sons/freio.mp3', patrao: 'sons/patrao.mp3', passos: 'sons/touro_passos.mp3', touroBravo: 'sons/touro_bravo.mp3', mugido: 'sons/touro_mugido.mp3', bizarro: 'sons/touro_bizarro.mp3' }, efBuf = {}, efRaw = {};
+const EFEITOS = { garca: 'sons/garca.mp3', peido: 'sons/peido.mp3', freio: 'sons/freio.mp3', patrao: 'sons/patrao.mp3', passos: 'sons/touro_passos.mp3', touroBravo: 'sons/touro_bravo.mp3', mugido: 'sons/touro_mugido.mp3', bizarro: 'sons/touro_bizarro.mp3', grito: 'sons/touro_grito.mp3', subindo: 'sons/touro_subindo.mp3', caindo: 'sons/touro_caindo.mp3', impacto: 'sons/touro_impacto.mp3' }, efBuf = {}, efRaw = {};
 for (const [k, u] of Object.entries(EFEITOS)) efRaw[k] = fetch(u).then(r => r.arrayBuffer()).catch(() => null); // já baixa os sons no começo
 let temVoz = true, somDaFala = true; // temVoz: esta tela é a que fala (o servidor escolhe uma só)
+const efTocando = {};
+function paraEfeito(nome, fade = .15) { const e = efTocando[nome]; if (!e) return; try { e.g.gain.setTargetAtTime(0, actx.currentTime, fade / 3); e.src.stop(actx.currentTime + fade); } catch { } delete efTocando[nome]; }
 async function efeito(nome, vol = 1) {
   if (!somDaFala) return;
   try {
@@ -497,7 +499,7 @@ async function efeito(nome, vol = 1) {
       const src = actx.createBufferSource(); src.buffer = await efBuf[nome];
       const g = actx.createGain(); g.gain.value = Math.min(2.5, GANHO * .75) * vol; src.connect(g); g.connect(actx.destination);
       const fim = new Promise(r => { src.onended = r; setTimeout(r, (src.buffer.duration + .5) * 1000); });
-      src.start(); return fim;
+      efTocando[nome] = { src, g }; src.start(); return fim;
     }
   } catch (e) { relata('efeito ' + nome + ' falhou: ' + e.message); }
   try { const a = new Audio(EFEITOS[nome]); a.volume = Math.min(1, vol); await a.play(); return new Promise(r => { a.onended = r; a.onerror = r; setTimeout(r, 8000); }); } catch { }
@@ -1142,10 +1144,10 @@ async function eventoTouro(f) {
   setTimeout(() => { const yF = Math.atan2(F.x, F.z); anima((dt) => { if (cenaTouro !== c) return false; tio.yaw = lerpAng(tio.yaw, yF, Math.min(1, dt * 6)); if (Math.abs(tio.yaw - yF) < .02) return false; }); }, 1400);
   await corre(ini, atras, 11, (k) => { T.chifrada = k > .9 ? -(k - .9) * 10 : 0; });
   // 4) chifrada de baixo pra cima: o tio voa e sai pelo alto da tela
-  efeito('mugido', 1); batida();
+  efeito('mugido', .8); batida();
+  const tGrito = performance.now(); const gritando = efeito('grito', 1.1); efeito('subindo', .9); // AAAAHHH + efeito de desenho subindo
   let ch = 0; anima((dt) => { ch += dt; T.chifrada = ch < .18 ? -1 + ch / .18 * 2.2 : Math.max(0, 1.2 - (ch - .18) * 3); if (ch > .8) { T.chifrada = 0; return false; } });
   trocar(tio.acts.debatendo ? 'debatendo' : 'flutuar', .1);
-  tocaAudio(f.audio3 && null);
   const H = new THREE.Vector3(0, .95, 0);
   const q0 = base.clone(); q0.y = base.y + .95;
   await new Promise(res => { let t = 0; anima((dt) => { t += dt; const p = q0.clone().addScaledVector(F, t * 2.2); p.y += t * 13 - t * t * 1.5;
@@ -1164,9 +1166,14 @@ async function eventoTouro(f) {
     for (const n of c.nuvens) { n.position.y -= dt * 7; if (n.position.y < ceu.y - 20) n.position.y += 45; } // as nuvens "descem": ele está subindo
     const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-F.x, -F.z) + Math.sin(giro * 1.3) * .5).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.sin(giro * 2.1) * .35));
     const p = ceu.clone(); p.y += 1.0 + Math.sin(giro * 2.5) * .15; tio.carregado = { pos: p.sub(H.clone().applyQuaternion(q)), quat: q }; });
-  await espera(.5);
+  await Promise.race([gritando, espera(3.2)]); await espera(.15); // ainda gritando lá no alto antes de falar
   await falarAudio(f.resposta2 || 'Pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!', f.audio2);
-  noAr = false; for (const n of c.nuvens) scene.remove(n); c.nuvens = [];
+  // começa a cair: as nuvens passam a subir, com o som de queda
+  noAr = false; efeito('caindo', 1);
+  await new Promise(res => { let t = 0; anima((dt) => { t += dt; for (const n of c.nuvens) n.position.y += dt * (8 + t * 14);
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-F.x, -F.z)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2 * Math.min(1, t)));
+    const p = ceu.clone(); p.y += 1 - t * t * 3; tio.carregado = { pos: p.sub(H.clone().applyQuaternion(q)), quat: q }; if (t > 1.3) { res(); return false; } }); });
+  for (const n of c.nuvens) scene.remove(n); c.nuvens = [];
   // 6) volta pra rua: cai de cara no chão, todo quebrado; o touro vai embora com a pessoa dando tchau
   tio.planoEvento = { cam: base.clone().addScaledVector(F, 5.6).addScaledVector(r, .9).setY(base.y + 2.1), olha: base.clone().addScaledVector(F, -2).setY(base.y + .7), corte: true };
   const saiDe = base.clone().addScaledVector(F, -7).addScaledVector(r, -2.6); saiDe.y = ini.y;
@@ -1177,10 +1184,11 @@ async function eventoTouro(f) {
   const yawCai = Math.atan2(F.x, F.z);
   const qCai = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yawCai).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
   trocar('flutuar', .1);
-  await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / .55); const p = chao.clone(); p.y += (1 - k * k) * 9;
+  await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / .9); const p = chao.clone(); p.y += (1 - k * k) * 14;
     tio.carregado = { pos: p.sub(H.clone().applyQuaternion(qCai)), quat: qCai }; if (k >= 1) { res(); return false; } }); });
-  batida(); tocaAudio(f.audio3);
+  paraEfeito('caindo', .1); efeito('impacto', 1.2);
   for (let k = 0; k < 14; k++) poeira(c, chao, .9);
+  setTimeout(() => tocaAudio(f.audio3), 1100); // geme depois do tombo
   tio.carregado = null; tio.yaw = yawCai; tio.pos.copy(chao).setY(base.y);
   if (tio.acts.levantando) {
     tio.acts.levantando.timeScale = 1.4; trocar('levantando', .3);
