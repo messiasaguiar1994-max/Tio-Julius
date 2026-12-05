@@ -1099,7 +1099,7 @@ async function eventoTouro(f) {
   let fw = new THREE.Vector3(Math.sin(tio.yaw), 0, Math.cos(tio.yaw)); const ax = new THREE.Vector3(-r.z, 0, r.x); if (fw.dot(ax) < 0) ax.negate(); const F = ax;
   tio.estado = 'evento'; tio.cenaLivre = true; trocar('bravo', .4);
   const base = tio.pos.clone();
-  const c = cenaTouro = { poeiras: [], nuvens: [] };
+  const c = cenaTouro = { poeiras: [], nuvens: [], lento: 1 };
   // câmera parada na frente do tio, olhando para trás dele (de onde o touro vem)
   tio.planoEvento = { cam: base.clone().addScaledVector(F, 5.2).addScaledVector(r, .9).setY(base.y + 1.9), olha: base.clone().addScaledVector(F, -6).setY(base.y + 1.1), corte: true };
   const touro = c.touro = criaTouro(); const T = touro.userData;
@@ -1109,7 +1109,7 @@ async function eventoTouro(f) {
   // a cada quadro: anima o touro, encaixa a pessoa no lombo, pernas abertas, mãos na "rédea" (ou dando tchau), foto e @
   anima((dt) => {
     if (cenaTouro !== c) return false;
-    T.mixer.update(dt);
+    T.mixer.update(dt * c.lento); mont.pe.mixer.timeScale = c.lento;
     // chifrada: abaixa a cabeça e joga pra cima
     if (T.pescoco.length) { const a = T.chifrada; for (const b of T.pescoco) b.rotation.x += a * .5; }
     touro.updateMatrixWorld(true);
@@ -1138,10 +1138,10 @@ async function eventoTouro(f) {
     mont.rot.style.display = vis ? 'flex' : 'none';
     if (vis) mont.rot.style.transform = `translate(${Math.round((pr.x * .5 + .5) * SW)}px, ${Math.round((-pr.y * .5 + .5) * SH)}px) translate(-50%, -100%)`;
     // poeira
-    for (let i = c.poeiras.length - 1; i >= 0; i--) { const p = c.poeiras[i]; p.t += dt; const k = p.t / p.vida; p.m.scale.setScalar(p.s0 * (1 + k * 3)); p.m.material.opacity = .6 * (1 - k); p.m.position.y += dt * .4; if (k >= 1) { scene.remove(p.m); c.poeiras.splice(i, 1); } }
+    for (let i = c.poeiras.length - 1; i >= 0; i--) { const p = c.poeiras[i]; p.t += dt * c.lento; const k = p.t / p.vida; p.m.scale.setScalar(p.s0 * (1 + k * 3)); p.m.material.opacity = .6 * (1 - k); p.m.position.y += dt * .4; if (k >= 1) { scene.remove(p.m); c.poeiras.splice(i, 1); } }
   });
   const corre = (de, ate, vel, cada) => new Promise(res => { const d = de.distanceTo(ate), dir = ate.clone().sub(de).normalize(); touro.rotation.y = Math.atan2(dir.x, dir.z); let s = 0, acc = 0;
-    anima((dt) => { if (cenaTouro !== c) { res(); return false; } s = Math.min(d, s + vel * dt); touro.position.copy(de).addScaledVector(dir, s); acc += dt; if (acc > .06) { acc = 0; poeira(c, touro.position, 1); } if (cada) cada(s / d); if (s >= d) { res(); return false; } }); });
+    anima((dt) => { if (cenaTouro !== c) { res(); return false; } s = Math.min(d, s + vel * dt * c.lento); touro.position.copy(de).addScaledVector(dir, s); acc += dt; if (acc > .06) { acc = 0; poeira(c, touro.position, 1); } if (cada) cada(s / d); if (s >= d) { res(); return false; } }); });
   // 1) passos e mugido lá longe; o tio para e olha pra trás
   efeito('passos', .5); efeito('passos', .5);
   const yaw0 = tio.yaw, yawOlha = Math.atan2(-F.x + r.x * .6, -F.z + r.z * .6);
@@ -1158,6 +1158,16 @@ async function eventoTouro(f) {
   setTimeout(() => { nuvem = false; }, 900);
   // o tio vira pra frente tentando fugir
   setTimeout(() => { const yF = Math.atan2(F.x, F.z); anima((dt) => { if (cenaTouro !== c) return false; tio.yaw = lerpAng(tio.yaw, yF, Math.min(1, dt * 6)); if (Math.abs(tio.yaw - yF) < .02) return false; }); }, 1400);
+  // câmera lenta dramática: a câmera foca no touro saindo da poeira com a pessoa montada (2 s)
+  const planoTio = tio.planoEvento;
+  c.lento = .18;
+  const close = { cam: new THREE.Vector3(), olha: new THREE.Vector3(), corte: true };
+  let foco = true;
+  anima(() => { if (!foco || cenaTouro !== c) return false;
+    close.cam.copy(touro.position).addScaledVector(F, 4.2).addScaledVector(r, 1.6); close.cam.y = touro.position.y + 1.9;
+    close.olha.copy(mont.cab.position); close.olha.y -= .35;
+    close.corte = true; tio.planoEvento = close; });
+  setTimeout(() => { foco = false; c.lento = 1; planoTio.corte = true; tio.planoEvento = planoTio; efeito('touroBravo', 1); }, 2000);
   await corre(ini, atras, 11, (k) => { T.chifrada = k > .9 ? -(k - .9) * 10 : 0; });
   // 4) chifrada de baixo pra cima: o tio voa e sai pelo alto da tela
   efeito('mugido', .8); batida();
