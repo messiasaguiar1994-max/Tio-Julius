@@ -465,7 +465,9 @@ function posicionaBalao() {
   x = Math.max(bw / 2 + 8, Math.min(SW - bw / 2 - 8, x));
   y = Math.max(bh + SH * .07, Math.min(SH * .6, y));
   const card = document.getElementById('cardapio'); // não cobre a placa de presentes
-  if (card && card.offsetParent) { const cb = card.offsetTop + card.offsetHeight + 6, cx0 = card.offsetLeft; if (x + bw / 2 > cx0 && y - bh < cb) y = Math.min(SH * .6, cb + bh); }
+  if (card && card.offsetParent) { const cb = card.offsetTop + card.offsetHeight + 8, cx0 = card.offsetLeft - 8;
+    if (x + bw / 2 > cx0 && y - bh < cb) { // encostaria nos presentes: primeiro tenta ir pro lado esquerdo, senão desce
+      if (cx0 - bw >= 8) x = cx0 - bw / 2; else y = Math.min(SH * .6, cb + bh); } }
   if (cenaTouro) { x = bw / 2 + 6; y = bh + SH * .095; } // cena do touro: balão no canto de cima à esquerda (não tampa a pessoa montada)
   x = Math.round(x - bw / 2); y = Math.round(y - bh);
   if (x !== bx || y !== by) { bx = x; by = y; balao.style.transform = `translate(${x}px, ${y}px)`; }
@@ -608,8 +610,8 @@ export function receberFala(f) { if (f.id) { if (falasVistas.has(f.id)) return; 
   // presente passa na frente das falas que ainda não tocaram: na frente de presentes mais baratos;
   // e se for grande (5 moedas ou mais, ou com evento), na frente também dos comentários — no máximo a fala que já está tocando vem antes
   if (f.tipo === 'presente' && (f.valor || f.evento)) {
-    // só passa na frente de presentes mais baratos (a vez dos comentários quem decide é o servidor: 3 presentes, 1 comentário)
-    const i = fila.findIndex(x => x.tipo === 'presente' && !x.evento && (x.valor || 0) < (f.valor || 0));
+    // presente com cena fura a fila de tudo; os outros só passam na frente de presentes mais baratos (a vez dos comentários quem decide é o servidor)
+    const i = f.evento ? fila.findIndex(x => !(x.tipo === 'presente' && x.evento)) : fila.findIndex(x => x.tipo === 'presente' && !x.evento && (x.valor || 0) < (f.valor || 0));
     if (i >= 0) { fila.splice(i, 0, f); tocarProxima(); return; }
   }
   fila.push(f); tocarProxima(); }

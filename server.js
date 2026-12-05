@@ -652,7 +652,10 @@ const ehPrioridade = (i) => i.tipo === 'presente' || i.vip;
 function proximoDaFila() {
   // no máximo 3 de prioridade seguidos (agradecimento de presente ou comentário 👑); depois 1 comentário normal, se tiver
   let k = 0;
-  // regra fixa: 3 presentes (ou 👑) e depois 1 comentário normal, se tiver alguém esperando — vale para qualquer presente
+  // presente que chama cena (garça, patrão, touro, humilhação) fura a fila de tudo
+  const ev = sessao.fila.findIndex(i => i.tipo === 'presente' && i.evento);
+  if (ev >= 0) return sessao.fila.splice(ev, 1)[0];
+  // os outros presentes (rosa etc.): no máximo 3 seguidos, depois 1 comentário normal, se tiver alguém esperando
   if (sessao.seguidasPrior >= PRIORIDADE_SEGUIDAS) {
     const n = sessao.fila.findIndex(i => !ehPrioridade(i));
     if (n >= 0) k = n;
@@ -755,7 +758,7 @@ async function processa() {
     if (it.tipo === 'comentario') { sessao.respondidos.set(it.nome, Date.now()); if (sessao.respondidos.size > 300) sessao.respondidos.clear(); }
     if (it.historia) { sessao.historiasContadas.push(resposta.slice(0, 140)); if (sessao.historiasContadas.length > 6) sessao.historiasContadas.shift(); }
     if (it.tipo === 'presente') { sessao.presentes.push(resposta); if (sessao.presentes.length > 10) sessao.presentes.shift(); }
-    console.log('Fala enviada:', it.nome, '|', resposta.slice(0, 60), '| voz:', qual, '| telas abertas:', io.engine.clientsCount);
+    console.log('Fala enviada:', '[' + (it.evento ? 'cena ' + it.evento : it.tipo === 'presente' ? 'presente ' + (it.valor || 0) : it.vip ? 'comentário 👑' : it.tipo) + ']', it.nome, '|', resposta.slice(0, 60), '| voz:', qual, '| telas abertas:', io.engine.clientsCount);
     io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : (it.tipo === 'presente' ? '🎁 ' + it.texto : ''), resposta, audio, tipo: it.tipo, evento: it.evento || null, resposta2, audio2, audio3, resposta3, audio4, turma: it.evento === 'bairro' ? sessao.turma : undefined });
   } catch (e) { console.log('Erro na fala:', e.message); }
   sessao.ocupado = false;
