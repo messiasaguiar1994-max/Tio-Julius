@@ -1247,8 +1247,7 @@ async function eventoTouro(f) {
   const fl = tio.acts.flutuar; if (fl) { fl.time = .35; fl.timeScale = 0; } // fica estirado, parado
   await espera(.8);
   if (f.audio3) { tocaAudio(f.audio3); await espera(2.2); } // "aiii... minhas costas..."
-  if (f.resposta3) { bResp.textContent = ''; await falarAudio(f.resposta3, f.audio4); }
-  await espera(.5);
+  await espera(.4);
   // do chão para a pose de levantar (de joelhos), sem pulo
   { const lv0 = tio.acts.levantando, qEm = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yawCai), pEm = tio.pos.clone();
     if (lv0) { lv0.timeScale = 0; lv0.time = 0; trocar('levantando', .5); }
@@ -1256,12 +1255,14 @@ async function eventoTouro(f) {
       tio.carregado = { pos: deitado.pos.clone().lerp(pEm, k), quat: deitado.quat.clone().slerp(qEm, k) }; if (k >= 1) { res(); return false; } }); });
     tio.carregado = null; if (fl) fl.timeScale = 1; }
   if (tio.acts.levantando) {
-    tio.acts.levantando.timeScale = 1.4;
+    tio.acts.levantando.timeScale = .75; // levanta devagar, com dificuldade
     const lv = tio.acts.levantando, Dl = lv.getClip().duration;
-    await new Promise(res => { let t = 0; anima((dt) => { t += dt; if (lv.time >= Dl - .3 || t > 12) { res(); return false; } }); });
+    await new Promise(res => { let t = 0; anima((dt) => { t += dt; if (lv.time >= Dl - .3 || t > 16) { res(); return false; } }); });
   } else await espera(2);
-  // 7) bate a poeira e volta a andar
-  trocar('bravo', .3); await espera(1.2);
+  // 7) já de pé, ainda dolorido, reclama com quem montou o touro
+  trocar('bravo', .3); await espera(.4);
+  if (f.resposta3) { bResp.textContent = ''; await falarAudio(f.resposta3, f.audio4); }
+  await espera(.8);
   fimTouro(); tio.planoEvento = null;
   saiEvento();
 }
