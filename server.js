@@ -464,7 +464,7 @@ async function gritoAudio(lista = GRITOS) {
 // 30+: touro dá uma chifrada no tio (a pessoa vem montada nele)
 function eventoDoPresente(moedas) { return moedas >= 30 ? 'touro' : moedas >= 10 ? 'patrao' : moedas >= 5 ? 'garca' : null; }
 // cada efeito especial só vem com o SEU presente (pelo nome); qualquer outro presente, de qualquer valor, é agradecimento normal
-const EVENTO_DO_PRESENTE = [[/finger\s*heart|cora[çc][aã]o com os dedos/i, 'garca'], [/tiny\s*din[oy]|mini\s*din[oy]/i, 'patrao'], [/capybara|capivara/i, 'touro'], [/over\s*react/i, 'diva']];
+const EVENTO_DO_PRESENTE = [[/finger\s*heart|cora[çc][aã]o com os dedos/i, 'garca'], [/tiny\s*din[oy]|mini\s*din[oy]/i, 'patrao'], [/capybara|capivara/i, 'touro'], [/shamrock|trevo/i, 'diva']];
 function eventoPorNome(nome) { for (const [re, ev] of EVENTO_DO_PRESENTE) if (re.test(nome || '')) return ev; return null; }
 const TURMA_MAX = 10;
 function pedidoEvento(n, it) {
@@ -949,7 +949,7 @@ io.on('connection', (s) => {
     s.data.ultTeste = Date.now();
     try {
       let nome = ev === 'bairro' ? 'morador_' + Math.floor(Math.random() * 900 + 100) : 'teste_' + ev;
-      const texto = ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : ev === 'diva' ? 'Overreact' : 'Capybara';
+      const texto = ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : ev === 'diva' ? 'Shamrock' : 'Capybara';
       if (ev === 'diva') nome = 'Joao_' + Math.floor(Math.random() * 900 + 100);
       if (ev === 'touro') nome = 'Maria_' + Math.floor(Math.random() * 900 + 100);
       const it = { tipo: 'presente', nome, foto: '', texto, qtd: 1, tamanho: 'pequeno', evento: ev };

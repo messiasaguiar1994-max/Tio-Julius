@@ -90,7 +90,7 @@ new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
   let armScale = 1; root.traverse(o => { if (o.name === 'Armature') armScale = o.scale.x; });
   for (const clip of g.animations) {
     // andar no lugar: o quadril anda para a frente no eixo 1 (e de lado no 0) — trava os dois e deixa só o sobe-e-desce (eixo 2)
-    if (/^(andar|virar|cambalhota|saltando|levantando)/.test(clip.name)) for (const tr of clip.tracks) if (/Hips\.position$/.test(tr.name)) {
+    if (/^(andar|virar|cambalhota|saltando|levantando|cancan|silly)/.test(clip.name)) for (const tr of clip.tracks) if (/Hips\.position$/.test(tr.name)) {
       const v = tr.values, n = v.length;
       if (clip.name === 'andar') tio.passo = Math.abs(v[n - 2] - v[1]) * armScale * s / clip.duration; // metros por segundo dos pés
       for (let k = 0; k < n; k += 3) { v[k] = v[0]; v[k + 1] = v[1]; }
@@ -1265,13 +1265,19 @@ async function eventoDiva(f) {
   vesteDiva(true);
   await gira(y0 + Math.PI, y0 + Math.PI * 2, .6);
   tio.yaw = y0;
-  trocar(tio.acts.danca2 ? 'danca2' : 'danca1', .3); // dancinha de discoteca
+  // ~10 s de dança: cancan e depois a dança maluca (falando por cima)
+  const passo1 = tio.acts.cancan ? 'cancan' : 'danca1', passo2 = tio.acts.silly ? 'silly' : 'danca2';
+  trocar(passo1, .3);
   const baixa = (v) => { const e = efTocando.survive; if (e) e.g.gain.setTargetAtTime(Math.min(2.5, GANHO * .75) * v, actx.currentTime, .15); };
-  await espera(1.2);
+  const fim = performance.now() + 10000;
+  await espera(.6);
   baixa(.45); await falarAudio(f.resposta, f.audio); baixa(1.1);
-  await espera(2.5);
+  const d1 = tio.acts[passo1].getClip().duration;
+  while (tio.acts[passo1].time < d1 - .4 && performance.now() < fim - 5500) await espera(.1);
+  trocar(passo2, .35);
   if (f.resposta2) { bResp.textContent = ''; baixa(.45); await falarAudio(f.resposta2, f.audio2); baixa(1.1); }
-  await Promise.race([musica, espera(14)]);
+  while (performance.now() < fim) await espera(.1);
+  await Promise.race([musica, espera(1.2)]);
   // acabou: vira de costas e volta de macacão
   trocar('bravo', .3);
   await gira(y0, y0 + Math.PI, .5);
@@ -1757,7 +1763,7 @@ function botoesTeste() {
   };
   bt('🦢 Garça', pede('garca', () => receberFalaJa({ nome: 'teste_garca', foto: '', pergunta: '🎁 Finger Heart', resposta: 'Ah, como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda!', tipo: 'presente', evento: 'garca' })));
   bt('🚚 Patrão', pede('patrao', () => receberFalaJa({ nome: 'teste_patrao', foto: '', pergunta: '🎁 Mini Dino', resposta: 'Não acredito que você chamou meu patrão! Eu não tenho paz!', resposta2: 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!', tipo: 'presente', evento: 'patrao' })));
-  bt('💃 Overreact', pede('diva', () => receberFalaJa({ nome: 'Joao', foto: '', pergunta: '🎁 teste', resposta: 'Joao! Que vergonha! Meus vizinhos tão tudo vendo isso!', resposta2: 'Essa peruca nem é minha! Se rasgar, quem paga é você!', tipo: 'presente', evento: 'diva' })));
+  bt('☘️ Humilhação', pede('diva', () => receberFalaJa({ nome: 'Joao', foto: '', pergunta: '🎁 teste', resposta: 'Joao! Que vergonha! Meus vizinhos tão tudo vendo isso!', resposta2: 'Essa peruca nem é minha! Se rasgar, quem paga é você!', tipo: 'presente', evento: 'diva' })));
   bt('🐂 Touro', pede('touro', () => receberFalaJa({ nome: 'Maria', arroba: 'maria_teste', foto: '', pergunta: '🎁 teste', resposta: 'Meu Deus, o que é aquilo? Logo hoje!', resposta2: 'Maria, pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!', tipo: 'presente', evento: 'touro' })));
   bt('🐹 Entrar no bairro', pede('bairro', () => { nTeste++; const lista = turma.map(m => ({ nome: m.nome, foto: m.foto, arroba: m.arroba, troca: m.troca })); lista.push({ nome: 'morador_' + nTeste, foto: '', arroba: 'morador_' + nTeste }); while (lista.length > 10) lista.shift(); sincronizaTurma(lista); }));
   const ultimo = () => turma[turma.length - 1]?.nome;
