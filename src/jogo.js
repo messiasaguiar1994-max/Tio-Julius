@@ -476,7 +476,23 @@ const fila = []; let tocando = false;
 const audioEl = new Audio(); let actx = null;
 audioEl.crossOrigin = 'anonymous';
 // amplificador da voz: ?volume=2 (padrão) — 1 = normal, 3 = bem alto
-const GANHO = Math.max(.2, Math.min(5, parseFloat(qs.get('volume') || '2.2')));
+const GANHO = Math.max(.2, Math.min(5, parseFloat(qs.get('volume') || '2.8')));
+// todos os sons passam por um limitador no fim: nada estoura, por mais que se somem
+let mestre = null;
+function saida() {
+  if (mestre && mestre.context === actx) return mestre;
+  const lim = actx.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 2; lim.ratio.value = 20; lim.attack.value = .001; lim.release.value = .12;
+  lim.connect(actx.destination); return (mestre = lim);
+}
+// nível de cada som: mede o volume médio e acerta o ganho para todos ficarem no mesmo nível (a voz fica uns dB acima)
+const NIVEL_ALVO = -19; // dB médios dos efeitos (a voz fica perto de -16)
+function ganhoNormal(buf) {
+  if (buf.__g) return buf.__g;
+  const d = buf.getChannelData(0), W = Math.max(1, Math.floor(buf.sampleRate * .4)); let soma = 0, n = 0;
+  for (let i = 0; i + W <= d.length; i += W) { let e = 0; for (let j = i; j < i + W; j += 4) e += d[j] * d[j]; e /= W / 4; if (e > 3e-5) { soma += e; n++; } }
+  const rms = n ? 10 * Math.log10(soma / n) : -20;
+  return (buf.__g = Math.min(4, Math.pow(10, (NIVEL_ALVO - rms) / 20)));
+}
 let amplificado = false;
 async function amplifica() {
   if (amplificado) return;
@@ -488,8 +504,8 @@ async function amplifica() {
     const src = actx.createMediaElementSource(audioEl);
     const g = actx.createGain(); g.gain.value = GANHO;
     const comp = actx.createDynamicsCompressor(); // segura os picos para não estourar
-    comp.threshold.value = -10; comp.knee.value = 6; comp.ratio.value = 8; comp.attack.value = .003; comp.release.value = .15;
-    src.connect(g); g.connect(comp); comp.connect(actx.destination);
+    comp.threshold.value = -16; comp.knee.value = 6; comp.ratio.value = 5; comp.attack.value = .003; comp.release.value = .2;
+    src.connect(g); g.connect(comp); comp.connect(saida());
   } catch (e) { relata('amplificador falhou: ' + e.message); }
 }
 // efeitos sonoros curtos (garça chegando, peido) — tocados pelo Web Audio, com o mesmo volume da voz
@@ -506,9 +522,10 @@ async function efeito(nome, vol = 1) {
     if (actx.state === 'running') {
       if (!efBuf[nome]) { const raw = await efRaw[nome]; efBuf[nome] = actx.decodeAudioData(raw ? raw.slice(0) : await (await fetch(EFEITOS[nome])).arrayBuffer()); }
       const src = actx.createBufferSource(); src.buffer = await efBuf[nome];
-      const g = actx.createGain(); g.gain.value = Math.min(2.5, GANHO * .75) * vol; src.connect(g); g.connect(actx.destination);
+      const base = ganhoNormal(src.buffer) * vol;
+      const g = actx.createGain(); g.gain.value = base; src.connect(g); g.connect(saida());
       const fim = new Promise(r => { src.onended = r; setTimeout(r, (src.buffer.duration + .5) * 1000); });
-      efTocando[nome] = { src, g }; src.start(); return fim;
+      efTocando[nome] = { src, g, base }; src.start(); return fim;
     }
   } catch (e) { relata('efeito ' + nome + ' falhou: ' + e.message); }
   try { const a = new Audio(EFEITOS[nome]); a.volume = Math.min(1, vol); await a.play(); return new Promise(r => { a.onended = r; a.onerror = r; setTimeout(r, 8000); }); } catch { }
@@ -520,14 +537,24 @@ function batida() { // pancada seca (tio batendo dentro do caminhão)
     const n = actx.createBuffer(1, actx.sampleRate * .35, actx.sampleRate), d = n.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
     const ns = actx.createBufferSource(); ns.buffer = n; const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700;
-    const gn = actx.createGain(); gn.gain.value = Math.min(2.5, GANHO) * .9; ns.connect(lp); lp.connect(gn); gn.connect(actx.destination); ns.start(t0);
+    const gn = actx.createGain(); gn.gain.value = 1.1; ns.connect(lp); lp.connect(gn); gn.connect(saida()); ns.start(t0);
     const o = actx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(110, t0); o.frequency.exponentialRampToValueAtTime(40, t0 + .3);
-    const go = actx.createGain(); go.gain.setValueAtTime(Math.min(2.5, GANHO) * .9, t0); go.gain.exponentialRampToValueAtTime(.001, t0 + .35); o.connect(go); go.connect(actx.destination); o.start(t0); o.stop(t0 + .4);
+    const go = actx.createGain(); go.gain.setValueAtTime(1.1, t0); go.gain.exponentialRampToValueAtTime(.001, t0 + .35); o.connect(go); go.connect(saida()); o.start(t0); o.stop(t0 + .4);
   } catch { }
 }
 function tocaAudio(url) { // toca um áudio do servidor (ex.: o grito) sem mexer no balão
   if (!url || !somDaFala) return;
-  try { const a = new Audio(url); a.volume = 1; a.play().catch(() => { }); } catch { }
+  (async () => {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state !== 'running') { try { await Promise.race([actx.resume(), new Promise(r => setTimeout(r, 300))]); } catch { } }
+      if (actx.state === 'running') {
+        const ab = await actx.decodeAudioData(await (await fetch(url)).arrayBuffer());
+        const src = actx.createBufferSource(); src.buffer = ab; const g = actx.createGain(); g.gain.value = ganhoNormal(ab) * 1.15; src.connect(g); g.connect(saida()); src.start(); return;
+      }
+    } catch { }
+    try { const a = new Audio(url); a.volume = 1; a.play().catch(() => { }); } catch { }
+  })();
 }
 function relata(t) { console.warn(t); try { window.__sock && window.__sock.emit('log', t); } catch { } }
 async function falarAudio(texto, audioUrl) {
@@ -554,7 +581,7 @@ async function falarAudio(texto, audioUrl) {
         if (actx.state !== 'running') await actx.resume();
         const buf = await (await fetch(audioUrl)).arrayBuffer();
         const ab = await actx.decodeAudioData(buf);
-        const src = actx.createBufferSource(); src.buffer = ab; const g2 = actx.createGain(); g2.gain.value = GANHO; src.connect(g2); g2.connect(actx.destination);
+        const src = actx.createBufferSource(); src.buffer = ab; const g2 = actx.createGain(); g2.gain.value = GANHO; src.connect(g2); g2.connect(saida());
         src.onended = () => fim(); src.start(); tocou = true; dur = ab.duration;
         relata('áudio tocado pelo 2º jeito (Web Audio), estado: ' + actx.state);
       } catch (e) { relata('áudio 2 falhou: ' + (e && (e.name + ' ' + e.message))); }
@@ -1135,9 +1162,10 @@ async function eventoTouro(f) {
   // a cada quadro: anima o touro, encaixa a pessoa no lombo, pernas abertas, mãos na "rédea" (ou dando tchau), foto e @
   anima((dt) => {
     if (cenaTouro !== c) return false;
+    if (T.pescocoBase) T.pescoco.forEach((b, i) => b.quaternion.copy(T.pescocoBase[i])); // desfaz a chifrada do quadro anterior
     T.mixer.update(dt * c.lento); mont.pe.mixer.timeScale = c.lento;
-    // chifrada: abaixa a cabeça e joga pra cima
-    if (T.pescoco.length) { const a = T.chifrada; for (const b of T.pescoco) b.rotation.x += a * .5; }
+    // chifrada: abaixa a cabeça e joga pra cima (sem acumular)
+    if (T.pescoco.length) { T.pescocoBase = T.pescoco.map(b => b.quaternion.clone()); const a = T.chifrada; for (const b of T.pescoco) b.rotateX(a * .5); }
     touro.updateMatrixWorld(true);
     const lombo = T.lombo ? T.lombo.getWorldPosition(new THREE.Vector3()) : touro.position.clone().setY(1.3);
     mont.holder.position.set(lombo.x, lombo.y + .32 - mont.yQ, lombo.z); mont.holder.rotation.y = touro.rotation.y;
@@ -1400,7 +1428,7 @@ async function eventoDiva(f) {
   const pool = ['cancan', 'silly', 'salsa', 'maraschino', 'salsa2'].filter(n => tio.acts[n]);
   for (let i = pool.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [pool[i], pool[k]] = [pool[k], pool[i]]; }
   if (!pool.length) pool.push('danca1', 'danca2');
-  const baixa = (v) => { const e = efTocando.survive; if (e) e.g.gain.setTargetAtTime(Math.min(2.5, GANHO * .75) * v, actx.currentTime, .15); };
+  const baixa = (v) => { const e = efTocando.survive; if (e) e.g.gain.setTargetAtTime(e.base / 1.1 * v, actx.currentTime, .15); };
   baixa(.85);
   const fim = t0 + 19000; // a música segue tocando até ele sair do personagem
   let np = 0; const proxPasso = () => { trocar(pool[np++ % pool.length], .35); };
@@ -1409,9 +1437,9 @@ async function eventoDiva(f) {
   let dancando = true;
   anima(() => { if (!divaAtiva || !dancando) return false; if (performance.now() > trocaEm) { proxPasso(); trocaEm = performance.now() + 4200; } });
   await espera(.5);
-  baixa(.22); await falarAudio(f.resposta, f.audio); baixa(.85);
+  baixa(.45); await falarAudio(f.resposta, f.audio); baixa(.85);
   await espera(1.2);
-  if (f.resposta2) { bResp.textContent = ''; baixa(.22); await falarAudio(f.resposta2, f.audio2); baixa(.85); }
+  if (f.resposta2) { bResp.textContent = ''; baixa(.45); await falarAudio(f.resposta2, f.audio2); baixa(.85); }
   while (performance.now() < fim) await espera(.1);
   dancando = false;
   await espera(.3);
@@ -1773,10 +1801,12 @@ function loop() {
     }
     if (tio.carregado) { tio.obj.position.copy(tio.carregado.pos); tio.obj.quaternion.copy(tio.carregado.quat); }
     else { tio.obj.position.copy(tio.pos); tio.obj.rotation.set(0, tio.yaw, 0); }
+    if (tio.cabeca && tio.cabBase) tio.cabeca.quaternion.copy(tio.cabBase); // desfaz o balanço do quadro anterior
     tio.mixer.update(dt);
     seguraNoChao();
-    // cabeça acompanha a fala
-    if (tio.falando && tio.cabeca) { tio.cabeca.rotation.x += Math.sin(now / 160) * .05; tio.cabeca.rotation.y += Math.sin(now / 410) * .06; }
+    // cabeça acompanha a fala (balanço pequeno, sem acumular)
+    if (tio.cabeca) { (tio.cabBase = tio.cabBase || new THREE.Quaternion()).copy(tio.cabeca.quaternion);
+      if (tio.falando) { tio.cabeca.rotateX(Math.sin(now / 160) * .05); tio.cabeca.rotateY(Math.sin(now / 410) * .06); } }
 
     if (tio.estado === 'andar') gravaRastro();
     atualizaAnimadores(dt); atualizaTurma(dt);
