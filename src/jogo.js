@@ -1440,7 +1440,7 @@ setInterval(() => {
   const deveTocar = pronto && temVoz; // toca também no teste (só na tela que tem a voz)
   if (deveTocar && !trilha.tocando) trilhaToca();
   if (!trilha.el) return;
-  const alvo = !deveTocar || divaAtiva ? 0 : tio.falando ? trilhaVol * .3 : trilhaVol; // a fala do tio é o mais importante
+  const alvo = !deveTocar || divaAtiva ? 0 : tio.falando ? trilhaVol * .7 : trilhaVol; // a fala do tio é o mais importante
   trilha.vol += (alvo - trilha.vol) * .25; trilha.el.volume = Math.max(0, Math.min(1, trilha.vol));
 }, 100);
 document.addEventListener('pointerdown', () => { if (!trilha.tocando && trilha.el) trilhaToca(); });
