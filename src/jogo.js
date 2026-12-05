@@ -458,6 +458,7 @@ function posicionaBalao() {
   y = Math.max(bh + SH * .07, Math.min(SH * .6, y));
   const card = document.getElementById('cardapio'); // não cobre a placa de presentes
   if (card && card.offsetParent) { const cb = card.offsetTop + card.offsetHeight + 6, cx0 = card.offsetLeft; if (x + bw / 2 > cx0 && y - bh < cb) y = Math.min(SH * .6, cb + bh); }
+  if (cenaTouro) { x = bw / 2 + 6; y = bh + SH * .095; } // cena do touro: balão no canto de cima à esquerda (não tampa a pessoa montada)
   x = Math.round(x - bw / 2); y = Math.round(y - bh);
   if (x !== bx || y !== by) { bx = x; by = y; balao.style.transform = `translate(${x}px, ${y}px)`; }
 }
@@ -1203,10 +1204,16 @@ async function eventoTouro(f) {
     tio.carregado = { pos: p.sub(H.clone().applyQuaternion(qCai)), quat: qCai }; if (k >= 1) { res(); return false; } }); });
   paraEfeito('caindo', .1); efeito('impacto', 1.2);
   for (let k = 0; k < 14; k++) poeira(c, chao, .9);
-  setTimeout(() => tocaAudio(f.audio3), 1100); // geme depois do tombo
   tio.carregado = null; tio.yaw = yawCai; tio.pos.copy(chao).setY(base.y);
+  // fica caído de cara no chão (primeiro quadro da animação de levantar, parado), gemendo e reclamando
+  const lv0 = tio.acts.levantando;
+  if (lv0) { lv0.timeScale = 0; trocar('levantando', .15); lv0.time = 0; }
+  await espera(.8);
+  if (f.audio3) { tocaAudio(f.audio3); await espera(2.2); } // "aiii... minhas costas..."
+  if (f.resposta3) { bResp.textContent = ''; await falarAudio(f.resposta3, f.audio4); }
+  await espera(.5);
   if (tio.acts.levantando) {
-    tio.acts.levantando.timeScale = 1.4; trocar('levantando', .3);
+    tio.acts.levantando.timeScale = 1.4;
     const lv = tio.acts.levantando, Dl = lv.getClip().duration;
     await new Promise(res => { let t = 0; anima((dt) => { t += dt; if (lv.time >= Dl - .3 || t > 12) { res(); return false; } }); });
   } else await espera(2);
@@ -1671,7 +1678,7 @@ function preaquece() {
   } catch (e) { relata('pré-carga falhou: ' + e.message); }
 }
 const _pq = setInterval(() => { preaquece(); if (preaquecido) clearInterval(_pq); }, 1500);
-window.__criaPatrao = () => criaPatrao(); window.__turma = sincronizaTurma; window.__mAcao = moradorAcao; window.__mFala = moradorFala; window.__mTroca = moradorTroca; window.__touro = () => receberFalaJa({ nome: 'Maria', arroba: 'maria_teste', foto: '', pergunta: '🎁 teste', resposta: 'Meu Deus, o que é aquilo? Logo hoje!', resposta2: 'Maria, pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!', tipo: 'presente', evento: 'touro' }); window.__diva = () => receberFalaJa({ nome: 'Joao', foto: '', pergunta: '🎁 teste', resposta: 'Joao! Que vergonha! Meus vizinhos tão tudo vendo isso!', resposta2: 'Essa peruca nem é minha! Se rasgar, quem paga é você!', tipo: 'presente', evento: 'diva' }); window.__palmas = (v) => { aplaudindo = v; }; window.__suja = (n) => { for (let i = 0; i < n; i++) sujaFarda(); }; window.__manchas = manchas;
+window.__criaPatrao = () => criaPatrao(); window.__turma = sincronizaTurma; window.__mAcao = moradorAcao; window.__mFala = moradorFala; window.__mTroca = moradorTroca; window.__touro = () => receberFalaJa({ nome: 'Maria', arroba: 'maria_teste', foto: '', pergunta: '🎁 teste', resposta: 'Meu Deus, o que é aquilo? Logo hoje!', resposta2: 'Ai! Ui! Maria, pra que isso?! Ai, minha coluna!', resposta3: 'Ai, Maria... nunca mais faz isso comigo, viu?', tipo: 'presente', evento: 'touro' }); window.__diva = () => receberFalaJa({ nome: 'Joao', foto: '', pergunta: '🎁 teste', resposta: 'Joao! Que vergonha! Meus vizinhos tão tudo vendo isso!', resposta2: 'Essa peruca nem é minha! Se rasgar, quem paga é você!', tipo: 'presente', evento: 'diva' }); window.__palmas = (v) => { aplaudindo = v; }; window.__suja = (n) => { for (let i = 0; i < n; i++) sujaFarda(); }; window.__manchas = manchas;
 window.__cabOk = () => turma.map(m => [m.k, m.osCab ? m.osCab.name : null]);
 window.__naEsquina = () => naEsquina(); window.__offs = () => { const off = (v) => { const l = ((v - nodePos(0)) % P + P) % P; return Math.abs(l < P / 2 ? l : l - P); }; const f = (p) => { const a = off(p.x), b = off(p.z); return +(a < 9 && (b >= 9 || a < b) ? a : b).toFixed(2); }; return { tio: f(tio.pos), turma: turma.map(m => f(m.pos)) }; };
 window.__evento = (ev) => receberFala({ nome: 'teste', foto: '', pergunta: '🎁 teste', resposta: ev === 'patrao' ? 'Não acredito que você chamou meu patrão!' : 'Ah, como você faz uma coisa dessas?', resposta2: ev === 'patrao' ? 'Hoje é minha folga!' : null, tipo: 'presente', evento: ev });
@@ -1836,7 +1843,7 @@ function botoesTeste() {
   bt('🦢 Garça', pede('garca', () => receberFalaJa({ nome: 'teste_garca', foto: '', pergunta: '🎁 Finger Heart', resposta: 'Ah, como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda!', tipo: 'presente', evento: 'garca' })));
   bt('🚚 Patrão', pede('patrao', () => receberFalaJa({ nome: 'teste_patrao', foto: '', pergunta: '🎁 Mini Dino', resposta: 'Não acredito que você chamou meu patrão! Eu não tenho paz!', resposta2: 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!', tipo: 'presente', evento: 'patrao' })));
   bt('☘️ Humilhação', pede('diva', () => receberFalaJa({ nome: 'Joao', foto: '', pergunta: '🎁 teste', resposta: 'Joao! Que vergonha! Meus vizinhos tão tudo vendo isso!', resposta2: 'Essa peruca nem é minha! Se rasgar, quem paga é você!', tipo: 'presente', evento: 'diva' })));
-  bt('🐂 Touro', pede('touro', () => receberFalaJa({ nome: 'Maria', arroba: 'maria_teste', foto: '', pergunta: '🎁 teste', resposta: 'Meu Deus, o que é aquilo? Logo hoje!', resposta2: 'Maria, pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!', tipo: 'presente', evento: 'touro' })));
+  bt('🐂 Touro', pede('touro', () => receberFalaJa({ nome: 'Maria', arroba: 'maria_teste', foto: '', pergunta: '🎁 teste', resposta: 'Meu Deus, o que é aquilo? Logo hoje!', resposta2: 'Ai! Ui! Maria, pra que isso?! Ai, minha coluna!', resposta3: 'Ai, Maria... nunca mais faz isso comigo, viu?', tipo: 'presente', evento: 'touro' })));
   bt('🐹 Entrar no bairro', pede('bairro', () => { nTeste++; const lista = turma.map(m => ({ nome: m.nome, foto: m.foto, arroba: m.arroba, troca: m.troca })); lista.push({ nome: 'morador_' + nTeste, foto: '', arroba: 'morador_' + nTeste }); while (lista.length > 10) lista.shift(); sincronizaTurma(lista); }));
   const ultimo = () => turma[turma.length - 1]?.nome;
   const morador = (texto, acao) => () => { const n = ultimo(); if (!n) return; moradorFala(n, texto); if (acao) moradorAcao(n, acao); };
