@@ -104,6 +104,14 @@ new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
   tio.clips = g.animations;
   // caixote de madeira para ele sentar: mede a altura do quadril sentado
   let hips = null; root.traverse(o => { if (o.isBone && /Hips$/.test(o.name)) hips = o; });
+  // ossos que nunca podem entrar no chão (com a folga de cada um até a pele)
+  { const folga = [[/(Left|Right)ToeBase$/, 0], [/(Left|Right)Foot$/, 0], [/(Left|Right)Leg$/, .06], [/(Left|Right)Hand$/, .03], [/Head$/, .13], [/Spine2$/, .11], [/Hips$/, .1]];
+    tio.ossosChao = []; root.traverse(o => { if (!o.isBone) return; const f = folga.find(([re]) => re.test(o.name)); if (f) tio.ossosChao.push({ o, f: f[1], pe: f[1] === 0 }); });
+    // altura dos pés em pé (pose parada): os pés nunca descem abaixo disso
+    const ref = tio.acts.bravo || tio.acts.andar; if (ref) { ref.reset().play(); tio.mixer.update(.1); holder.updateMatrixWorld(true); }
+    const v = new THREE.Vector3(); let m = 9; for (const b of tio.ossosChao) if (b.pe) m = Math.min(m, holder.worldToLocal(b.o.getWorldPosition(v)).y);
+    tio.peChao = m < 9 ? m : 0; if (ref) { ref.stop(); tio.mixer.update(0); }
+    for (const b of tio.ossosChao) if (b.pe) b.f = tio.peChao - .01; }
   if (tio.acts.sentar && hips) {
     tio.acts.sentar.reset().play(); tio.mixer.update(1.2); holder.updateMatrixWorld(true);
     const hp = holder.worldToLocal(hips.getWorldPosition(new THREE.Vector3()));
@@ -1026,12 +1034,19 @@ async function eventoPatraoEntra(gritoUrl) {
     const ini = q1.clone(), fim = q1.clone().addScaledVector(r, .45).addScaledVector(f, .2);
     await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / .45); const qq = ini.clone().lerp(fim, 1 - Math.pow(1 - k, 2)); const qt = quadDe(Math.PI / 2);
       tio.carregado = { pos: qq.clone().sub(H.clone().applyQuaternion(qt)), quat: qt }; if (k >= 1) { res(); return false; } }); });
-    tio.carregado = null; tio.pos.copy(fim).setY(saida.y);
+    tio.pos.copy(fim).setY(saida.y);
+    // do chão para a pose de levantar, sem pular de pé
+    const lv0 = tio.acts.levantando, qd = quadDe(Math.PI / 2), pd = fim.clone().sub(H.clone().applyQuaternion(qd));
+    const qEm = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), tio.yaw), pEm = tio.pos.clone();
+    if (lv0) { lv0.timeScale = 0; lv0.time = 0; trocar('levantando', .45); }
+    await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = suave(Math.min(1, t / .45));
+      tio.carregado = { pos: pd.clone().lerp(pEm, k), quat: qd.clone().slerp(qEm, k) }; if (k >= 1) { res(); return false; } }); });
+    tio.carregado = null;
   }
   // o patrão (já lá dentro) fecha a porta e vai embora enquanto o tio se levanta
   abrePorta(0, .3);
   if (tio.acts.levantando) {
-    tio.acts.levantando.timeScale = 1.6; trocar('levantando', .25);
+    tio.acts.levantando.timeScale = 1.6; if (tio.mixer && tio.acts.levantando.getEffectiveWeight() < .9) trocar('levantando', .25);
     const D = tio.acts.levantando.getClip().duration / 1.6;
     setTimeout(() => { if (tio.caminhao) eventoPatraoVai(); }, 900);
     const lv = tio.acts.levantando, Dl = lv.getClip().duration;
@@ -1039,6 +1054,17 @@ async function eventoPatraoEntra(gritoUrl) {
   } else eventoPatraoVai();
   scene.remove(pat || new THREE.Object3D()); if (tio.caminhao) tio.caminhao.patrao = null;
   tio.yaw = Math.atan2(f.x, f.z); trocar('bravo', .4);
+}
+// nenhuma parte do corpo atravessa o chão: se algum osso desceu abaixo do chão, sobe o corpo todo
+const _vc = new THREE.Vector3();
+function seguraNoChao() {
+  if (!tio.ossosChao || !tio.obj.visible) return;
+  const chao = tio.chaoY != null ? tio.chaoY : tio.pos.y;
+  if (tio.obj.position.y > chao + 3) return; // lá no alto (céu, carregado): nada a fazer
+  tio.obj.updateMatrixWorld(true);
+  let falta = 0;
+  for (const b of tio.ossosChao) { const y = b.o.getWorldPosition(_vc).y; falta = Math.max(falta, chao + b.f - y); }
+  if (falta > .002) { tio.obj.position.y += falta; tio.obj.updateMatrixWorld(true); }
 }
 // =====================================================================
 // ---------------- TOURO: passos, poeira, o touro com a pessoa montada dá uma chifrada e joga o tio no céu
@@ -1214,14 +1240,21 @@ async function eventoTouro(f) {
     tio.carregado = { pos: p.sub(H.clone().applyQuaternion(qCai)), quat: qCai }; if (k >= 1) { res(); return false; } }); });
   paraEfeito('caindo', .1); efeito('impacto', 1.2);
   for (let k = 0; k < 14; k++) poeira(c, chao, .9);
-  tio.carregado = null; tio.yaw = yawCai; tio.pos.copy(chao).setY(base.y);
-  // fica caído de cara no chão (primeiro quadro da animação de levantar, parado), gemendo e reclamando
-  const lv0 = tio.acts.levantando;
-  if (lv0) { lv0.timeScale = 0; trocar('levantando', .15); lv0.time = 0; }
+  tio.yaw = yawCai; tio.pos.copy(chao).setY(base.y);
+  // fica deitado de cara no chão, esticado, gemendo e reclamando
+  const deitado = { pos: chao.clone().sub(H.clone().applyQuaternion(qCai)), quat: qCai.clone() };
+  tio.carregado = deitado;
+  const fl = tio.acts.flutuar; if (fl) { fl.time = .35; fl.timeScale = 0; } // fica estirado, parado
   await espera(.8);
   if (f.audio3) { tocaAudio(f.audio3); await espera(2.2); } // "aiii... minhas costas..."
   if (f.resposta3) { bResp.textContent = ''; await falarAudio(f.resposta3, f.audio4); }
   await espera(.5);
+  // do chão para a pose de levantar (de joelhos), sem pulo
+  { const lv0 = tio.acts.levantando, qEm = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yawCai), pEm = tio.pos.clone();
+    if (lv0) { lv0.timeScale = 0; lv0.time = 0; trocar('levantando', .5); }
+    await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = suave(Math.min(1, t / .5));
+      tio.carregado = { pos: deitado.pos.clone().lerp(pEm, k), quat: deitado.quat.clone().slerp(qEm, k) }; if (k >= 1) { res(); return false; } }); });
+    tio.carregado = null; if (fl) fl.timeScale = 1; }
   if (tio.acts.levantando) {
     tio.acts.levantando.timeScale = 1.4;
     const lv = tio.acts.levantando, Dl = lv.getClip().duration;
@@ -1740,6 +1773,7 @@ function loop() {
     if (tio.carregado) { tio.obj.position.copy(tio.carregado.pos); tio.obj.quaternion.copy(tio.carregado.quat); }
     else { tio.obj.position.copy(tio.pos); tio.obj.rotation.set(0, tio.yaw, 0); }
     tio.mixer.update(dt);
+    seguraNoChao();
     // cabeça acompanha a fala
     if (tio.falando && tio.cabeca) { tio.cabeca.rotation.x += Math.sin(now / 160) * .05; tio.cabeca.rotation.y += Math.sin(now / 410) * .06; }
 
