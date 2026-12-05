@@ -1217,15 +1217,16 @@ async function eventoTouro(f) {
 }
 // =====================================================================
 // ---------------- OVERREACT: o tio vira de costas e volta de vestido rosa e peruca loira, dançando contrariado
-let roupaDiva = null, divaAtiva = false;
+let roupaDiva = null, divaAtiva = false, vestidoBase = null;
+new GLTFLoader().load('models/vestido.glb', (g) => { g.scene.traverse(o => { if (o.isSkinnedMesh && !vestidoBase) vestidoBase = o; }); }, undefined, (e) => relata('vestido não carregou: ' + (e.message || e)));
 function montaRoupaDiva() {
   if (roupaDiva) return roupaDiva;
   const m0 = tio.malhas[0]; if (!m0 || !m0.material.map) return null;
-  // 1) o macacão azul vira rosa (só os pixels azuis da textura; pele, sapato e crachá ficam iguais)
+  // 1) o macacão azul some: vira pele (braços fortes de fora); o vestido vai por cima
   const img = m0.material.map.image, cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
   const g = cv.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, cv.width, cv.height), px = d.data;
   for (let i = 0; i < px.length; i += 4) { const R = px[i], G = px[i + 1], B = px[i + 2];
-    if (B > R + 18 && B >= G + 6) { const L = Math.min(1.25, Math.max(.35, (R + G + B) / 3 / 70)); px[i] = Math.min(255, 245 * L); px[i + 1] = Math.min(255, 75 * L); px[i + 2] = Math.min(255, 165 * L); } }
+    if (B > R + 18 && B >= G + 6) { const L = Math.min(1.3, Math.max(.45, (R + G + B) / 3 / 70)); px[i] = Math.min(255, 112 * L); px[i + 1] = Math.min(255, 72 * L); px[i + 2] = Math.min(255, 52 * L); } }
   g.putImageData(d, 0, 0);
   const rosa = new THREE.CanvasTexture(cv); rosa.colorSpace = m0.material.map.colorSpace; rosa.flipY = m0.material.map.flipY; rosa.needsUpdate = true;
   // 2) medidas da cabeça e do quadril (para a peruca e a saia)
@@ -1248,10 +1249,19 @@ function montaRoupaDiva() {
   for (const sg of [-1, 1]) bola(Rh * .45, new THREE.Vector3(hp.x, hp.y - Rh * .1, hp.z).addScaledVector(lado, sg * Rh * 1.05).addScaledVector(fw, -Rh * .35), new THREE.Vector3(1, 2, 1)); // cachos dos lados
   bola(Rh * .5, new THREE.Vector3(hp.x, topo - Rh * .3, hp.z).addScaledVector(fw, Rh * .55), new THREE.Vector3(1.7, .5, .6));          // franja
   for (const m of peruca) tio.cabeca.attach(m);
-  // 3) saia rodada presa no quadril
-  const saia = new THREE.Mesh(new THREE.CylinderGeometry(cint * 1.08, cint * 1.9, .58, 28, 1, true), new THREE.MeshStandardMaterial({ color: 0xff4fa3, roughness: .45, metalness: .15, side: THREE.DoubleSide }));
-  saia.position.copy(qp); saia.position.y -= .22; scene.add(saia); hip.attach(saia);
-  roupaDiva = { rosa, azul: m0.material.map, pecas: [...peruca, saia] };
+  // 3) o vestido rosa (modelo 3D), preso no esqueleto do tio: acompanha a dança
+  const pecas = [...peruca];
+  const corpo = tio.malhas.find(m => m.isSkinnedMesh);
+  if (vestidoBase && corpo) {
+    const v = vestidoBase.clone(); v.material = vestidoBase.material.clone(); v.material.metalness = 0; v.material.roughness = .75;
+    const porNome = {}; corpo.skeleton.bones.forEach((b, i) => { porNome[b.name] = i; });
+    const bones = [], invs = [];
+    for (const b of vestidoBase.skeleton.bones) { const i = porNome[b.name] ?? 0; bones.push(corpo.skeleton.bones[i]); invs.push(corpo.skeleton.boneInverses[i].clone()); }
+    corpo.parent.add(v); v.position.copy(corpo.position); v.quaternion.copy(corpo.quaternion); v.scale.copy(corpo.scale);
+    v.bind(new THREE.Skeleton(bones, invs), corpo.bindMatrix.clone());
+    v.frustumCulled = false; pecas.push(v);
+  }
+  roupaDiva = { rosa, azul: m0.material.map, pecas };
   for (const p of roupaDiva.pecas) p.visible = false;
   return roupaDiva;
 }
