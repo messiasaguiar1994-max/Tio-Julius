@@ -1428,7 +1428,7 @@ async function eventoDiva(f) {
 }
 // ---------------- trilha sonora de fundo (parte 1, depois parte 2, em loop); abaixa quando o tio fala
 const TRILHA = ['sons/trilha1.mp3', 'sons/trilha2.mp3'];
-const trilhaVol = Math.max(0, Math.min(1, parseFloat(qs.get('musica') ?? '0.22')));
+const trilhaVol = Math.max(0, Math.min(1, parseFloat(qs.get('musica') ?? '0.35')));
 const trilha = { el: null, i: 0, vol: 0, tocando: false };
 function trilhaToca() {
   if (!trilha.el) { trilha.el = new Audio(); trilha.el.preload = 'auto'; trilha.el.onended = () => { trilha.i = (trilha.i + 1) % TRILHA.length; trilha.el.src = TRILHA[trilha.i]; trilha.el.play().catch(() => { trilha.tocando = false; }); }; trilha.el.src = TRILHA[0]; trilha.el.volume = 0; }
