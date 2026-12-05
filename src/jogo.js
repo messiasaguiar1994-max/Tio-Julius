@@ -90,7 +90,7 @@ new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
   let armScale = 1; root.traverse(o => { if (o.name === 'Armature') armScale = o.scale.x; });
   for (const clip of g.animations) {
     // andar no lugar: o quadril anda para a frente no eixo 1 (e de lado no 0) — trava os dois e deixa só o sobe-e-desce (eixo 2)
-    if (/^(andar|virar|cambalhota|saltando|levantando|cancan|silly)/.test(clip.name)) for (const tr of clip.tracks) if (/Hips\.position$/.test(tr.name)) {
+    if (/^(andar|virar|cambalhota|saltando|levantando|cancan|silly|salsa|maraschino)/.test(clip.name)) for (const tr of clip.tracks) if (/Hips\.position$/.test(tr.name)) {
       const v = tr.values, n = v.length;
       if (clip.name === 'andar') tio.passo = Math.abs(v[n - 2] - v[1]) * armScale * s / clip.duration; // metros por segundo dos pés
       for (let k = 0; k < n; k += 3) { v[k] = v[0]; v[k + 1] = v[1]; }
@@ -1317,30 +1317,33 @@ async function eventoDiva(f) {
   const base = tio.pos.clone();
   tio.planoEvento = { cam: base.clone().addScaledVector(fw, 4.3).setY(base.y + 1.6), olha: base.clone().setY(base.y + 1.15), corte: true };
   montaRoupaDiva();
-  // vira de costas ao som da introdução no piano...
+  // vira de costas ao som da introdução no piano (a música toca inteira, do começo, sem cortes)
   divaAtiva = true;
-  const intro = efeito('surviveIntro', 1.1);
+  const t0 = performance.now();
+  const musica = efeito('survive', 1.1);
   await gira(y0, y0 + Math.PI, .6);
   vesteDiva(true);
-  await Promise.race([intro, espera(5.5)]);
+  while (performance.now() - t0 < 5100) await espera(.05); // fim da introdução: entra a voz
   // ...cai um feixe de luz em cima dele, como uma estrela, e ele vira de frente já de vestido
   holofote(true, base);
-  const musica = efeito('survive', 1.1);
   await gira(y0 + Math.PI, y0 + Math.PI * 2, .6);
   tio.yaw = y0;
-  // ~10 s de dança: cancan e depois a dança maluca (falando por cima)
-  const passo1 = tio.acts.cancan ? 'cancan' : 'danca1', passo2 = tio.acts.silly ? 'silly' : 'danca2';
-  trocar(passo1, .3);
+  // dança enquanto a música toca (~13 s), trocando entre passos sorteados para não repetir sempre igual
+  const pool = ['cancan', 'silly', 'salsa', 'maraschino', 'salsa2'].filter(n => tio.acts[n]);
+  for (let i = pool.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [pool[i], pool[k]] = [pool[k], pool[i]]; }
+  if (!pool.length) pool.push('danca1', 'danca2');
   const baixa = (v) => { const e = efTocando.survive; if (e) e.g.gain.setTargetAtTime(Math.min(2.5, GANHO * .75) * v, actx.currentTime, .15); };
-  const fim = performance.now() + 10000;
-  await espera(.6);
-  baixa(.45); await falarAudio(f.resposta, f.audio); baixa(1.1);
-  const d1 = tio.acts[passo1].getClip().duration;
-  while (tio.acts[passo1].time < d1 - .4 && performance.now() < fim - 5500) await espera(.1);
-  trocar(passo2, .35);
-  if (f.resposta2) { bResp.textContent = ''; baixa(.45); await falarAudio(f.resposta2, f.audio2); baixa(1.1); }
+  const fim = t0 + 18000; // a música dura ~19 s
+  let np = 0; const proxPasso = () => { trocar(pool[np++ % pool.length], .35); };
+  proxPasso();
+  let trocaEm = performance.now() + 4200;
+  const troca = anima(() => { if (!divaAtiva) return false; if (performance.now() > trocaEm) { proxPasso(); trocaEm = performance.now() + 4200; } });
+  await espera(.5);
+  baixa(.5); await falarAudio(f.resposta, f.audio); baixa(1.1);
+  await espera(1.2);
+  if (f.resposta2) { bResp.textContent = ''; baixa(.5); await falarAudio(f.resposta2, f.audio2); baixa(1.1); }
   while (performance.now() < fim) await espera(.1);
-  await Promise.race([musica, espera(1.2)]);
+  await Promise.race([musica, espera(1.5)]);
   // acabou: vira de costas e volta de macacão
   trocar('bravo', .3);
   await gira(y0, y0 + Math.PI, .5);
