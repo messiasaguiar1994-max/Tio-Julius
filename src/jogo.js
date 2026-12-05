@@ -889,7 +889,19 @@ function naEsquina() {
 }
 async function eventoPatraoChega() {
   // na esquina o caminhão não tem como chegar certinho (ia vir pela rua errada, atravessando prédio): espera o tio sair dela
-  for (let t = 0; t < 14 && naEsquina(); t += .25) await new Promise(r => setTimeout(r, 250));
+  // (ele para de andar quando começa a falar, então não dá pra só esperar: anda sozinho até sair da esquina)
+  if (naEsquina()) {
+    const offS = (v) => { const l = ((v - nodePos(0)) % P + P) % P; return l < P / 2 ? l : l - P; };
+    const ox = offS(tio.pos.x), oz = offS(tio.pos.z), lim = SIDEWALK_OUT + 2.5;
+    const porX = Math.abs(Math.sin(tio.yaw)) >= Math.abs(Math.cos(tio.yaw));
+    const dir = porX ? new THREE.Vector3(Math.sign(ox) || 1, 0, 0) : new THREE.Vector3(0, 0, Math.sign(oz) || 1);
+    const falta = lim - Math.abs(porX ? ox : oz);
+    if (falta > 0) {
+      const ini = tio.pos.clone(), fim = ini.clone().addScaledVector(dir, falta), T = falta / 1.5;
+      tio.estado = 'evento'; trocar('andar', .25); const y0 = tio.yaw, y1 = Math.atan2(dir.x, dir.z);
+      await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / T); tio.yaw = lerpAng(y0, y1, Math.min(1, k * 4)); tio.pos.lerpVectors(ini, fim, k); if (k >= 1) { res(); return false; } }); });
+    }
+  }
   return new Promise(res => {
     entraEvento(); trocar('bravo', .5);
     const { f, r } = eixosTio();
@@ -1601,7 +1613,7 @@ function preaquece() {
 const _pq = setInterval(() => { preaquece(); if (preaquecido) clearInterval(_pq); }, 1500);
 window.__criaPatrao = () => criaPatrao(); window.__turma = sincronizaTurma; window.__mAcao = moradorAcao; window.__mFala = moradorFala; window.__mTroca = moradorTroca; window.__touro = () => receberFalaJa({ nome: 'Maria', arroba: 'maria_teste', foto: '', pergunta: '🎁 teste', resposta: 'Meu Deus, o que é aquilo? Logo hoje!', resposta2: 'Maria, pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!', tipo: 'presente', evento: 'touro' }); window.__diva = () => receberFalaJa({ nome: 'Joao', foto: '', pergunta: '🎁 teste', resposta: 'Joao! Que vergonha! Meus vizinhos tão tudo vendo isso!', resposta2: 'Essa peruca nem é minha! Se rasgar, quem paga é você!', tipo: 'presente', evento: 'diva' }); window.__palmas = (v) => { aplaudindo = v; }; window.__suja = (n) => { for (let i = 0; i < n; i++) sujaFarda(); }; window.__manchas = manchas;
 window.__cabOk = () => turma.map(m => [m.k, m.osCab ? m.osCab.name : null]);
-window.__offs = () => { const off = (v) => { const l = ((v - nodePos(0)) % P + P) % P; return Math.abs(l < P / 2 ? l : l - P); }; const f = (p) => { const a = off(p.x), b = off(p.z); return +(a < 9 && (b >= 9 || a < b) ? a : b).toFixed(2); }; return { tio: f(tio.pos), turma: turma.map(m => f(m.pos)) }; };
+window.__naEsquina = () => naEsquina(); window.__offs = () => { const off = (v) => { const l = ((v - nodePos(0)) % P + P) % P; return Math.abs(l < P / 2 ? l : l - P); }; const f = (p) => { const a = off(p.x), b = off(p.z); return +(a < 9 && (b >= 9 || a < b) ? a : b).toFixed(2); }; return { tio: f(tio.pos), turma: turma.map(m => f(m.pos)) }; };
 window.__evento = (ev) => receberFala({ nome: 'teste', foto: '', pergunta: '🎁 teste', resposta: ev === 'patrao' ? 'Não acredito que você chamou meu patrão!' : 'Ah, como você faz uma coisa dessas?', resposta2: ev === 'patrao' ? 'Hoje é minha folga!' : null, tipo: 'presente', evento: ev });
 
 // ---------------- loop
