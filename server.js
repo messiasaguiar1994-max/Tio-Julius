@@ -19,7 +19,11 @@ const EDGE_VOICE = process.env.EDGE_VOICE || 'pt-BR-AntonioNeural';
 const EULER_API_KEY = process.env.EULER_API_KEY || '';
 const MONOLOGO_SEG = Number(process.env.MONOLOGO_SEG || 35); // segundos de silêncio até ele falar sozinho (0 desliga)
 
+// últimas linhas do log (para ver de fora o que aconteceu na live): /estado
+const LOGS = [];
+for (const k of ['log', 'warn', 'error']) { const o = console[k].bind(console); console[k] = (...a) => { try { LOGS.push(new Date().toISOString().slice(11, 19) + ' ' + a.map(x => typeof x === 'string' ? x : (x && x.message) || JSON.stringify(x)).join(' ').slice(0, 300)); if (LOGS.length > 300) LOGS.shift(); } catch { } o(...a); }; }
 const app = express();
+app.get('/estado', (_q, res) => res.json({ live: liveUser, conectado: !!live && !conectandoUser, ultimoEvento: new Date(ultimoEvento).toISOString(), telas: io.engine.clientsCount, fila: sessao.fila.length, ultimoErro: sessao.ultimoErro || '', logs: LOGS.slice(-150) }));
 // página e código do jogo sempre atualizados (sem isso o navegador ficava com a versão velha por 1 hora); modelos e sons podem ficar guardados
 app.use(express.static('public', { maxAge: '1h', setHeaders: (res, arq) => { if (/\.(html|js)$/.test(arq)) res.setHeader('Cache-Control', 'no-cache'); } }));
 const http = createServer(app);
@@ -892,7 +896,7 @@ async function conectar(usuario) {
   live.on(WebcastEvent.STREAM_END, () => { if (live !== esta) return; console.log('A live terminou'); sessao.turma = []; io.emit('turma', []); reconectar('a live terminou', 20000); });
   live.on(ControlEvent.DISCONNECTED, () => { if (live !== esta) return; console.log('Desconectado da live'); reconectar('conexão caiu', 20000); });
   try {
-    const st = await live.connect();
+    const st = await Promise.race([live.connect(), new Promise((_, rej) => setTimeout(() => rej(new Error('demorou demais para conectar (40 s)')), 40000))]);
     conectandoUser = '';
     if (gen !== conexGen) { try { esta.disconnect(); } catch { } return; } // apareceu uma conexão mais nova: esta sai
     io.emit('status', { texto: `Conectado na live de @${usuario}`, ok: true });
@@ -903,7 +907,7 @@ async function conectar(usuario) {
     try { esta.disconnect(); } catch { }
     if (gen !== conexGen) return; // uma tentativa mais nova já assumiu
     console.log('Erro ao conectar:', e.message);
-    io.emit('status', { texto: `Não consegui conectar em @${usuario} (a live está aberta?). Tentando de novo em 30 s…` });
+    sessao.ultimoErro = new Date().toISOString().slice(11, 19) + ' ' + e.message; io.emit('status', { texto: `Não consegui conectar em @${usuario} (a live está aberta?). Tentando de novo em 30 s…` });
     live = null; const u = usuario; liveUser = '';
     retryTimer = setTimeout(() => { retryTimer = null; conectar(u); }, 30000);
   }
