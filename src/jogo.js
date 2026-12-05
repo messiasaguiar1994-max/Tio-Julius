@@ -484,7 +484,7 @@ async function amplifica() {
   } catch (e) { relata('amplificador falhou: ' + e.message); }
 }
 // efeitos sonoros curtos (garça chegando, peido) — tocados pelo Web Audio, com o mesmo volume da voz
-const EFEITOS = { garca: 'sons/garca.mp3', peido: 'sons/peido.mp3', freio: 'sons/freio.mp3', patrao: 'sons/patrao.mp3', passos: 'sons/touro_passos.mp3', touroBravo: 'sons/touro_bravo.mp3', mugido: 'sons/touro_mugido.mp3', bizarro: 'sons/touro_bizarro.mp3', grito: 'sons/touro_grito.mp3', subindo: 'sons/touro_subindo.mp3', caindo: 'sons/touro_caindo.mp3', impacto: 'sons/touro_impacto.mp3', survive: 'sons/survive.mp3' }, efBuf = {}, efRaw = {};
+const EFEITOS = { garca: 'sons/garca.mp3', peido: 'sons/peido.mp3', freio: 'sons/freio.mp3', patrao: 'sons/patrao.mp3', passos: 'sons/touro_passos.mp3', touroBravo: 'sons/touro_bravo.mp3', mugido: 'sons/touro_mugido.mp3', bizarro: 'sons/touro_bizarro.mp3', grito: 'sons/touro_grito.mp3', subindo: 'sons/touro_subindo.mp3', caindo: 'sons/touro_caindo.mp3', impacto: 'sons/touro_impacto.mp3', survive: 'sons/survive.mp3', surviveIntro: 'sons/survive_intro.mp3' }, efBuf = {}, efRaw = {};
 for (const [k, u] of Object.entries(EFEITOS)) efRaw[k] = fetch(u).then(r => r.arrayBuffer()).catch(() => null); // já baixa os sons no começo
 let temVoz = true, somDaFala = true; // temVoz: esta tela é a que fala (o servidor escolhe uma só)
 const efTocando = {};
@@ -1249,18 +1249,66 @@ function montaRoupaDiva() {
   bola(Rh * .5, new THREE.Vector3(hp.x, topo - Rh * .3, hp.z).addScaledVector(fw, Rh * .55), new THREE.Vector3(1.7, .5, .6));          // franja
   for (const m of peruca) tio.cabeca.attach(m);
   // 3) saia rodada presa no quadril
-  const saia = new THREE.Mesh(new THREE.CylinderGeometry(cint * 1.08, cint * 1.9, .58, 28, 1, true), new THREE.MeshStandardMaterial({ color: 0xff4fa3, roughness: .45, metalness: .15, side: THREE.DoubleSide }));
+  const SR = { rt: cint * 1.08, rb: cint * 1.9, h: .58, rad: 28, seg: 6 };
+  const saia = new THREE.Mesh(new THREE.CylinderGeometry(SR.rt, SR.rb, SR.h, SR.rad, SR.seg, true), new THREE.MeshStandardMaterial({ color: 0xff4fa3, roughness: .45, metalness: .15, side: THREE.DoubleSide }));
   saia.position.copy(qp); saia.position.y -= .22; scene.add(saia); hip.attach(saia);
+  saia.userData.sr = SR;
+  const osso = (re) => { let b = null; tio.obj.traverse(o => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; };
+  saia.userData.pernas = [osso(/LeftLeg$/), osso(/LeftFoot$/), osso(/RightLeg$/), osso(/RightFoot$/)].filter(Boolean);
+  // a cada quadro: a saia "levanta" por cima da perna que chuta (antes a perna atravessava o pano)
+  anima(() => { if (saia.visible) dobraSaia(saia); });
   roupaDiva = { rosa, azul: m0.material.map, pecas: [...peruca, saia] };
   for (const p of roupaDiva.pecas) p.visible = false;
   return roupaDiva;
+}
+const _sk = new THREE.Vector3();
+function dobraSaia(saia) {
+  const { rt, rb, h, rad, seg } = saia.userData.sr, pa = saia.geometry.attributes.position;
+  saia.updateMatrixWorld(true);
+  const ks = saia.userData.pernas.map(b => saia.worldToLocal(b.getWorldPosition(_sk.clone())));
+  const L = Math.hypot(h, rb - rt), a0 = Math.atan2(rb - rt, h);
+  for (let x = 0; x <= rad; x++) {
+    const th = x / rad * Math.PI * 2, ux = Math.sin(th), uz = Math.cos(th);
+    let a = a0;
+    for (const K of ks) {
+      const kh = Math.hypot(K.x, K.z); if (kh < 1e-4) continue;
+      const cosang = (K.x * ux + K.z * uz) / kh; const w = Math.min(1, Math.max(0, (cosang - .55) / .35)); if (w <= 0) continue;
+      const dx = kh - rt, dy = h / 2 - K.y; if (dy < -.05) continue;
+      if (Math.hypot(dx, dy) > L * 1.35) continue; // perna longe da saia
+      const aK = Math.atan2(dx, Math.max(dy, .01)) + .22;
+      if (aK > a0) a = Math.max(a, a0 + (Math.min(aK, 2.2) - a0) * w);
+    }
+    for (let y = 0; y <= seg; y++) {
+      const sF = y / seg, i = y * (rad + 1) + x, rr = rt + Math.sin(a) * L * sF;
+      pa.setXYZ(i, rr * ux, h / 2 - Math.cos(a) * L * sF, rr * uz);
+    }
+  }
+  pa.needsUpdate = true; saia.geometry.computeVertexNormals();
+}
+// holofote de estrela: o bairro escurece e um feixe de luz cai em cima do tio
+let holo = null;
+function holofote(on, pos) {
+  if (!holo) {
+    const g = new THREE.Group();
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(.18, 1.25, 7, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    cone.position.y = 3.5; g.add(cone);
+    const chao = new THREE.Mesh(new THREE.CircleGeometry(1.25, 32), new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    chao.rotation.x = -Math.PI / 2; chao.position.y = .03; g.add(chao);
+    const luz = new THREE.SpotLight(0xfff1cc, 0, 12, .32, .45, 1); luz.position.set(0, 7, 0); g.add(luz); g.add(luz.target);
+    scene.add(g); holo = { g, cone, chao, luz, k: 0, alvo: 0 };
+    anima((dt) => { const h = holo; h.k += (h.alvo - h.k) * Math.min(1, dt * 6);
+      h.cone.material.opacity = .28 * h.k; h.chao.material.opacity = .35 * h.k; h.luz.intensity = 60 * h.k; h.g.visible = h.k > .01;
+      renderer.toneMappingExposure = 1.12 - .5 * h.k; // o resto escurece
+      if (tio.obj) h.g.position.set(tio.pos.x, tio.pos.y - .16, tio.pos.z); });
+  }
+  holo.alvo = on ? 1 : 0;
 }
 function vesteDiva(on) {
   const r = montaRoupaDiva(); if (!r) return;
   for (const m of tio.malhas) { m.material.map = on ? r.rosa : r.azul; m.material.needsUpdate = true; }
   for (const p of r.pecas) p.visible = on;
 }
-function fimDiva() { divaAtiva = false; try { vesteDiva(false); } catch { } paraEfeito('survive', .3); }
+function fimDiva() { divaAtiva = false; try { vesteDiva(false); holofote(false); } catch { } paraEfeito('survive', .3); paraEfeito('surviveIntro', .3); }
 async function eventoDiva(f) {
   const espera = (T) => new Promise(res => { let t = 0; anima((dt) => { t += dt; if (t > T) { res(); return false; } }); });
   const gira = (de, ate, T) => new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / T); tio.yaw = de + (ate - de) * suave(k); if (k >= 1) { res(); return false; } }); });
@@ -1269,12 +1317,15 @@ async function eventoDiva(f) {
   const base = tio.pos.clone();
   tio.planoEvento = { cam: base.clone().addScaledVector(fw, 4.3).setY(base.y + 1.6), olha: base.clone().setY(base.y + 1.15), corte: true };
   montaRoupaDiva();
-  // vira de costas... e na volta já está de vestido e peruca
-  await gira(y0, y0 + Math.PI, .55);
-  await espera(.35);
+  // vira de costas ao som da introdução no piano...
   divaAtiva = true;
-  const musica = efeito('survive', 1.1);
+  const intro = efeito('surviveIntro', 1.1);
+  await gira(y0, y0 + Math.PI, .6);
   vesteDiva(true);
+  await Promise.race([intro, espera(5.5)]);
+  // ...cai um feixe de luz em cima dele, como uma estrela, e ele vira de frente já de vestido
+  holofote(true, base);
+  const musica = efeito('survive', 1.1);
   await gira(y0 + Math.PI, y0 + Math.PI * 2, .6);
   tio.yaw = y0;
   // ~10 s de dança: cancan e depois a dança maluca (falando por cima)
@@ -1293,7 +1344,7 @@ async function eventoDiva(f) {
   // acabou: vira de costas e volta de macacão
   trocar('bravo', .3);
   await gira(y0, y0 + Math.PI, .5);
-  vesteDiva(false); divaAtiva = false;
+  vesteDiva(false); divaAtiva = false; holofote(false);
   await gira(y0 + Math.PI, y0 + Math.PI * 2, .5);
   tio.yaw = y0;
   paraEfeito('survive', .3);
@@ -1592,7 +1643,10 @@ function preaquece() {
   preaquecido = true;
   try {
     const t0 = performance.now();
+    holofote(false); // a luz do holofote já existe desde o começo (senão tudo recompila na hora e a tela pisca)
+    try { montaRoupaDiva(); } catch (e) { relata('roupa diva: ' + e.message); }
     const grp = new THREE.Group();
+    if (roupaDiva) for (const p of roupaDiva.pecas) { p.visible = true; }
     const add = (o) => { if (!o) return; if (o.parent) o.parent.remove(o); grp.add(o); };
     add(criaGarca()); add(criaCaminhao()); add(criaPatrao()); if (touroBase) { const t = criaTouro(); add(t); }
     for (const kit of turmaKit) add(clonaPessoa(kit).inner);
@@ -1607,6 +1661,7 @@ function preaquece() {
     renderer.compile(grp, camera, scene);
     grp.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (m.map) renderer.initTexture(m.map); });
     scene.remove(grp);
+    if (roupaDiva) { renderer.compile(scene, camera); for (const p of roupaDiva.pecas) p.visible = false; if (roupaDiva.rosa) renderer.initTexture(roupaDiva.rosa); }
     console.log('eventos pré-carregados em', Math.round(performance.now() - t0), 'ms');
   } catch (e) { relata('pré-carga falhou: ' + e.message); }
 }
