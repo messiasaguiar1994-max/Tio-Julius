@@ -826,10 +826,10 @@ function reconectar(motivo, espera = 15000) {
   const u = liveUser; if (!u) return;
   console.log('Reconectando na live (' + motivo + ') em', espera / 1000, 's');
   io.emit('status', { texto: 'Procurando a live de novo…' });
-  reconTimer = setTimeout(() => { reconTimer = null; try { live?.disconnect(); } catch { } live = null; liveUser = ''; ultimoEvento = Date.now(); conectar(u); }, espera);
+  reconTimer = setTimeout(() => { reconTimer = null; conexGen++; conectandoUser = ''; try { live?.disconnect(); } catch { } live = null; liveUser = ''; ultimoEvento = Date.now(); conectar(u); }, espera);
 }
 // vigia: se a live ficou 3 min sem nenhum sinal (nem contagem de espectadores), reconecta
-setInterval(() => { if (live && liveUser && io.engine.clientsCount && Date.now() - ultimoEvento > 180e3) reconectar('3 min sem sinal da live', 1000); }, 30000);
+setInterval(() => { if (live && liveUser && !conectandoUser && !reconTimer && io.engine.clientsCount && Date.now() - ultimoEvento > 180e3) reconectar('3 min sem sinal da live', 1000); }, 30000); // nunca no meio de uma tentativa de conexão (antes derrubava a conexão que estava nascendo e o jogo ficava surdo)
 // UMA conexão por vez: antes, cada tentativa que falhava criava a sua própria repetição a cada 30 s,
 // e elas se multiplicavam; quando a live abria, 2 ou 3 conexões entravam juntas e cada presente chegava repetido
 let conexGen = 0, retryTimer = null, conectandoUser = '';
@@ -899,6 +899,7 @@ async function conectar(usuario) {
     const st = await Promise.race([live.connect(), new Promise((_, rej) => setTimeout(() => rej(new Error('demorou demais para conectar (40 s)')), 40000))]);
     conectandoUser = '';
     if (gen !== conexGen) { try { esta.disconnect(); } catch { } return; } // apareceu uma conexão mais nova: esta sai
+    if (live !== esta) { try { esta.disconnect(); } catch { } live = null; liveUser = ''; console.log('Conexão derrubada no meio: tentando de novo'); retryTimer = setTimeout(() => { retryTimer = null; conectar(usuario); }, 3000); return; }
     io.emit('status', { texto: `Conectado na live de @${usuario}`, ok: true });
     ultimoEvento = Date.now();
     console.log('Conectado na live', usuario, st?.roomId);
