@@ -1436,7 +1436,7 @@ function trilhaToca() {
 }
 setInterval(() => {
   if (trilhaVol <= 0) return;
-  const deveTocar = pronto && temVoz && qs.get('teste') !== '1';
+  const deveTocar = pronto && temVoz; // toca também no teste (só na tela que tem a voz)
   if (deveTocar && !trilha.tocando) trilhaToca();
   if (!trilha.el) return;
   const alvo = !deveTocar || divaAtiva ? 0 : tio.falando ? trilhaVol * .3 : trilhaVol; // a fala do tio é o mais importante
