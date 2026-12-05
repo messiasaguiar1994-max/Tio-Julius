@@ -340,7 +340,7 @@ function atualizaNpcs(dt) {
     const dist = Math.hypot(n.pos.x - tio.pos.x, n.pos.z - tio.pos.z);
     if (dist > 55) { spawnNpc(n); const d2 = Math.hypot(n.pos.x - camera.position.x, n.pos.z - camera.position.z); if (d2 < 12) spawnNpc(n); }
     let visivel = dist < 60;
-    if (tio.caminhao && dist < 45) { visivel = false; n.sumiu = true; } // cena do patrão: ninguém passa perto
+    if ((tio.caminhao || tio.cenaLivre) && dist < 45) { visivel = false; n.sumiu = true; } // cena do patrão: ninguém passa perto
     else if (n.sumiu) { n.sumiu = false; spawnNpc(n); }
     if (visivel && Math.hypot(n.pos.x - camera.position.x, n.pos.z - camera.position.z) < 1.8) visivel = false; // não atravessa a lente
     n.obj.visible = visivel;
@@ -427,6 +427,7 @@ function naRua(v) {
 function alvoCamera(modo) {
   // caminhão do patrão: plano aberto e parado, mostrando o tio e o caminhão juntos
   const pl = tio.planoEvento;
+  if (pl && pl.cam && tio.estado === 'evento') { _cp.copy(pl.cam); _cl.copy(pl.olha); return [_cp, _cl]; }
   if (pl && tio.estado === 'evento') {
     _cp.copy(pl.base).addScaledVector(pl.f, 7.2).addScaledVector(pl.r, .7); _cp.y += 2.3;
     _cl.copy(pl.base).addScaledVector(pl.r, -1.3).addScaledVector(pl.f, -.4); _cl.y += 1.3;
@@ -483,7 +484,7 @@ async function amplifica() {
   } catch (e) { relata('amplificador falhou: ' + e.message); }
 }
 // efeitos sonoros curtos (garça chegando, peido) — tocados pelo Web Audio, com o mesmo volume da voz
-const EFEITOS = { garca: 'sons/garca.mp3', peido: 'sons/peido.mp3', freio: 'sons/freio.mp3', patrao: 'sons/patrao.mp3' }, efBuf = {}, efRaw = {};
+const EFEITOS = { garca: 'sons/garca.mp3', peido: 'sons/peido.mp3', freio: 'sons/freio.mp3', patrao: 'sons/patrao.mp3', passos: 'sons/touro_passos.mp3', touroBravo: 'sons/touro_bravo.mp3', mugido: 'sons/touro_mugido.mp3', bizarro: 'sons/touro_bizarro.mp3' }, efBuf = {}, efRaw = {};
 for (const [k, u] of Object.entries(EFEITOS)) efRaw[k] = fetch(u).then(r => r.arrayBuffer()).catch(() => null); // já baixa os sons no começo
 let temVoz = true, somDaFala = true; // temVoz: esta tela é a que fala (o servidor escolhe uma só)
 async function efeito(nome, vol = 1) {
@@ -596,6 +597,9 @@ async function tocarProxima() {
     if (f.evento === 'garca') { balao.style.display = 'none'; await eventoGarca(); acao('bravo'); balao.style.display = 'block'; bw = 0; await espera(.3); }
     else if (f.evento === 'patrao') { await eventoPatraoChega(); await efeito('patrao'); } // o patrão desce brigando e rindo; depois o tio responde
   } catch (e) { relata('evento falhou: ' + e.message); }
+  if (f.evento === 'touro' && touroBase && turmaKit) {
+    try { await eventoTouro(f); } catch (e) { relata('touro falhou: ' + e.message); fimTouro(); }
+  } else
   await falarAudio(f.resposta, f.audio);
   if (f.evento === 'patrao' && tio.caminhao) {
     try {
@@ -662,6 +666,13 @@ new GLTFLoader().load('models/patrao.glb', (g) => { patraoBase = g.scene; patrao
   // "carregando" veio de um arquivo em outra escala: o quadril fica na altura da pose de bravo
   const ref = g.animations.find(c => c.name.startsWith('bravo'))?.tracks.find(t => /Hips\.position$/.test(t.name)), car = g.animations.find(c => c.name.startsWith('carregando'));
   if (ref && car) for (const tr of car.tracks) if (/Hips\.position$/.test(tr.name)) { const v = tr.values; for (let k = 0; k < v.length; k += 3) { v[k] = ref.values[0]; v[k + 1] = ref.values[1]; v[k + 2] = ref.values[2]; } } }, undefined, (e) => relata('patrao.glb falhou: ' + e.message));
+let touroBase = null, touroClips = [];
+new GLTFLoader().load('models/touro.glb', (g) => {
+  const box = new THREE.Box3().setFromObject(g.scene), s = 2.7 / (box.max.z - box.min.z);
+  g.scene.scale.setScalar(s); g.scene.position.y = -box.min.y * s;
+  touroBase = g.scene; touroClips = g.animations;
+  console.log('touro carregado', touroClips.map(c => c.name + ' ' + c.duration.toFixed(1)).join(', '));
+}, undefined, (e) => relata('touro não carregou: ' + (e.message || e)));
 new GLTFLoader().load('models/gaivota.glb', (g) => {
   // junta tudo num grupo só, já na posição final (asas no eixo X, frente em +Z)
   g.scene.updateMatrixWorld(true);
@@ -1011,6 +1022,176 @@ async function eventoPatraoEntra(gritoUrl) {
   scene.remove(pat || new THREE.Object3D()); if (tio.caminhao) tio.caminhao.patrao = null;
   tio.yaw = Math.atan2(f.x, f.z); trocar('bravo', .4);
 }
+// =====================================================================
+// ---------------- TOURO: passos, poeira, o touro com a pessoa montada dá uma chifrada e joga o tio no céu
+let cenaTouro = null;
+function criaTouro() {
+  const holder = new THREE.Group();
+  const m = cloneSkinned(touroBase); holder.add(m);
+  m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; } });
+  const mixer = new THREE.AnimationMixer(m);
+  const corre = mixer.clipAction(touroClips[2] || touroClips[0]); corre.timeScale = 2.1; corre.play();
+  const parado = touroClips[0] ? mixer.clipAction(touroClips[0]) : null;
+  // pescoço (para a chifrada) e lombo (onde a pessoa senta)
+  const ossos = {}; m.traverse(o => { if (o.isBone) ossos[o.name.replace(/_\d+$/, '').replace('Quadruped_Skeleton_', '')] = o; });
+  holder.userData = { mixer, corre, parado, pescoco: [ossos.Spine5, ossos.Spine6, ossos.Chest1].filter(Boolean), lombo: ossos.Spine2 || ossos.Spine1, chifrada: 0 };
+  scene.add(holder);
+  return holder;
+}
+function criaMontador(f) {
+  const kit = turmaKit[(hashNome(f.nome || '') >>> 0) % turmaKit.length];
+  const pe = clonaPessoa(kit);
+  const holder = new THREE.Group(); holder.add(pe.inner); scene.add(holder);
+  // sentado: congela a animação "sentar" no momento em que o quadril está mais baixo
+  const sen = pe.acts.sentar; let tSen = 0;
+  if (sen) { sen.play(); let menor = 1e9; let hips = null; pe.inner.traverse(o => { if (!hips && o.isBone && /Pelvis|Hips|bip[_\s]?\d*_?\d*$/i.test(o.name)) hips = o; });
+    for (let t = 0; t < sen.getClip().duration; t += .2) { sen.time = t; pe.mixer.update(0); pe.inner.updateMatrixWorld(true); const y = hips ? hips.getWorldPosition(new THREE.Vector3()).y : 0; if (y < menor) { menor = y; tSen = t; } }
+    sen.time = tSen; sen.paused = true; pe.acts.andar.stop(); }
+  pe.mixer.update(0); pe.inner.updateMatrixWorld(true);
+  const ossosP = {}; pe.inner.traverse(o => { const mm = o.isBone && /bip[_\s]?([LR])[_\s]?(Thigh|Calf)/i.exec(o.name); if (mm && !ossosP[mm[1] + mm[2]]) ossosP[mm[1] + mm[2]] = o; });
+  let pelvis = null; pe.inner.traverse(o => { if (!pelvis && o.isBone && /Pelvis/i.test(o.name)) pelvis = o; });
+  // altura do quadril sentado (para encaixar no lombo)
+  const yQ = ossosP.LThigh ? ossosP.LThigh.getWorldPosition(new THREE.Vector3()).y : kit.alt * .45;
+  // cabeça vira a foto
+  let osCab = null; pe.inner.traverse(o => { if (!osCab && /^bip[_\s]?Head\d*_\d+$/i.test(o.name)) osCab = o; });
+  if (!osCab) pe.inner.traverse(o => { if (!osCab && o.isBone && /head/i.test(o.name) && !/nub|top|end/i.test(o.name)) osCab = o; });
+  if (osCab) osCab.scale.setScalar(.001);
+  const cab = fotoCabeca(f.foto, f.nome); scene.add(cab);
+  const rot = document.createElement('div'); rot.className = 'morador'; const sp = document.createElement('span'); sp.textContent = '@' + String(f.arroba || f.nome || '').slice(0, 18); rot.append(sp); document.getElementById('palco').appendChild(rot);
+  return { holder, pe, ossos: ossosBraco(pe.inner), pernas: ossosP, osCab, cab, rot, yQ, alt: kit.alt, tchau: 0 };
+}
+function hashNome(n) { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) | 0; return h; }
+function poeira(cena, pos, forte = 1) { // nuvenzinha de poeira que cresce e some
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xb59a76, transparent: true, opacity: .6 * forte, depthWrite: false }));
+  m.position.copy(pos); m.position.y += .3 + Math.random() * .5; m.position.x += (Math.random() - .5) * 1.2; m.position.z += (Math.random() - .5) * 1.2;
+  const s0 = 1 + Math.random(); m.scale.setScalar(s0); scene.add(m); cena.poeiras.push({ m, t: 0, s0, vida: 2 + Math.random() * 1.2 });
+}
+function fimTouro() {
+  const c = cenaTouro; if (!c) return; cenaTouro = null;
+  for (const p of c.poeiras) scene.remove(p.m);
+  for (const n of c.nuvens || []) scene.remove(n);
+  if (c.touro) scene.remove(c.touro);
+  if (c.mont) { scene.remove(c.mont.holder); scene.remove(c.mont.cab); c.mont.rot.remove(); }
+  tio.carregado = null; tio.cenaLivre = false; tio.obj.visible = true;
+}
+async function eventoTouro(f) {
+  const espera = (T) => new Promise(res => { let t = 0; anima((dt) => { t += dt; if (t > T) { res(); return false; } }); });
+  const { r } = eixosTio();
+  // f: da rua, no sentido em que o tio estava andando (o touro vem de trás dele)
+  let fw = new THREE.Vector3(Math.sin(tio.yaw), 0, Math.cos(tio.yaw)); const ax = new THREE.Vector3(-r.z, 0, r.x); if (fw.dot(ax) < 0) ax.negate(); const F = ax;
+  tio.estado = 'evento'; tio.cenaLivre = true; trocar('bravo', .4);
+  const base = tio.pos.clone();
+  const c = cenaTouro = { poeiras: [], nuvens: [] };
+  // câmera parada na frente do tio, olhando para trás dele (de onde o touro vem)
+  tio.planoEvento = { cam: base.clone().addScaledVector(F, 5.2).addScaledVector(r, .9).setY(base.y + 1.9), olha: base.clone().addScaledVector(F, -6).setY(base.y + 1.1), corte: true };
+  const touro = c.touro = criaTouro(); const T = touro.userData;
+  const ini = base.clone().addScaledVector(F, -34); ini.y = base.y - .16;
+  touro.position.copy(ini); touro.rotation.y = Math.atan2(F.x, F.z); touro.visible = false;
+  const mont = c.mont = criaMontador(f);
+  // a cada quadro: anima o touro, encaixa a pessoa no lombo, pernas abertas, mãos na "rédea" (ou dando tchau), foto e @
+  anima((dt) => {
+    if (cenaTouro !== c) return false;
+    T.mixer.update(dt);
+    // chifrada: abaixa a cabeça e joga pra cima
+    if (T.pescoco.length) { const a = T.chifrada; for (const b of T.pescoco) b.rotation.x += a * .5; }
+    touro.updateMatrixWorld(true);
+    const lombo = T.lombo ? T.lombo.getWorldPosition(new THREE.Vector3()) : touro.position.clone().setY(1.3);
+    mont.holder.position.set(lombo.x, lombo.y + .32 - mont.yQ, lombo.z); mont.holder.rotation.y = touro.rotation.y;
+    mont.holder.visible = touro.visible; mont.cab.visible = touro.visible;
+    mont.pe.mixer.update(dt); mont.holder.updateMatrixWorld(true);
+    const bF = new THREE.Vector3(Math.sin(touro.rotation.y), 0, Math.cos(touro.rotation.y)), bR = new THREE.Vector3(-bF.z, 0, bF.x);
+    for (const [L, sg] of [['L', -1], ['R', 1]]) { const th = mont.pernas[L + 'Thigh'], ca = mont.pernas[L + 'Calf']; if (!th || !ca) continue;
+      const a = th.getWorldPosition(new THREE.Vector3()), b = ca.getWorldPosition(new THREE.Vector3()), d = b.clone().sub(a);
+      const lado = bR.clone().multiplyScalar(sg * Math.sign(bR.dot(a.clone().sub(mont.holder.position)) || sg));
+      miraOsso(th, d, d.clone().normalize().addScaledVector(lado, .8).normalize()); }
+    if (mont.ossos) {
+      const tt = performance.now() / 1000, pul = Math.abs(Math.sin(tt * 7)) * .05;
+      const sL = mont.ossos.Lupperarm.getWorldPosition(new THREE.Vector3()), sR = mont.ossos.Rupperarm.getWorldPosition(new THREE.Vector3()), C = sL.clone().add(sR).multiplyScalar(.5);
+      const ladoL = sL.clone().sub(C).setY(0).normalize(), ladoR = sR.clone().sub(C).setY(0).normalize();
+      const redea = C.clone().addScaledVector(bF, .32); redea.y -= .28 - pul;
+      ikBraco([mont.ossos.Lupperarm, mont.ossos.Lforearm, mont.ossos.Lhand], redea.clone().addScaledVector(ladoL, .1), ladoL);
+      if (mont.tchau > 0) { const w = sR.clone().addScaledVector(ladoR, .3 + Math.sin(tt * 9) * .12); w.y += .42; ikBraco([mont.ossos.Rupperarm, mont.ossos.Rforearm, mont.ossos.Rhand], w, ladoR); }
+      else ikBraco([mont.ossos.Rupperarm, mont.ossos.Rforearm, mont.ossos.Rhand], redea.clone().addScaledVector(ladoR, .1), ladoR);
+    }
+    if (mont.osCab) { mont.osCab.getWorldPosition(mont.cab.position); mont.cab.position.y += .1 * mont.alt / 1.75; }
+    // @ em cima da foto
+    const pr = mont.cab.position.clone(); pr.y += .3; pr.project(camera);
+    const vis = touro.visible && pr.z < 1 && Math.abs(pr.x) < 1.1 && Math.abs(pr.y) < 1.1;
+    mont.rot.style.display = vis ? 'flex' : 'none';
+    if (vis) mont.rot.style.transform = `translate(${Math.round((pr.x * .5 + .5) * SW)}px, ${Math.round((-pr.y * .5 + .5) * SH)}px) translate(-50%, -100%)`;
+    // poeira
+    for (let i = c.poeiras.length - 1; i >= 0; i--) { const p = c.poeiras[i]; p.t += dt; const k = p.t / p.vida; p.m.scale.setScalar(p.s0 * (1 + k * 3)); p.m.material.opacity = .6 * (1 - k); p.m.position.y += dt * .4; if (k >= 1) { scene.remove(p.m); c.poeiras.splice(i, 1); } }
+  });
+  const corre = (de, ate, vel, cada) => new Promise(res => { const d = de.distanceTo(ate), dir = ate.clone().sub(de).normalize(); touro.rotation.y = Math.atan2(dir.x, dir.z); let s = 0, acc = 0;
+    anima((dt) => { if (cenaTouro !== c) { res(); return false; } s = Math.min(d, s + vel * dt); touro.position.copy(de).addScaledVector(dir, s); acc += dt; if (acc > .06) { acc = 0; poeira(c, touro.position, 1); } if (cada) cada(s / d); if (s >= d) { res(); return false; } }); });
+  // 1) passos e mugido lá longe; o tio para e olha pra trás
+  efeito('passos', .5); efeito('passos', .5);
+  const yaw0 = tio.yaw, yawOlha = Math.atan2(-F.x + r.x * .6, -F.z + r.z * .6);
+  anima((dt) => { if (cenaTouro !== c) return false; tio.yaw = lerpAng(tio.yaw, yawOlha, Math.min(1, dt * 4)); if (Math.abs(tio.yaw - yawOlha) < .02) return false; });
+  // nuvem de poeira crescendo no fundo da rua
+  let nuvem = true; (async () => { while (nuvem && cenaTouro === c) { for (let k = 0; k < 3; k++) poeira(c, ini, 1.3); await espera(.12); } })();
+  await espera(1.6);
+  // 2) preocupado: "Meu Deus, o que é aquilo? Logo hoje!"
+  efeito('passos', .7);
+  await falarAudio(f.resposta, f.audio);
+  // 3) o touro sai da poeira, mugindo, e vem pra cima
+  touro.visible = true; efeito('touroBravo', 1); setTimeout(() => efeito('passos', 1), 300); setTimeout(() => efeito('passos', 1), 2000);
+  const atras = base.clone().addScaledVector(F, -1.9); atras.y = ini.y;
+  setTimeout(() => { nuvem = false; }, 900);
+  // o tio vira pra frente tentando fugir
+  setTimeout(() => { const yF = Math.atan2(F.x, F.z); anima((dt) => { if (cenaTouro !== c) return false; tio.yaw = lerpAng(tio.yaw, yF, Math.min(1, dt * 6)); if (Math.abs(tio.yaw - yF) < .02) return false; }); }, 1400);
+  await corre(ini, atras, 11, (k) => { T.chifrada = k > .9 ? -(k - .9) * 10 : 0; });
+  // 4) chifrada de baixo pra cima: o tio voa e sai pelo alto da tela
+  efeito('mugido', 1); batida();
+  let ch = 0; anima((dt) => { ch += dt; T.chifrada = ch < .18 ? -1 + ch / .18 * 2.2 : Math.max(0, 1.2 - (ch - .18) * 3); if (ch > .8) { T.chifrada = 0; return false; } });
+  trocar(tio.acts.debatendo ? 'debatendo' : 'flutuar', .1);
+  tocaAudio(f.audio3 && null);
+  const H = new THREE.Vector3(0, .95, 0);
+  const q0 = base.clone(); q0.y = base.y + .95;
+  await new Promise(res => { let t = 0; anima((dt) => { t += dt; const p = q0.clone().addScaledVector(F, t * 2.2); p.y += t * 13 - t * t * 1.5;
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), tio.yaw).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -t * 5));
+    tio.carregado = { pos: p.sub(H.clone().applyQuaternion(q)), quat: q }; if (t > 1.3) { res(); return false; } }); });
+  // o touro diminui o passo e fica bufando no lugar
+  T.corre.timeScale = .9;
+  // 5) corta para o céu: o tio lá no alto, se debatendo e reclamando
+  const ceu = base.clone(); ceu.y = 380;
+  const camC = ceu.clone().addScaledVector(F, 4.6).addScaledVector(r, .6); camC.y -= .4;
+  tio.planoEvento = { cam: camC, olha: ceu.clone().setY(ceu.y + 1.7), corte: true };
+  const nuvemMat = new THREE.SpriteMaterial({ map: glowTex(), color: 0xffffff, transparent: true, opacity: .85, depthWrite: false, fog: false });
+  for (let k = 0; k < 14; k++) { const n = new THREE.Sprite(nuvemMat); n.position.copy(ceu).addScaledVector(F, -18 - Math.random() * 14).addScaledVector(r, (Math.random() - .5) * 40); n.position.y += (Math.random() - .3) * 30; n.scale.set(9 + Math.random() * 8, 4 + Math.random() * 3, 1); scene.add(n); c.nuvens.push(n); }
+  let noAr = true, giro = 0;
+  anima((dt) => { if (!noAr || cenaTouro !== c) return false; giro += dt;
+    for (const n of c.nuvens) { n.position.y -= dt * 7; if (n.position.y < ceu.y - 20) n.position.y += 45; } // as nuvens "descem": ele está subindo
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-F.x, -F.z) + Math.sin(giro * 1.3) * .5).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.sin(giro * 2.1) * .35));
+    const p = ceu.clone(); p.y += 1.0 + Math.sin(giro * 2.5) * .15; tio.carregado = { pos: p.sub(H.clone().applyQuaternion(q)), quat: q }; });
+  await espera(.5);
+  await falarAudio(f.resposta2 || 'Pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!', f.audio2);
+  noAr = false; for (const n of c.nuvens) scene.remove(n); c.nuvens = [];
+  // 6) volta pra rua: cai de cara no chão, todo quebrado; o touro vai embora com a pessoa dando tchau
+  tio.planoEvento = { cam: base.clone().addScaledVector(F, 5.6).addScaledVector(r, .9).setY(base.y + 2.1), olha: base.clone().addScaledVector(F, -2).setY(base.y + .7), corte: true };
+  const saiDe = base.clone().addScaledVector(F, -7).addScaledVector(r, -2.6); saiDe.y = ini.y;
+  const saiAte = base.clone().addScaledVector(F, 30).addScaledVector(r, -2.6); saiAte.y = ini.y;
+  T.corre.timeScale = 2.1; touro.position.copy(saiDe); mont.tchau = 1; efeito('bizarro', .8);
+  corre(saiDe, saiAte, 6.5).then(() => { if (cenaTouro === c) touro.visible = false; });
+  const chao = base.clone().addScaledVector(F, .6); chao.y = base.y + .2;
+  const yawCai = Math.atan2(F.x, F.z);
+  const qCai = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yawCai).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
+  trocar('flutuar', .1);
+  await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / .55); const p = chao.clone(); p.y += (1 - k * k) * 9;
+    tio.carregado = { pos: p.sub(H.clone().applyQuaternion(qCai)), quat: qCai }; if (k >= 1) { res(); return false; } }); });
+  batida(); tocaAudio(f.audio3);
+  for (let k = 0; k < 14; k++) poeira(c, chao, .9);
+  tio.carregado = null; tio.yaw = yawCai; tio.pos.copy(chao).setY(base.y);
+  if (tio.acts.levantando) {
+    tio.acts.levantando.timeScale = 1.4; trocar('levantando', .3);
+    const lv = tio.acts.levantando, Dl = lv.getClip().duration;
+    await new Promise(res => { let t = 0; anima((dt) => { t += dt; if (lv.time >= Dl - .3 || t > 12) { res(); return false; } }); });
+  } else await espera(2);
+  // 7) bate a poeira e volta a andar
+  trocar('bravo', .3); await espera(1.2);
+  fimTouro(); tio.planoEvento = null;
+  saiEvento();
+}
 function eventoPatraoVai() {
   const c = tio.caminhao; if (!c) return; tio.caminhao = null;
   const { cam, f } = c; let t = 0, v = 0;
@@ -1282,19 +1463,21 @@ function atualizaTurma(dt) {
 // (sem isso, a primeira garça / caminhão / pessoa nova dava um soluço de uma fração de segundo na live)
 let preaquecido = false;
 function preaquece() {
-  if (preaquecido || !pronto || !turmaKit || !patraoBase || !gaivotaBase) return;
+  if (preaquecido || !pronto || !turmaKit || !patraoBase || !gaivotaBase || !touroBase) return;
   preaquecido = true;
   try {
     const t0 = performance.now();
     const grp = new THREE.Group();
     const add = (o) => { if (!o) return; if (o.parent) o.parent.remove(o); grp.add(o); };
-    add(criaGarca()); add(criaCaminhao()); add(criaPatrao());
+    add(criaGarca()); add(criaCaminhao()); add(criaPatrao()); if (touroBase) { const t = criaTouro(); add(t); }
     for (const kit of turmaKit) add(clonaPessoa(kit).inner);
     texCoco = texCoco || texturaCoco();
     add(new THREE.Mesh(new THREE.PlaneGeometry(.3, .36), new THREE.MeshBasicMaterial({ map: texCoco, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })));
     add(new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xf7f6ef })));
     add(new THREE.Mesh(new THREE.CircleGeometry(.42, 16), new THREE.MeshBasicMaterial({ map: glowTex(), color: 0x000000, transparent: true, opacity: .35, depthWrite: false })));
     add(criaCaixote(.44));
+    add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xffffff, transparent: true, opacity: .85, depthWrite: false, fog: false })));
+    add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xb59a76, transparent: true, opacity: .6, depthWrite: false })));
     grp.position.copy(camera.position); scene.add(grp); grp.updateMatrixWorld(true);
     renderer.compile(grp, camera, scene);
     grp.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (m.map) renderer.initTexture(m.map); });
@@ -1303,7 +1486,7 @@ function preaquece() {
   } catch (e) { relata('pré-carga falhou: ' + e.message); }
 }
 const _pq = setInterval(() => { preaquece(); if (preaquecido) clearInterval(_pq); }, 1500);
-window.__criaPatrao = () => criaPatrao(); window.__turma = sincronizaTurma; window.__mAcao = moradorAcao; window.__mFala = moradorFala; window.__mTroca = moradorTroca; window.__palmas = (v) => { aplaudindo = v; }; window.__suja = (n) => { for (let i = 0; i < n; i++) sujaFarda(); }; window.__manchas = manchas;
+window.__criaPatrao = () => criaPatrao(); window.__turma = sincronizaTurma; window.__mAcao = moradorAcao; window.__mFala = moradorFala; window.__mTroca = moradorTroca; window.__touro = () => receberFalaJa({ nome: 'Maria', arroba: 'maria_teste', foto: '', pergunta: '🎁 teste', resposta: 'Meu Deus, o que é aquilo? Logo hoje!', resposta2: 'Maria, pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!', tipo: 'presente', evento: 'touro' }); window.__palmas = (v) => { aplaudindo = v; }; window.__suja = (n) => { for (let i = 0; i < n; i++) sujaFarda(); }; window.__manchas = manchas;
 window.__cabOk = () => turma.map(m => [m.k, m.osCab ? m.osCab.name : null]);
 window.__offs = () => { const off = (v) => { const l = ((v - nodePos(0)) % P + P) % P; return Math.abs(l < P / 2 ? l : l - P); }; const f = (p) => { const a = off(p.x), b = off(p.z); return +(a < 9 && (b >= 9 || a < b) ? a : b).toFixed(2); }; return { tio: f(tio.pos), turma: turma.map(m => f(m.pos)) }; };
 window.__evento = (ev) => receberFala({ nome: 'teste', foto: '', pergunta: '🎁 teste', resposta: ev === 'patrao' ? 'Não acredito que você chamou meu patrão!' : 'Ah, como você faz uma coisa dessas?', resposta2: ev === 'patrao' ? 'Hoje é minha folga!' : null, tipo: 'presente', evento: ev });
@@ -1358,7 +1541,7 @@ function loop() {
         const [ni, nj] = nodeNear(); m.w = makeWalker(1.25, ni, nj); m.w.d = dirs[Math.floor(rnd() * 4)]; nextSegment(m.w, false); nextSegment(m.w);
         const p = m.w.pts.shift(); m.x = p.x; m.z = p.y;
       }
-      if (tio.caminhao && Math.hypot(m.x - tio.pos.x, m.z - tio.pos.z) < 50) { cars.set(PARK + k, 999, 999, 0); continue; } // cena do patrão: rua livre
+      if ((tio.caminhao || tio.cenaLivre) && Math.hypot(m.x - tio.pos.x, m.z - tio.pos.z) < 50) { cars.set(PARK + k, 999, 999, 0); continue; } // cena do patrão: rua livre
       cars.set(PARK + k, m.x, m.z, m.yaw - Math.PI / 2);
     }
     cars.commit();
@@ -1376,7 +1559,7 @@ function loop() {
     const modo = 'frente'; // câmera sempre de frente para ele (andando, virando, dançando)
     const [cp, cl] = alvoCamera(modo);
     const k = 1 - Math.exp(-dt * 1.8);
-    if (camCorte && tio.planoEvento) { camCorte = false; camPos.copy(cp); camLook.copy(cl); } // corte direto para o plano do caminhão (antes a câmera ia deslizando e o caminhão aparecia do nada, do lado errado)
+    if ((camCorte || (tio.planoEvento && tio.planoEvento.corte)) && tio.planoEvento) { if (tio.planoEvento.corte) tio.planoEvento.corte = false; camCorte = false; camPos.copy(cp); camLook.copy(cl); } // corte direto para o plano do caminhão (antes a câmera ia deslizando e o caminhão aparecia do nada, do lado errado)
     camPos.lerp(cp, k); naRua(camPos); camLook.lerp(cl, 1 - Math.exp(-dt * 4));
     camera.position.copy(camPos); camera.lookAt(camLook);
     luzFrente.position.copy(camPos); luzFrente.position.y += 2.5; luzFrente.target.position.copy(tio.pos);
@@ -1467,6 +1650,7 @@ function botoesTeste() {
   };
   bt('🦢 Garça', pede('garca', () => receberFalaJa({ nome: 'teste_garca', foto: '', pergunta: '🎁 Finger Heart', resposta: 'Ah, como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda!', tipo: 'presente', evento: 'garca' })));
   bt('🚚 Patrão', pede('patrao', () => receberFalaJa({ nome: 'teste_patrao', foto: '', pergunta: '🎁 Mini Dino', resposta: 'Não acredito que você chamou meu patrão! Eu não tenho paz!', resposta2: 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!', tipo: 'presente', evento: 'patrao' })));
+  bt('🐂 Touro', pede('touro', () => receberFalaJa({ nome: 'Maria', arroba: 'maria_teste', foto: '', pergunta: '🎁 teste', resposta: 'Meu Deus, o que é aquilo? Logo hoje!', resposta2: 'Maria, pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!', tipo: 'presente', evento: 'touro' })));
   bt('🐹 Entrar no bairro', pede('bairro', () => { nTeste++; const lista = turma.map(m => ({ nome: m.nome, foto: m.foto, arroba: m.arroba, troca: m.troca })); lista.push({ nome: 'morador_' + nTeste, foto: '', arroba: 'morador_' + nTeste }); while (lista.length > 10) lista.shift(); sincronizaTurma(lista); }));
   const ultimo = () => turma[turma.length - 1]?.nome;
   const morador = (texto, acao) => () => { const n = ultimo(); if (!n) return; moradorFala(n, texto); if (acao) moradorAcao(n, acao); };

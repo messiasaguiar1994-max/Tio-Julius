@@ -450,9 +450,10 @@ function semNomeDePresente(t, nomePresente) {
 }
 // grito do tio quando o patrão joga ele no caminhão (gerado com a voz dele uma vez e guardado)
 const GRITOS = ['Aaaaaaahhhh! Ooowww!', 'Aaaaahhhhh! Aiii, ooowww!', 'Uaaaaahhh! Ooooww, minha coluna!'];
+const GEMIDOS = ['Aiii... minhas costas... ai, ai, ai...', 'Ooowww... quebrei tudo... ai, minha coluna...', 'Aiai... meu Deus... acho que entortei a farda...']; // depois da queda do touro
 const gritoCache = new Map();
-async function gritoAudio() {
-  const t = GRITOS[Math.floor(Math.random() * GRITOS.length)], chave = sessao.voz + '|' + t;
+async function gritoAudio(lista = GRITOS) {
+  const t = lista[Math.floor(Math.random() * lista.length)], chave = sessao.voz + '|' + t;
   let id = gritoCache.get(chave);
   if (id && audios.has(id)) return '/audio/' + id;
   let b = await vozFish(t, sessao.voz); if (!b) b = await vozEdge(t); if (!b) return null;
@@ -460,12 +461,14 @@ async function gritoAudio() {
 }
 // ---------- presentes com evento no jogo (pelo valor de UMA unidade do presente)
 // 1-4 moedas: agradecimento normal | 5-9: garça faz cocô na farda | 10-29: caminhão do patrão | 30+: entra no bairro (anda junto)
-function eventoDoPresente(moedas) { return moedas >= 30 ? 'bairro' : moedas >= 10 ? 'patrao' : moedas >= 5 ? 'garca' : null; }
+// 30+: touro dá uma chifrada no tio (a pessoa vem montada nele)
+function eventoDoPresente(moedas) { return moedas >= 30 ? 'touro' : moedas >= 10 ? 'patrao' : moedas >= 5 ? 'garca' : null; }
 const TURMA_MAX = 10;
 function pedidoEvento(n, it) {
   const recentes = (sessao.eventosFalas[it.evento] || []).join(' | ') || 'nenhuma';
   if (it.evento === 'garca') return `Uma garça acabou de passar voando e fez cocô bem na sua farda (o seu uniforme de trabalho), e foi ${n} quem mandou a garça (com um presente). Reaja com RAIVA de verdade, falando direto com ${n} pelo nome E também xingando a garça de um jeito leve e engraçado (ex.: "garça miserável, devia te prender numa gaiola!", "passarinho sem educação", "vou cobrar o sabão dessa garça"; nada pesado, sem palavrão, sem violência contra o bicho), reclamando do prejuízo de ter que limpar a farda (sabão, água, amaciante, lavar à mão, conta de água, tempo de folga perdido...) com um exagero de pão-duro. Exemplo do estilo (não copie): "Ah, ${n}, como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda... sabe quanto custa o sabão?". Uma ou duas frases, até 30 palavras. Não agradeça. Seja original e NÃO repita nem imite estas reclamações recentes: ${recentes}`;
   if (it.evento === 'patrao') return `Responda em DUAS partes separadas por "||" (exatamente duas barras). PARTE 1 (até 25 palavras): o caminhão de jornal do seu PATRÃO acabou de parar do seu lado pra te levar de volta ao trabalho no seu descanso, e foi ${n} quem chamou o patrão (com um presente): COMECE pelo nome da pessoa e reclame com raiva, falando direto com ela (ex.: "${n}, você inventa de chamar meu patrão?! Sai fora, eu não vou nada! Não posso descansar cinco minutos que já me botam pra trabalhar!"). PARTE 2 (até 20 palavras): você acabou de pular do caminhão e fugir: diga, ainda bravo, que hoje é sua folga e que não inventem de te colocar pra trabalhar. Não agradeça. Seja original e NÃO repita nem imite estas falas recentes: ${recentes}`;
+  if (it.evento === 'touro') return `Responda em DUAS partes separadas por "||" (exatamente duas barras). PARTE 1 (até 10 palavras): você ouve passos pesados e vê uma nuvem de poeira vindo lá de trás na rua; fica preocupado e assustado, sem saber o que é (ex.: "Meu Deus, o que é aquilo? Logo hoje!"). Não diga que é um touro. PARTE 2 (até 35 palavras): um touro, montado por ${n}, acabou de te dar uma chifrada nas costas e te jogou lá no alto do céu; você está lá em cima se debatendo: COMECE pelo nome ${n} e reclame do seu jeito pão-duro e sofrido (ex.: "${n}, pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!"; pode falar de remédio caro, dia de trabalho perdido, farda rasgada, consulta...). Nada pesado, sem palavrão. Não agradeça e não fale de presente. Seja original e NÃO repita nem imite estas falas recentes: ${recentes}`;
   return `${n} agora ENTROU no bairro: o nome dessa pessoa é ${n} (use exatamente esse nome, nunca outro). NÃO fale de presente nem agradeça presente: só dê as boas-vindas. ${n} vai andar do seu lado pela rua pelo resto da live. Dê as boas-vindas a ${n} como novo companheiro de caminhada, de um jeito pão-duro engraçado (ex.: as regras de quem anda com o tio: cada um paga o próprio lanche, não pode pisar em poça pra não gastar a sola, ninguém pede água na casa dele...). Uma ou duas frases, até 30 palavras. Não repita estas boas-vindas recentes: ${recentes}`;
 }
 const EVENTO_PRONTO = {
@@ -478,6 +481,11 @@ const EVENTO_PRONTO = {
     (n) => [`Não acredito que você chamou meu patrão, ${n}! Não posso descansar cinco minutos que já me colocam pra trabalhar, eu não tenho paz!`, `Hoje é meu dia de folga! Não inventem de me colocar pra trabalhar!`],
     (n) => [`${n}, você chamou o patrão?! Logo hoje que eu ia economizar energia descansando!`, `Fugi! Hoje é folga, e folga não se negocia!`],
     (n) => [`Ah não, ${n}! O caminhão do patrão de novo? Eu mal sentei pra respirar!`, `Pulei fora! Hoje eu não trabalho nem de graça... principalmente de graça!`],
+  ],
+  touro: [
+    (n) => [`Meu Deus, o que é aquilo? Logo hoje!`, `${n}, pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!`],
+    (n) => [`Que poeira é essa vindo aí? Ai, meu Deus...`, `${n}, você tá maluco?! Remédio pra coluna tá caríssimo, e o dia de trabalho perdido quem paga?`],
+    (n) => [`Pera aí... que barulho é esse? Logo hoje que eu tô de folga!`, `${n}, me tira daqui! Se eu cair, rasgo a farda, e farda nova custa dinheiro!`],
   ],
   bairro: [
     (n) => `Bem-vindo ao bairro, ${n}! Pode andar comigo, mas aqui cada um paga o próprio lanche.`,
@@ -703,9 +711,9 @@ async function processa() {
     sessao.aberturas = sessao.aberturas.filter(Boolean);
     let resposta2 = null;
     if (it.evento) {
-      if (it.evento === 'patrao') {
+      if (it.evento === 'patrao' || it.evento === 'touro') {
         let partes = resposta.split(/\s*\|\|\s*/).filter(Boolean);
-        if (partes.length < 2) { const fr = resposta.match(/[^.!?…]+[.!?…]+/g) || [resposta]; const meio = Math.max(1, Math.ceil(fr.length / 2)); partes = [fr.slice(0, meio).join(' '), fr.slice(meio).join(' ') || 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!']; }
+        if (partes.length < 2) { const fr = resposta.match(/[^.!?…]+[.!?…]+/g) || [resposta]; const meio = it.evento === 'touro' ? 1 : Math.max(1, Math.ceil(fr.length / 2)); partes = [fr.slice(0, meio).join(' '), fr.slice(meio).join(' ') || (it.evento === 'touro' ? `${limpaNome(it.nome)}, pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!` : 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!')]; }
         resposta = partes[0].trim(); resposta2 = partes.slice(1).join(' ').trim();
       } else resposta = resposta.replace(/\s*\|\|\s*/g, ' ');
       const lista = sessao.eventosFalas[it.evento] = sessao.eventosFalas[it.evento] || [];
@@ -716,6 +724,7 @@ async function processa() {
     }
     let audio2 = null, audio3 = null;
     if (it.evento === 'patrao') audio3 = await gritoAudio();
+    if (it.evento === 'touro') audio3 = await gritoAudio(GEMIDOS);
     if (resposta2) {
       let b2 = await vozFish(resposta2, sessao.voz); if (!b2) b2 = await vozEdge(resposta2);
       if (b2) { const id2 = randomUUID(); audios.set(id2, { buf: b2, t: Date.now() }); audio2 = '/audio/' + id2; }
@@ -734,7 +743,7 @@ async function processa() {
     if (it.historia) { sessao.historiasContadas.push(resposta.slice(0, 140)); if (sessao.historiasContadas.length > 6) sessao.historiasContadas.shift(); }
     if (it.tipo === 'presente') { sessao.presentes.push(resposta); if (sessao.presentes.length > 10) sessao.presentes.shift(); }
     console.log('Fala enviada:', it.nome, '|', resposta.slice(0, 60), '| voz:', qual, '| telas abertas:', io.engine.clientsCount);
-    io.emit('fala', { valor: it.valor || 0, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : (it.tipo === 'presente' ? '🎁 ' + it.texto : ''), resposta, audio, tipo: it.tipo, evento: it.evento || null, resposta2, audio2, audio3, turma: it.evento === 'bairro' ? sessao.turma : undefined });
+    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : (it.tipo === 'presente' ? '🎁 ' + it.texto : ''), resposta, audio, tipo: it.tipo, evento: it.evento || null, resposta2, audio2, audio3, turma: it.evento === 'bairro' ? sessao.turma : undefined });
   } catch (e) { console.log('Erro na fala:', e.message); }
   sessao.ocupado = false;
   processa();
@@ -921,30 +930,31 @@ io.on('connection', (s) => {
       s.emit('status', { texto: 'Modo teste com a live ligada: use os botões (só aparece nesta tela)', ok: true });
     } else if (teste) {
       clearInterval(testeTimer);
-      const tick = () => { const [n, t] = TESTE[testeK++ % TESTE.length]; enfileira(itemComentario(n, '', t)); if (testeK % 3 === 0) io.emit('seguiu', { nome: n, foto: '' }); if (testeK % 3 === 0) { const ev = [null, 'garca', 'patrao', 'bairro'][(testeK / 3) % 4]; enfileira({ tipo: 'presente', nome: n, foto: '', texto: ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : ev === 'bairro' ? 'Capybara' : 'Rose', qtd: 1, tamanho: 'pequeno', evento: ev }, true); } };
+      const tick = () => { const [n, t] = TESTE[testeK++ % TESTE.length]; enfileira(itemComentario(n, '', t)); if (testeK % 3 === 0) io.emit('seguiu', { nome: n, foto: '' }); if (testeK % 3 === 0) { const ev = [null, 'garca', 'patrao', 'touro'][(testeK / 3) % 4]; enfileira({ tipo: 'presente', nome: n, foto: '', texto: ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : ev === 'touro' ? 'Capybara' : 'Rose', qtd: 1, tamanho: 'pequeno', evento: ev }, true); } };
       setTimeout(tick, 2000); testeTimer = setInterval(tick, 15000);
     } else if (usuario) conectar(usuario.replace(/^@/, '').trim());
   });
   s.on('log', (t) => console.log('Tela do jogo:', String(t).slice(0, 200)));
   // botões do modo teste: gera a fala (IA + voz) e devolve SÓ para quem clicou (não entra na fila da live)
   s.on('testeEvento', async (ev, cb) => {
-    if (typeof cb !== 'function' || !['garca', 'patrao', 'bairro'].includes(ev)) return;
+    if (typeof cb !== 'function' || !['garca', 'patrao', 'bairro', 'touro'].includes(ev)) return;
     if (Date.now() - (s.data.ultTeste || 0) < 4000) return cb({ erro: 'espere uns segundos' });
     s.data.ultTeste = Date.now();
     try {
-      const nome = ev === 'bairro' ? 'morador_' + Math.floor(Math.random() * 900 + 100) : 'teste_' + ev;
+      let nome = ev === 'bairro' ? 'morador_' + Math.floor(Math.random() * 900 + 100) : 'teste_' + ev;
       const texto = ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : 'Capybara';
+      if (ev === 'touro') nome = 'Maria_' + Math.floor(Math.random() * 900 + 100);
       const it = { tipo: 'presente', nome, foto: '', texto, qtd: 1, tamanho: 'pequeno', evento: ev };
       let resposta = (await respostaIA(nome, texto, 'presente', it)).replace(/\s+/g, ' ').trim(), resposta2 = null;
-      if (ev === 'patrao') {
+      if (ev === 'patrao' || ev === 'touro') {
         let partes = resposta.split(/\s*\|\|\s*/).filter(Boolean);
-        if (partes.length < 2) { const fr = resposta.match(/[^.!?…]+[.!?…]+/g) || [resposta]; const meio = Math.max(1, Math.ceil(fr.length / 2)); partes = [fr.slice(0, meio).join(' '), fr.slice(meio).join(' ') || 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!']; }
+        if (partes.length < 2) { const fr = resposta.match(/[^.!?…]+[.!?…]+/g) || [resposta]; const meio = ev === 'touro' ? 1 : Math.max(1, Math.ceil(fr.length / 2)); partes = [fr.slice(0, meio).join(' '), fr.slice(meio).join(' ') || (ev === 'touro' ? `${nome}, pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!` : 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!')]; }
         resposta = partes[0].trim(); resposta2 = partes.slice(1).join(' ').trim();
       } else resposta = resposta.replace(/\s*\|\|\s*/g, ' ');
       const voz = async (t) => { if (!t) return null; let b = await vozFish(t, sessao.voz); if (!b) b = await vozEdge(t); if (!b) return null; const id = randomUUID(); audios.set(id, { buf: b, t: Date.now() }); return '/audio/' + id; };
-      const [audio, audio2, audio3] = await Promise.all([voz(resposta), voz(resposta2), ev === 'patrao' ? gritoAudio() : null]);
+      const [audio, audio2, audio3] = await Promise.all([voz(resposta), voz(resposta2), ev === 'patrao' ? gritoAudio() : ev === 'touro' ? gritoAudio(GEMIDOS) : null]);
       console.log('Teste de evento:', ev, '|', resposta.slice(0, 60));
-      cb({ id: randomUUID(), nome, foto: '', pergunta: '🎁 ' + texto, resposta, resposta2, audio, audio2, audio3, tipo: 'presente', evento: ev });
+      cb({ id: randomUUID(), nome, arroba: nome, foto: '', pergunta: '🎁 ' + texto, resposta, resposta2, audio, audio2, audio3, tipo: 'presente', evento: ev });
     } catch (e) { cb({ erro: e.message }); }
   });
   s.on('tocou', () => {
