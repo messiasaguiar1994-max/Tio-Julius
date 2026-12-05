@@ -652,10 +652,8 @@ const ehPrioridade = (i) => i.tipo === 'presente' || i.vip;
 function proximoDaFila() {
   // no máximo 3 de prioridade seguidos (agradecimento de presente ou comentário 👑); depois 1 comentário normal, se tiver
   let k = 0;
-  // presente grande (5 moedas ou mais, ou que chama a garça/patrão/capivara) não espera a vez do comentário normal
-  const grande = (i) => i && i.tipo === 'presente' && ((i.valor || 0) >= 5 || i.evento);
-  if (grande(sessao.fila[0])) k = 0;
-  else if (sessao.seguidasPrior >= PRIORIDADE_SEGUIDAS) {
+  // regra fixa: 3 presentes (ou 👑) e depois 1 comentário normal, se tiver alguém esperando — vale para qualquer presente
+  if (sessao.seguidasPrior >= PRIORIDADE_SEGUIDAS) {
     const n = sessao.fila.findIndex(i => !ehPrioridade(i));
     if (n >= 0) k = n;
   }

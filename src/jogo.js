@@ -608,8 +608,8 @@ export function receberFala(f) { if (f.id) { if (falasVistas.has(f.id)) return; 
   // presente passa na frente das falas que ainda não tocaram: na frente de presentes mais baratos;
   // e se for grande (5 moedas ou mais, ou com evento), na frente também dos comentários — no máximo a fala que já está tocando vem antes
   if (f.tipo === 'presente' && (f.valor || f.evento)) {
-    const grande = (f.valor || 0) >= 5 || !!f.evento;
-    const i = fila.findIndex(x => grande ? !(x.tipo === 'presente' && ((x.valor || 0) >= (f.valor || 0))) : (x.tipo === 'presente' && (x.valor || 0) < f.valor));
+    // só passa na frente de presentes mais baratos (a vez dos comentários quem decide é o servidor: 3 presentes, 1 comentário)
+    const i = fila.findIndex(x => x.tipo === 'presente' && !x.evento && (x.valor || 0) < (f.valor || 0));
     if (i >= 0) { fila.splice(i, 0, f); tocarProxima(); return; }
   }
   fila.push(f); tocarProxima(); }
@@ -1468,7 +1468,7 @@ setInterval(() => {
   const deveTocar = pronto && temVoz; // toca também no teste (só na tela que tem a voz)
   if (deveTocar && !trilha.tocando) trilhaToca();
   if (!trilha.el) return;
-  const alvo = !deveTocar || divaAtiva ? 0 : tio.falando ? trilhaVol * .7 : trilhaVol; // a fala do tio é o mais importante
+  const alvo = !deveTocar || divaAtiva ? 0 : tio.falando ? trilhaVol * .6 : trilhaVol; // a fala do tio é o mais importante
   trilha.vol += (alvo - trilha.vol) * .25; trilha.el.volume = Math.max(0, Math.min(1, trilha.vol));
 }, 100);
 document.addEventListener('pointerdown', () => { if (!trilha.tocando && trilha.el) trilhaToca(); });
