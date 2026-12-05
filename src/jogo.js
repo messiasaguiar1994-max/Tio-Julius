@@ -1333,24 +1333,26 @@ async function eventoDiva(f) {
   for (let i = pool.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [pool[i], pool[k]] = [pool[k], pool[i]]; }
   if (!pool.length) pool.push('danca1', 'danca2');
   const baixa = (v) => { const e = efTocando.survive; if (e) e.g.gain.setTargetAtTime(Math.min(2.5, GANHO * .75) * v, actx.currentTime, .15); };
-  const fim = t0 + 18000; // a música dura ~19 s
+  const fim = t0 + 19000; // a música segue tocando até ele sair do personagem
   let np = 0; const proxPasso = () => { trocar(pool[np++ % pool.length], .35); };
   proxPasso();
   let trocaEm = performance.now() + 4200;
-  const troca = anima(() => { if (!divaAtiva) return false; if (performance.now() > trocaEm) { proxPasso(); trocaEm = performance.now() + 4200; } });
+  let dancando = true;
+  anima(() => { if (!divaAtiva || !dancando) return false; if (performance.now() > trocaEm) { proxPasso(); trocaEm = performance.now() + 4200; } });
   await espera(.5);
   baixa(.5); await falarAudio(f.resposta, f.audio); baixa(1.1);
   await espera(1.2);
   if (f.resposta2) { bResp.textContent = ''; baixa(.5); await falarAudio(f.resposta2, f.audio2); baixa(1.1); }
   while (performance.now() < fim) await espera(.1);
-  await Promise.race([musica, espera(1.5)]);
+  dancando = false;
+  await espera(.3);
   // acabou: vira de costas e volta de macacão
   trocar('bravo', .3);
   await gira(y0, y0 + Math.PI, .5);
-  vesteDiva(false); divaAtiva = false; holofote(false);
+  vesteDiva(false); holofote(false);
   await gira(y0 + Math.PI, y0 + Math.PI * 2, .5);
   tio.yaw = y0;
-  paraEfeito('survive', .3);
+  paraEfeito('survive', 1); divaAtiva = false; // a música só para quando ele volta de macacão
   tio.cenaLivre = false; tio.planoEvento = null;
   saiEvento();
 }
