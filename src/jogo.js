@@ -920,7 +920,7 @@ async function eventoPatraoChega() {
     // tira da rua os carros estacionados onde o caminhão vai passar e parar
     for (const [k, X, Z] of parados) { const dx = X - parada.x, dz = Z - parada.z, al = dx * f.x + dz * f.z, la = Math.abs(dx * r.x + dz * r.z); if (la < 3 && al > -40 && al < 8) cars.set(k, 999, 999, 0); }
     const inicio = parada.clone().addScaledVector(f, -34);
-    cam.position.copy(inicio); cam.lookAt(inicio.clone().add(f));
+    cam.position.copy(inicio); cam.rotation.set(0, Math.atan2(f.x, f.z), 0, 'YXZ'); // só gira no chão (o lookAt às vezes virava o caminhão de cabeça pra baixo, enterrado)
     const T = 3.6; let t = 0, freou = false;
     anima((dt) => {
       t += dt;
@@ -1440,7 +1440,7 @@ setInterval(() => {
   const deveTocar = pronto && temVoz; // toca também no teste (só na tela que tem a voz)
   if (deveTocar && !trilha.tocando) trilhaToca();
   if (!trilha.el) return;
-  const alvo = !deveTocar || divaAtiva ? 0 : tio.falando ? trilhaVol * .7 : trilhaVol; // a fala do tio é o mais importante
+  const alvo = !deveTocar || divaAtiva ? 0 : tio.falando ? trilhaVol * .9 : trilhaVol; // a fala do tio é o mais importante
   trilha.vol += (alvo - trilha.vol) * .25; trilha.el.volume = Math.max(0, Math.min(1, trilha.vol));
 }, 100);
 document.addEventListener('pointerdown', () => { if (!trilha.tocando && trilha.el) trilhaToca(); });
