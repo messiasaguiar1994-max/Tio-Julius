@@ -463,6 +463,14 @@ async function gritoAudio(lista = GRITOS) {
   let b = await vozFish(t, sessao.voz); if (!b) b = await vozEdge(t); if (!b) return null;
   id = randomUUID(); audios.set(id, { buf: b, t: Date.now() + 864e5 }); gritoCache.set(chave, id); return '/audio/' + id;
 }
+// o que o tio grita brigando com o patrão dentro do caminhão (voz guardada, sai na hora)
+const BRIGA = ['Toma essa pra aprender que hoje é meu dia de folga!', 'Folga é sagrada, patrão! Toma!', 'Me solta! Toma essa! Hoje eu não trabalho!', 'Domingo é dia de descanso, patrão! Toma, toma!', 'Larga minha gola! Toma essa pra aprender!', 'Eu avisei que hoje é folga! Toma!'];
+async function brigaFala() {
+  const t = BRIGA[Math.floor(Math.random() * BRIGA.length)], chave = sessao.voz + '|' + t;
+  let id = gritoCache.get(chave);
+  if (!(id && audios.has(id))) { let b = await vozFish(t, sessao.voz); if (!b) b = await vozEdge(t); if (!b) return { briga: t, audioBriga: null }; id = randomUUID(); audios.set(id, { buf: b, t: Date.now() + 864e5 }); gritoCache.set(chave, id); }
+  return { briga: t, audioBriga: '/audio/' + id };
+}
 // ---------- presentes com evento no jogo (pelo valor de UMA unidade do presente)
 // 1-4 moedas: agradecimento normal | 5-9: garça faz cocô na farda | 10-29: caminhão do patrão | 30+: entra no bairro (anda junto)
 // 30+: touro dá uma chifrada no tio (a pessoa vem montada nele)
@@ -742,7 +750,8 @@ async function processa() {
       console.log('Evento de presente:', it.evento, 'por', it.nome);
     }
     let audio2 = null, audio3 = null;
-    if (it.evento === 'patrao') audio3 = await gritoAudio();
+    let extra = {};
+    if (it.evento === 'patrao') { audio3 = await gritoAudio(); extra = await brigaFala(); }
     if (it.evento === 'touro') audio3 = await gritoAudio(GEMIDOS);
     let audio4 = null;
     if (resposta3) { let b3 = await vozFish(resposta3, sessao.voz); if (!b3) b3 = await vozEdge(resposta3); if (b3) { const id3 = randomUUID(); audios.set(id3, { buf: b3, t: Date.now() }); audio4 = '/audio/' + id3; } }
@@ -764,7 +773,7 @@ async function processa() {
     if (it.historia) { sessao.historiasContadas.push(resposta.slice(0, 140)); if (sessao.historiasContadas.length > 6) sessao.historiasContadas.shift(); }
     if (it.tipo === 'presente') { sessao.presentes.push(resposta); if (sessao.presentes.length > 10) sessao.presentes.shift(); }
     console.log('Fala enviada:', '[' + (it.evento ? 'cena ' + it.evento : it.tipo === 'presente' ? 'presente ' + (it.valor || 0) : it.vip ? 'comentário 👑' : it.tipo) + ']', it.nome, '|', resposta.slice(0, 60), '| voz:', qual, '| telas abertas:', io.engine.clientsCount);
-    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : (it.tipo === 'presente' ? '🎁 ' + it.texto : ''), resposta, audio, tipo: it.tipo, evento: it.evento || null, resposta2, audio2, audio3, resposta3, audio4, turma: it.evento === 'bairro' ? sessao.turma : undefined });
+    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : (it.tipo === 'presente' ? '🎁 ' + it.texto : ''), resposta, audio, tipo: it.tipo, evento: it.evento || null, resposta2, audio2, audio3, resposta3, audio4, turma: it.evento === 'bairro' ? sessao.turma : undefined , ...extra });
   } catch (e) { console.log('Erro na fala:', e.message); }
   sessao.ocupado = false;
   processa();
@@ -979,9 +988,9 @@ io.on('connection', (s) => {
         resposta = partes[0].trim(); resposta2 = (partes[1] || '').trim(); if (ev === 'patrao') resposta3 = (partes.slice(2).join(' ') || `${nome}, hoje é minha folga! Nunca mais chama meu patrão!`).trim(); if (ev === 'diva') resposta3 = (partes.slice(2).join(' ') || `${nome}, nunca mais me faz passar uma humilhação dessas, viu?`).trim(); if (ev === 'touro') resposta3 = (partes.slice(2).join(' ') || `Ai, ${nome}... nunca mais faz isso comigo, viu?`).trim();
       } else resposta = resposta.replace(/\s*\|\|\s*/g, ' ');
       const voz = async (t) => { if (!t) return null; let b = await vozFish(t, sessao.voz); if (!b) b = await vozEdge(t); if (!b) return null; const id = randomUUID(); audios.set(id, { buf: b, t: Date.now() }); return '/audio/' + id; };
-      const [audio, audio2, audio4, audio3] = await Promise.all([voz(resposta), voz(resposta2), voz(resposta3), ev === 'patrao' ? gritoAudio() : ev === 'touro' ? gritoAudio(GEMIDOS) : null]);
+      const [audio, audio2, audio4, audio3, extra] = await Promise.all([voz(resposta), voz(resposta2), voz(resposta3), ev === 'patrao' ? gritoAudio() : ev === 'touro' ? gritoAudio(GEMIDOS) : null, ev === 'patrao' ? brigaFala() : {}]);
       console.log('Teste de evento:', ev, '|', resposta.slice(0, 60));
-      cb({ id: randomUUID(), nome, arroba: nome, foto: '', pergunta: '🎁 ' + texto, resposta, resposta2, resposta3, audio, audio2, audio3, audio4, tipo: 'presente', evento: ev });
+      cb({ id: randomUUID(), nome, arroba: nome, foto: '', pergunta: '🎁 ' + texto, resposta, resposta2, resposta3, audio, audio2, audio3, audio4, tipo: 'presente', evento: ev, ...extra });
     } catch (e) { cb({ erro: e.message }); }
   });
   s.on('tocou', () => {

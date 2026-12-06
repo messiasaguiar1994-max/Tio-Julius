@@ -127,7 +127,11 @@ new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
     const fr = new Map();
     for (const m of tio.malhas) { const pa = m.geometry.attributes.position; for (let k = 0; k < pa.count; k += 2) { v.fromBufferAttribute(pa, k); m.boneTransform ? m.boneTransform(k, v) : m.applyBoneTransform && m.applyBoneTransform(k, v); v.applyMatrix4(m.matrixWorld); holder.worldToLocal(v);
       if (v.y < .5 || v.y > 1.47 || Math.abs(v.x) > .3) continue; const key = Math.round(v.y / .05) + ':' + Math.round(v.x / .04); if (!fr.has(key) || fr.get(key) < v.z) fr.set(key, v.z); } }
-    tio.frenteCorpo = fr; }
+    tio.frenteCorpo = fr;
+    // ponto mais alto da careca (para o cocô que cai na cabeça)
+    if (tio.cabeca) { let topo = null;
+      for (const m of tio.malhas) { const pa = m.geometry.attributes.position; for (let k = 0; k < pa.count; k += 3) { v.fromBufferAttribute(pa, k); m.boneTransform ? m.boneTransform(k, v) : m.applyBoneTransform && m.applyBoneTransform(k, v); v.applyMatrix4(m.matrixWorld); if (!topo || v.y > topo.y) topo = v.clone(); } }
+      if (topo) tio.topoCabeca = tio.cabeca.worldToLocal(topo.clone()); } }
   console.log('velocidade dos pés', tio.passo);
   tio.acts.andar.play();
   // sombra redonda
@@ -170,9 +174,22 @@ export function dancar() { acao('danca'); }
 
 function trocar(nome, fade = .4) {
   const novo = tio.acts[nome]; if (!novo) return;
-  for (const [k, a] of Object.entries(tio.acts)) if (k !== nome && a.isRunning()) a.fadeOut(fade);
+  for (const [k, a] of Object.entries(tio.acts)) {
+    if (k === nome) continue;
+    if (a.isRunning()) a.fadeOut(fade);
+    else if (a.getEffectiveWeight() > 0) a.stop(); // animação de "uma vez só" parada no fim (levantar, abrir porta...): sai de vez, senão mistura com o andar e ele fica duro
+  }
   novo.reset().setEffectiveWeight(1).fadeIn(fade).play();
 }
+// segurança: andando, só o andar pode estar valendo (nada fica misturado com o passar do tempo)
+setInterval(() => {
+  if (!tio.acts || tio.estado !== 'andar' || tio.falando) return;
+  for (const [k, a] of Object.entries(tio.acts)) {
+    if (k === 'andar' || k === 'andar2') continue;
+    if (!a.isRunning() && a.getEffectiveWeight() > 0) a.stop();
+    if (a.isRunning() && a.getEffectiveWeight() < .01) a.stop();
+  }
+}, 2000);
 
 
 // ---------------- pedestres (vida urbana)
@@ -638,7 +655,7 @@ async function tocarProxima() {
   aplaudindo = f.tipo === 'presente';
   if (f.turma) sincronizaTurma(f.turma);
   try {
-    if (f.evento === 'garca') { balao.style.display = 'none'; await eventoGarca(); acao('bravo'); balao.style.display = 'block'; bw = 0; await espera(.3); }
+    if (f.evento === 'garca') { balao.style.display = 'none'; const n = Math.max(1, Math.min(3, f.qtd || 1)); for (let i = 0; i < n; i++) await eventoGarca(i); acao('bravo'); balao.style.display = 'block'; bw = 0; await espera(.3); }
     else if (f.evento === 'patrao') { tio.musicaCena = 'patrao'; await eventoPatraoChega(); await efeito('patrao'); } // o patrão desce brigando e rindo; depois o tio responde
   } catch (e) { relata('evento falhou: ' + e.message); }
   if (f.evento === 'diva') {
@@ -821,6 +838,26 @@ function texturaCoco() {
 let texCoco = null; const manchas = [];
 const _ray = new THREE.Raycaster();
 let fimManchas = null, matCoco = null;
+function alvoCareca() { // topo da cabeça (onde cai o cocô quando acerta a careca)
+  if (!tio.cabeca) return null;
+  tio.obj.updateMatrixWorld(true);
+  if (tio.topoCabeca) return tio.cabeca.localToWorld(tio.topoCabeca.clone());
+  const p = tio.cabeca.getWorldPosition(new THREE.Vector3()); p.y += .2; return p;
+}
+function sujaCareca() {
+  texCoco = texCoco || texturaCoco();
+  matCoco = matCoco || new THREE.MeshBasicMaterial({ map: texCoco, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
+  if (!tio.cabeca || !tio.topoCabeca) return sujaFarda();
+  // mancha "deitada" no alto da careca, presa no osso da cabeça (acompanha a cabeça)
+  const n = tio.topoCabeca.clone().normalize();
+  const R = .1, m = new THREE.Mesh(new THREE.SphereGeometry(R, 20, 10, 0, Math.PI * 2, 0, Math.PI * .3), matCoco); // casquinha com a curva da careca
+  const esc = 1 / tio.cabeca.getWorldScale(new THREE.Vector3()).x;
+  m.scale.setScalar(esc); m.position.copy(tio.topoCabeca).addScaledVector(n, (-R + .004) * esc);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n); m.rotateY(rnd() * 6.28);
+  tio.cabeca.add(m); manchas.push(m);
+  clearTimeout(fimManchas);
+  fimManchas = setTimeout(() => { for (const v of manchas) { v.parent && v.parent.remove(v); v.geometry.dispose(); } manchas.length = 0; }, 90000);
+}
 function sujaFarda() {
   texCoco = texCoco || texturaCoco();
   matCoco = matCoco || new THREE.MeshBasicMaterial({ map: texCoco, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
@@ -848,11 +885,12 @@ function sujaFarda() {
   clearTimeout(fimManchas);
   fimManchas = setTimeout(() => { for (const v of manchas) { v.parent && v.parent.remove(v); v.geometry.dispose(); } manchas.length = 0; }, 90000);
 }
-function eventoGarca() {
+function eventoGarca(i = 0) {
+  const naCareca = rnd() < .35 && !!tio.topoCabeca; // às vezes acerta bem no alto da careca
   return new Promise(res => {
     const ave = criaGarca(); scene.add(ave); efeito('garca');
     const { f } = { f: new THREE.Vector3(Math.sin(tio.yaw), 0, Math.cos(tio.yaw)) };
-    const lat = new THREE.Vector3(f.z, 0, -f.x), lado = rnd() < .5 ? 1 : -1;
+    const lat = new THREE.Vector3(f.z, 0, -f.x), lado = i ? (i % 2 ? -1 : 1) * (eventoGarca.lado || 1) : (eventoGarca.lado = rnd() < .5 ? 1 : -1);
     const T = 5.2; let t = 0, soltou = false, gota = null, tg = 0;
     anima((dt) => {
       t += dt;
@@ -873,9 +911,9 @@ function eventoGarca() {
         gota.position.copy(ave.position); gota.position.y -= .15; scene.add(gota);
       }
       if (gota) {
-        tg += dt; const alvo = tio.pos.clone().addScaledVector(base, .18); alvo.y += 1.4;
+        tg += dt; const alvo = naCareca ? (alvoCareca() || tio.pos.clone().setY(tio.pos.y + 1.75)) : tio.pos.clone().addScaledVector(base, .18).setY(tio.pos.y + 1.4);
         gota.position.lerp(alvo, Math.min(1, dt * 7 + tg * .12));
-        if (gota.position.distanceTo(alvo) < .08 || tg > .7) { scene.remove(gota); gota = null; sujaFarda(); efeito('peido'); res(); }
+        if (gota.position.distanceTo(alvo) < .08 || tg > .7) { scene.remove(gota); gota = null; naCareca ? sujaCareca() : sujaFarda(); efeito('peido'); res(); }
       }
       if (t > T) { scene.remove(ave); if (!soltou) { sujaFarda(); efeito('peido'); res(); } return false; }
     });
@@ -1086,9 +1124,11 @@ async function eventoPatraoEntra(fala) {
     // lá dentro: briga com o patrão (o caminhão balança o tempo todo)
     await espera(.4);
     const briga = efeito('briga', 1.1);
-    setTimeout(() => tocaAudio(gritoUrl), 2600); // AAAHHH no meio da briga
-    let brigando = true; briga.then(() => { brigando = false; });
-    setTimeout(() => { brigando = false; }, 6500);
+    // o tio grita com o patrão lá de dentro ("toma essa pra aprender que hoje é meu dia de folga!"), depois o AAAHHH
+    const gritos = (async () => { await espera(.5); if (fala.briga) { bResp.textContent = ''; await falarAudio(fala.briga, fala.audioBriga); } tocaAudio(gritoUrl); await espera(1.2); })();
+    let somAcabou = false, falaAcabou = false, brigando = true;
+    briga.then(() => { somAcabou = true; brigando = !falaAcabou; }); gritos.then(() => { falaAcabou = true; brigando = !somAcabou; });
+    setTimeout(() => { brigando = false; }, 9000);
     await new Promise(res => { let t = 0, tParou = null; anima((dt) => { t += dt; if (!brigando && tParou === null) tParou = t; const e = brigando ? 1 : Math.max(0, 1 - (t - tParou) * 3);
       cam.rotation.z = (Math.sin(t * 19) * .05 + Math.sin(t * 31) * .025) * e; cam.position.y = Math.abs(Math.sin(t * 11)) * .1 * e;
       if (!brigando && e <= 0) { cam.rotation.z = 0; cam.position.y = 0; res(); return false; } }); });
@@ -1553,7 +1593,9 @@ async function eventoDiva(f) {
   baixa(.45); await falarAudio(f.resposta, f.audio); baixa(.85);
   await espera(1.2);
   if (f.resposta2) { bResp.textContent = ''; baixa(.45); await falarAudio(f.resposta2, f.audio2); baixa(.85); }
-  while (performance.now() < fim) await espera(.1);
+  baixa(1.1); // parou de falar: a música sobe e ele só dança
+  const fimDanca = Math.max(fim + 4000, performance.now() + 6000); // +4 s de dança no fim (pelo menos 6 s depois da última fala)
+  while (performance.now() < fimDanca) await espera(.1);
   dancando = false;
   await espera(.3);
   // acabou: vira de costas e volta de macacão
@@ -1902,7 +1944,7 @@ const _pq = setInterval(() => { preaquece(); if (preaquecido) clearInterval(_pq)
 window.__criaPatrao = () => criaPatrao(); window.__turma = sincronizaTurma; window.__mAcao = moradorAcao; window.__mFala = moradorFala; window.__mTroca = moradorTroca; window.__touro = () => receberFalaJa({ nome: 'Maria', arroba: 'maria_teste', foto: '', pergunta: '🎁 teste', resposta: 'Meu Deus, o que é aquilo? Logo hoje!', resposta2: 'Ai! Ui! Maria, pra que isso?! Ai, minha coluna!', resposta3: 'Ai, Maria... nunca mais faz isso comigo, viu?', tipo: 'presente', evento: 'touro' }); window.__diva = () => receberFalaJa({ nome: 'Joao', foto: '', pergunta: '🎁 teste', resposta: 'Joao! Que vergonha! Meus vizinhos tão tudo vendo isso!', resposta2: 'Essa peruca nem é minha! Se rasgar, quem paga é você!', resposta3: 'Joao, nunca mais me faz passar uma humilhação dessas, viu?', tipo: 'presente', evento: 'diva' }); window.__palmas = (v) => { aplaudindo = v; }; window.__suja = (n) => { for (let i = 0; i < n; i++) sujaFarda(); }; window.__manchas = manchas;
 window.__cabOk = () => turma.map(m => [m.k, m.osCab ? m.osCab.name : null]);
 window.__naEsquina = () => naEsquina(); window.__offs = () => { const off = (v) => { const l = ((v - nodePos(0)) % P + P) % P; return Math.abs(l < P / 2 ? l : l - P); }; const f = (p) => { const a = off(p.x), b = off(p.z); return +(a < 9 && (b >= 9 || a < b) ? a : b).toFixed(2); }; return { tio: f(tio.pos), turma: turma.map(m => f(m.pos)) }; };
-window.__evento = (ev) => receberFala({ nome: 'teste', foto: '', pergunta: '🎁 teste', resposta: ev === 'patrao' ? 'Não acredito que você chamou meu patrão!' : 'Ah, como você faz uma coisa dessas?', resposta2: ev === 'patrao' ? 'Me solta! Me solta! Eu não quero trabalhar!' : null, resposta3: ev === 'patrao' ? 'Olha meu olho roxo! Hoje é minha folga!' : null, tipo: 'presente', evento: ev });
+window.__evento = (ev, qtd = 1) => receberFala({ qtd, nome: 'teste', foto: '', pergunta: '🎁 teste', resposta: ev === 'patrao' ? 'Não acredito que você chamou meu patrão!' : 'Ah, como você faz uma coisa dessas?', resposta2: ev === 'patrao' ? 'Me solta! Me solta! Eu não quero trabalhar!' : null, resposta3: ev === 'patrao' ? 'Olha meu olho roxo! Hoje é minha folga!' : null, briga: ev === 'patrao' ? 'Toma essa pra aprender que hoje é meu dia de folga!' : null, tipo: 'presente', evento: ev });
 
 // ---------------- loop
 const clock = new THREE.Clock(); const perf = { n: 0, t: 0 };
@@ -2109,3 +2151,4 @@ document.getElementById('btn-live').onclick = () => iniciar({ usuario: document.
 document.getElementById('btn-teste').onclick = () => iniciar({ usuario: document.getElementById('in-user').value.trim().replace(/^@/, ''), voz: document.getElementById('in-voz').value.trim(), modoTeste: true });
 // link automático: com ?user= conecta na live; sem ele (ou com ?teste=1) entra no modo teste
 if (CFG.auto) { const u = (qs.get('user') || '').replace(/^@/, ''); const teste = qs.get('teste') === '1' || !u; iniciar({ usuario: u, modoTeste: teste }); }
+window.__careca = () => sujaCareca();
