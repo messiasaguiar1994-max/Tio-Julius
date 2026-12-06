@@ -936,7 +936,7 @@ io.on('connection', (s) => {
     const outra = [...io.sockets.sockets.values()].find(x => x.id !== s.id && x.data.iniciou && !x.data.teste) || [...io.sockets.sockets.values()].find(x => x.id !== s.id && x.data.iniciou);
     defineVoz(outra ? outra.id : null);
   });
-  s.on('iniciar', ({ usuario, voz, teste }) => {
+  s.on('iniciar', ({ usuario, voz, teste, testeAuto }) => {
     s.data.iniciou = true; s.data.teste = !!teste;
     const vozAtual = telaVoz && io.sockets.sockets.get(telaVoz);
     if (!teste || !vozAtual || (vozAtual.data.teste && !teste)) defineVoz(s.id); else s.emit('papel', { voz: false });
@@ -948,6 +948,11 @@ io.on('connection', (s) => {
     if (teste && live && liveUser && Date.now() - ultimoEvento < 90e3) {
       // a live está rolando: a tela de teste só usa os botões, sem comentários de exemplo (senão eles iam aparecer na live)
       s.emit('status', { texto: 'Modo teste com a live ligada: use os botões (só aparece nesta tela)', ok: true });
+    } else if (teste && !testeAuto) {
+      // teste comum: só os botões, sem comentários/presentes de exemplo (assim cada botão responde na hora)
+      clearInterval(testeTimer); testeTimer = null; sessao.fila = sessao.fila.filter(i => !TESTE.some(([n]) => n === i.nome));
+      if (!vozAtual || vozAtual.data.teste) defineVoz(s.id); // sem a live: a tela de teste fala
+      s.emit('status', { texto: 'Modo teste: clique nos botões (clique uma vez na tela antes, pra liberar o som)', ok: true });
     } else if (teste) {
       clearInterval(testeTimer);
       const tick = () => { const [n, t] = TESTE[testeK++ % TESTE.length]; enfileira(itemComentario(n, '', t)); if (testeK % 3 === 0) io.emit('seguiu', { nome: n, foto: '' }); if (testeK % 3 === 0) { const ev = [null, 'garca', 'patrao', 'touro'][(testeK / 3) % 4]; enfileira({ tipo: 'presente', nome: n, foto: '', texto: ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : ev === 'touro' ? 'Capybara' : 'Rose', qtd: 1, tamanho: 'pequeno', evento: ev }, true); } };
@@ -958,7 +963,7 @@ io.on('connection', (s) => {
   // botões do modo teste: gera a fala (IA + voz) e devolve SÓ para quem clicou (não entra na fila da live)
   s.on('testeEvento', async (ev, cb) => {
     if (typeof cb !== 'function' || !['garca', 'patrao', 'bairro', 'touro', 'diva'].includes(ev)) return;
-    if (Date.now() - (s.data.ultTeste || 0) < 4000) return cb({ erro: 'espere uns segundos' });
+    if (Date.now() - (s.data.ultTeste || 0) < 1500) return cb({ erro: 'espere uns segundos' });
     s.data.ultTeste = Date.now();
     try {
       let nome = ev === 'bairro' ? 'morador_' + Math.floor(Math.random() * 900 + 100) : 'teste_' + ev;
