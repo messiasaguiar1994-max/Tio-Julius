@@ -647,7 +647,7 @@ function enfileira(item, prioridade = false) {
   processa();
 }
 // intercala: no máximo 3 de prioridade (presente ou quem mandou presente) seguidos; depois 1 comentário normal, se tiver
-const PRIORIDADE_SEGUIDAS = 1; // 1 presente, 1 comentário (quando tem comentário esperando)
+const PRIORIDADE_SEGUIDAS = 3; // 3 presentes, 1 comentário (quando tem comentário esperando)
 // quem já foi agradecido há menos de 60 s e manda outro presentinho não fura a fila de novo (vai na vez dos comentários)
 const AGRADECIDO = new Map();
 const repetidoRecente = (i) => i.tipo === 'presente' && !i.evento && (i.valor || 0) < 5 && Date.now() - (AGRADECIDO.get(i.nome) || 0) < 60e3;
