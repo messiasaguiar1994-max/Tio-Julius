@@ -642,26 +642,31 @@ function enfileira(item, prioridade = false) {
   let sobra = Math.max(0, 6 - pres.filter(i => i.evento).length);
   const presFila = pres.filter(i => i.evento || sobra-- > 0);
   const vips = sessao.fila.filter(i => i.tipo !== 'presente' && i.vip);
-  const resto = sessao.fila.filter(i => i.tipo !== 'presente' && !i.vip).slice(-5);
+  const resto = sessao.fila.filter(i => i.tipo !== 'presente' && !i.vip).slice(-8);
   sessao.fila = [...presFila, ...vips.slice(0, 5), ...resto];
   processa();
 }
 // intercala: no máximo 3 de prioridade (presente ou quem mandou presente) seguidos; depois 1 comentário normal, se tiver
-const PRIORIDADE_SEGUIDAS = 3;
-const ehPrioridade = (i) => i.tipo === 'presente' || i.vip;
+const PRIORIDADE_SEGUIDAS = 1; // 1 presente, 1 comentário (quando tem comentário esperando)
+// quem já foi agradecido há menos de 60 s e manda outro presentinho não fura a fila de novo (vai na vez dos comentários)
+const AGRADECIDO = new Map();
+const repetidoRecente = (i) => i.tipo === 'presente' && !i.evento && (i.valor || 0) < 5 && Date.now() - (AGRADECIDO.get(i.nome) || 0) < 60e3;
+const ehPrioridade = (i) => (i.tipo === 'presente' && !repetidoRecente(i)) || (i.vip && i.tipo !== 'presente');
 function proximoDaFila() {
-  // no máximo 3 de prioridade seguidos (agradecimento de presente ou comentário 👑); depois 1 comentário normal, se tiver
-  let k = 0;
   // presente que chama cena (garça, patrão, touro, humilhação) fura a fila de tudo
   const ev = sessao.fila.findIndex(i => i.tipo === 'presente' && i.evento);
   if (ev >= 0) return sessao.fila.splice(ev, 1)[0];
-  // os outros presentes (rosa etc.): no máximo 3 seguidos, depois 1 comentário normal, se tiver alguém esperando
-  if (sessao.seguidasPrior >= PRIORIDADE_SEGUIDAS) {
-    const n = sessao.fila.findIndex(i => !ehPrioridade(i));
-    if (n >= 0) k = n;
-  }
+  // depois: 1 presente, 1 comentário (se tiver comentário esperando). Quem foi agradecido há menos de 60 s e manda outro
+  // presentinho vai pra trás dos comentários (assim quem manda rosa toda hora não toma a live inteira)
+  const novoPres = (i) => i.tipo === 'presente' && !repetidoRecente(i);
+  const coment = (i) => i.tipo !== 'presente';
+  const ordem = sessao.seguidasPrior >= PRIORIDADE_SEGUIDAS ? [coment, novoPres] : [novoPres, coment];
+  let k = -1;
+  for (const f of ordem) { k = sessao.fila.findIndex(f); if (k >= 0) break; }
+  if (k < 0) k = 0;
   const it = sessao.fila.splice(k, 1)[0];
-  sessao.seguidasPrior = ehPrioridade(it) ? sessao.seguidasPrior + 1 : 0;
+  sessao.seguidasPrior = novoPres(it) ? sessao.seguidasPrior + 1 : 0;
+  if (it.tipo === 'presente') AGRADECIDO.set(it.nome, Date.now());
   return it;
 }
 async function processa() {

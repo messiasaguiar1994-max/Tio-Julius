@@ -612,7 +612,7 @@ export function receberFala(f) { if (f.id) { if (falasVistas.has(f.id)) return; 
   if (f.tipo === 'presente') {
     // presente com cena fura a fila de tudo; qualquer outro presente (até 1 rosa) passa na frente dos comentários que ainda não tocaram
     // e dos presentes mais baratos — no máximo espera a fala que já está tocando
-    const i = f.evento ? fila.findIndex(x => !(x.tipo === 'presente' && x.evento)) : fila.findIndex(x => !(x.tipo === 'presente' && (x.evento || (x.valor || 0) >= (f.valor || 0))));
+    const i = f.evento ? fila.findIndex(x => !(x.tipo === 'presente' && x.evento)) : -1; // a ordem presente/comentário quem decide é o servidor (1 e 1)
     if (i >= 0) { fila.splice(i, 0, f); tocarProxima(); return; }
   }
   fila.push(f); tocarProxima(); }
