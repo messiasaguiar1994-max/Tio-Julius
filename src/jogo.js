@@ -511,7 +511,7 @@ async function amplifica() {
   } catch (e) { relata('amplificador falhou: ' + e.message); }
 }
 // efeitos sonoros curtos (garça chegando, peido) — tocados pelo Web Audio, com o mesmo volume da voz
-const EFEITOS = { garca: 'sons/garca.mp3', peido: 'sons/peido.mp3', freio: 'sons/freio.mp3', patrao: 'sons/patrao.mp3', passos: 'sons/touro_passos.mp3', touroBravo: 'sons/touro_bravo.mp3', mugido: 'sons/touro_mugido.mp3', bizarro: 'sons/touro_bizarro.mp3', grito: 'sons/touro_grito.mp3', subindo: 'sons/touro_subindo.mp3', caindo: 'sons/touro_caindo.mp3', impacto: 'sons/touro_impacto.mp3', survive: 'sons/survive.mp3', surviveIntro: 'sons/survive_intro.mp3' }, efBuf = {}, efRaw = {};
+const EFEITOS = { garca: 'sons/garca.mp3', peido: 'sons/peido.mp3', freio: 'sons/freio.mp3', patrao: 'sons/patrao.mp3', passos: 'sons/touro_passos.mp3', touroBravo: 'sons/touro_bravo.mp3', mugido: 'sons/touro_mugido.mp3', bizarro: 'sons/touro_bizarro.mp3', grito: 'sons/touro_grito.mp3', subindo: 'sons/touro_subindo.mp3', caindo: 'sons/touro_caindo.mp3', impacto: 'sons/touro_impacto.mp3', survive: 'sons/survive.mp3', briga: 'sons/briga.mp3', surviveIntro: 'sons/survive_intro.mp3' }, efBuf = {}, efRaw = {};
 for (const [k, u] of Object.entries(EFEITOS)) efRaw[k] = fetch(u).then(r => r.arrayBuffer()).catch(() => null); // já baixa os sons no começo
 let temVoz = true, somDaFala = true; // temVoz: esta tela é a que fala (o servidor escolhe uma só)
 const efTocando = {};
@@ -916,6 +916,12 @@ function criaCaminhao() {
   const porta = new THREE.Mesh(new THREE.BoxGeometry(.04, 1.25, .95), new THREE.MeshStandardMaterial({ color: 0x2a4c8f, roughness: .5 })); porta.position.set(0, 0, -.475); dobra.add(porta);
   const janP = new THREE.Mesh(new THREE.BoxGeometry(.05, .45, .7), vidro); janP.position.set(-.01, .3, -.45); dobra.add(janP);
   g.userData.portaGeo = porta; g.userData.dobra = dobra;
+  // alçapão no teto do baú (lado da calçada): o tio foge por ele
+  const buraco = new THREE.Mesh(new THREE.PlaneGeometry(.68, .68), new THREE.MeshBasicMaterial({ color: 0x050505 })); buraco.rotation.x = -Math.PI / 2; buraco.position.set(-.55, 3.056, -.9); g.add(buraco);
+  const alc = new THREE.Group(); alc.position.set(-.55 + .38, 3.06, -.9); g.add(alc);
+  const tampa = new THREE.Mesh(new THREE.BoxGeometry(.76, .05, .76), new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: .45, metalness: .5 })); tampa.position.set(-.38, .025, 0); alc.add(tampa);
+  const puxador = new THREE.Mesh(new THREE.BoxGeometry(.06, .04, .22), cromo); puxador.position.set(-.66, .065, 0); alc.add(puxador);
+  g.userData.alcapao = alc;
   const grade = new THREE.Mesh(new THREE.BoxGeometry(1.4, .5, .05), cromo); grade.position.set(0, .95, 3.76); g.add(grade);
   for (const s of [-1, 1]) { const farol = new THREE.Mesh(new THREE.CircleGeometry(.15, 12), new THREE.MeshBasicMaterial({ color: 0xfff3c4 })); farol.position.set(s * .78, 1.0, 3.77); g.add(farol); }
   const chassi = new THREE.Mesh(new THREE.BoxGeometry(2.0, .3, 6.6), new THREE.MeshStandardMaterial({ color: 0x222222 })); chassi.position.set(0, .55, .35); g.add(chassi);
@@ -1077,14 +1083,16 @@ async function eventoPatraoEntra(fala) {
     batida(); const tremor = sacode(1.4, .9); // pancada lá dentro: o caminhão balança
     // 4) bate a porta
     await espera(.3); await abrePorta(0, .25); batida(); await tremor;
-    // 2 s de silêncio... e começa a briga lá dentro
-    await espera(2);
-    for (let k = 0; k < 11; k++) {
-      soco(.8 + Math.random() * .5); if (k % 3 === 2) batida(); sacode(.55 + Math.random() * .4, .3);
-      if (k === 4) tocaAudio(gritoUrl); // AAAHHH
-      await espera(.16 + Math.random() * .28);
-    }
-    await espera(.9);
+    // lá dentro: briga com o patrão (o caminhão balança o tempo todo)
+    await espera(.4);
+    const briga = efeito('briga', 1.1);
+    setTimeout(() => tocaAudio(gritoUrl), 2600); // AAAHHH no meio da briga
+    let brigando = true; briga.then(() => { brigando = false; });
+    setTimeout(() => { brigando = false; }, 6500);
+    await new Promise(res => { let t = 0, tParou = null; anima((dt) => { t += dt; if (!brigando && tParou === null) tParou = t; const e = brigando ? 1 : Math.max(0, 1 - (t - tParou) * 3);
+      cam.rotation.z = (Math.sin(t * 19) * .05 + Math.sin(t * 31) * .025) * e; cam.position.y = Math.abs(Math.sin(t * 11)) * .1 * e;
+      if (!brigando && e <= 0) { cam.rotation.z = 0; cam.position.y = 0; res(); return false; } }); });
+    await espera(.5);
   } else {
     trocar('andar', .3); tio.acts.andar.timeScale = 1;
     await new Promise(res => { const ini = tio.pos.clone(), yaw0 = tio.yaw, alvoYaw = Math.atan2(porta.x - ini.x, porta.z - ini.z); let t = 0;
@@ -1103,7 +1111,10 @@ async function eventoPatraoEntra(fala) {
   const pCab = teto.clone().setY(teto.y - altCab + .04), pEsc = pCab.clone().setY(pCab.y - .45);
   tio.carregado = { pos: pEsc.clone(), quat: qR.clone() };
   const planoLargo = tio.planoEvento;
-  await espera(.5);
+  // abre o alçapão do teto (tuc!)
+  const alc = cam.userData.alcapao;
+  if (alc) { batida(); await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / .35); alc.rotation.z = -1.95 * (1 - Math.pow(1 - k, 3)); if (k >= 1) { res(); return false; } }); }); }
+  await espera(.3);
   botaOlhoRoxo();
   const cabW = teto.clone().setY(teto.y + .22);
   tio.balaoCanto = true; // o balão vai pro canto pra não tampar a cara dele
