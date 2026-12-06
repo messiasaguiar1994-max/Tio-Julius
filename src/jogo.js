@@ -636,7 +636,7 @@ async function tocarProxima() {
   if (f.turma) sincronizaTurma(f.turma);
   try {
     if (f.evento === 'garca') { balao.style.display = 'none'; await eventoGarca(); acao('bravo'); balao.style.display = 'block'; bw = 0; await espera(.3); }
-    else if (f.evento === 'patrao') { await eventoPatraoChega(); await efeito('patrao'); } // o patrão desce brigando e rindo; depois o tio responde
+    else if (f.evento === 'patrao') { tio.musicaCena = 'patrao'; await eventoPatraoChega(); await efeito('patrao'); } // o patrão desce brigando e rindo; depois o tio responde
   } catch (e) { relata('evento falhou: ' + e.message); }
   if (f.evento === 'diva') {
     try { await eventoDiva(f); } catch (e) { relata('diva falhou: ' + e.message); fimDiva(); }
@@ -652,7 +652,7 @@ async function tocarProxima() {
       if (f.resposta3) { bResp.textContent = ''; await falarAudio(f.resposta3, f.audio4); } // reclama com quem chamou o patrão
       else if (f.resposta2 && !f.resposta3 && !tio.protestou) { bResp.textContent = ''; await falarAudio(f.resposta2, f.audio2); }
     } catch (e) { relata('caminhão falhou: ' + e.message); }
-    tiraOlhoRoxo(); saiEvento();
+    tiraOlhoRoxo(); saiEvento(); tio.musicaCena = null;
   }
   await new Promise(r => setTimeout(r, 1400));
   if (comBalao) {
@@ -1220,7 +1220,7 @@ function poeira(cena, pos, forte = 1) { // nuvenzinha de poeira que cresce e som
   const s0 = 1 + Math.random(); m.scale.setScalar(s0); scene.add(m); cena.poeiras.push({ m, t: 0, s0, vida: 2 + Math.random() * 1.2 });
 }
 function fimTouro() {
-  const c = cenaTouro; if (!c) return; cenaTouro = null;
+  const c = cenaTouro; if (!c) return; cenaTouro = null; tio.musicaCena = null; // a trilha volta
   for (const p of c.poeiras) scene.remove(p.m);
   for (const n of c.nuvens || []) scene.remove(n);
   if (c.touro) scene.remove(c.touro);
@@ -1279,17 +1279,18 @@ async function eventoTouro(f) {
   const corre = (de, ate, vel, cada) => new Promise(res => { const d = de.distanceTo(ate), dir = ate.clone().sub(de).normalize(); touro.rotation.y = Math.atan2(dir.x, dir.z); let s = 0, acc = 0;
     anima((dt) => { if (cenaTouro !== c) { res(); return false; } s = Math.min(d, s + vel * dt * c.lento); touro.position.copy(de).addScaledVector(dir, s); acc += dt; if (acc > .06) { acc = 0; poeira(c, touro.position, 1); } if (cada) cada(s / d); if (s >= d) { res(); return false; } }); });
   // 1) passos e mugido lá longe; o tio para e olha pra trás
+  tio.musicaCena = 'tensao'; // para a trilha e entra a música de tensão
   efeito('passos', .5); efeito('passos', .5);
   const yaw0 = tio.yaw, yawOlha = Math.atan2(-F.x + r.x * .6, -F.z + r.z * .6);
   anima((dt) => { if (cenaTouro !== c) return false; tio.yaw = lerpAng(tio.yaw, yawOlha, Math.min(1, dt * 4)); if (Math.abs(tio.yaw - yawOlha) < .02) return false; });
   // nuvem de poeira crescendo no fundo da rua
   let nuvem = true; (async () => { while (nuvem && cenaTouro === c) { for (let k = 0; k < 3; k++) poeira(c, ini, 1.3); await espera(.12); } })();
-  await espera(1.6);
+  await espera(2.6); // fica olhando a poeira, se perguntando o que é aquilo
   // 2) preocupado: "Meu Deus, o que é aquilo? Logo hoje!"
   efeito('passos', .7);
   await falarAudio(f.resposta, f.audio);
   // 3) o touro sai da poeira, mugindo, e vem pra cima
-  touro.visible = true; efeito('touroBravo', 1); setTimeout(() => efeito('passos', 1), 300); setTimeout(() => efeito('passos', 1), 2000);
+  touro.visible = true; tio.musicaCena = 'silencio'; efeito('touroBravo', 1); // daqui pra frente: só os sons da cena e a voz setTimeout(() => efeito('passos', 1), 300); setTimeout(() => efeito('passos', 1), 2000);
   const atras = base.clone().addScaledVector(F, -1.9); atras.y = ini.y;
   setTimeout(() => { nuvem = false; }, 900);
   // o tio vira pra frente tentando fugir
@@ -1512,7 +1513,7 @@ async function eventoDiva(f) {
   if (!pool.length) pool.push('danca1', 'danca2');
   const baixa = (v) => { const e = efTocando.survive; if (e) e.g.gain.setTargetAtTime(e.base / 1.1 * v, actx.currentTime, .15); };
   baixa(.85);
-  const fim = t0 + 19000; // a música segue tocando até ele sair do personagem
+  const fim = t0 + 24000; // (5 s a mais de dança) a música segue tocando até ele sair do personagem
   let np = 0; const proxPasso = () => { trocar(pool[np++ % pool.length], .35); };
   proxPasso();
   let trocaEm = performance.now() + 4200;
@@ -1550,9 +1551,24 @@ setInterval(() => {
   const deveTocar = pronto && temVoz; // toca também no teste (só na tela que tem a voz)
   if (deveTocar && !trilha.tocando) trilhaToca();
   if (!trilha.el) return;
-  const alvo = !deveTocar || divaAtiva ? 0 : tio.falando ? trilhaVol * .5 : trilhaVol; // a fala do tio é o mais importante
+  const alvo = !deveTocar || divaAtiva || tio.musicaCena ? 0 : tio.falando ? trilhaVol * .5 : trilhaVol; // a fala do tio é o mais importante
   trilha.vol += (alvo - trilha.vol) * .25; trilha.el.volume = Math.max(0, Math.min(1, trilha.vol));
+  // músicas das cenas: patrão (continua de onde parou a cada Dino) e tensão (touro, sempre do começo)
+  if (tio.musicaCena && tio.estado !== 'evento') { if ((trilha.foraCena = (trilha.foraCena || 0) + 1) > 30) { tio.musicaCena = null; trilha.foraCena = 0; } } else trilha.foraCena = 0; // segurança: cena acabou e a música ficou
+  for (const m of MUS_CENA) {
+    const liga = deveTocar && tio.musicaCena === m.nome;
+    if (liga && !m.ligada) { m.ligada = true; if (!m.el) { m.el = new Audio(m.url); m.el.loop = true; m.el.volume = 0; } if (m.doComeco) m.el.currentTime = 0; m.el.play().catch(() => { }); }
+    if (!liga && m.ligada) m.ligada = false;
+    if (!m.el) continue;
+    const a = liga ? (tio.falando ? m.vol * m.naFala : m.vol) : 0;
+    m.v += (a - m.v) * .2; m.el.volume = Math.max(0, Math.min(1, m.v));
+    if (!liga && m.v < .01 && !m.el.paused) m.el.pause(); // pausa (não volta pro começo)
+  }
 }, 100);
+const MUS_CENA = [
+  { nome: 'patrao', url: 'sons/patrao_musica.mp3', vol: .85, naFala: .65, doComeco: false, v: 0 },
+  { nome: 'tensao', url: 'sons/tensao.mp3', vol: .55, naFala: .7, doComeco: true, v: 0 },
+];
 document.addEventListener('pointerdown', () => { if (!trilha.tocando && trilha.el) trilhaToca(); });
 function eventoPatraoVai() {
   const c = tio.caminhao; if (!c) return; tio.caminhao = null;
