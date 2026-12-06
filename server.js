@@ -772,6 +772,7 @@ async function processa() {
 // fala sozinho quando o chat fica quieto
 setInterval(() => {
   if (!MONOLOGO_SEG || !io.engine.clientsCount) return;
+  if (![...io.sockets.sockets.values()].some(x => x.data.iniciou && !x.data.teste)) return; // só a tela de teste aberta: não fala sozinho (deixa os botões responderem na hora)
   if (sessao.ocupado || sessao.fila.length || sessao.pendentes) return;
   if (Date.now() - sessao.ultimaFala < MONOLOGO_SEG * 1000) return;
   sessao.ultimaFala = Date.now();

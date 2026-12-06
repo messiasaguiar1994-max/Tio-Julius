@@ -580,7 +580,8 @@ async function falarAudio(texto, audioUrl) {
     if (!tocou) {
       try {
         actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-        if (actx.state !== 'running') await actx.resume();
+        if (actx.state !== 'running') { try { await Promise.race([actx.resume(), new Promise(r => setTimeout(r, 400))]); } catch { } } // sem clique na tela o navegador não deixa: não fica esperando pra sempre
+        if (actx.state !== 'running') throw new Error('som bloqueado: clique na tela');
         const buf = await (await fetch(audioUrl)).arrayBuffer();
         const ab = await actx.decodeAudioData(buf);
         const src = actx.createBufferSource(); src.buffer = ab; const g2 = actx.createGain(); g2.gain.value = GANHO; src.connect(g2); g2.connect(saida());
