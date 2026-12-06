@@ -630,7 +630,8 @@ export function receberFala(f) { if (f.id) { if (falasVistas.has(f.id)) return; 
   if (f.tipo === 'presente') {
     // presente com cena fura a fila de tudo; qualquer outro presente (até 1 rosa) passa na frente dos comentários que ainda não tocaram
     // e dos presentes mais baratos — no máximo espera a fala que já está tocando
-    const i = f.evento ? fila.findIndex(x => !(x.tipo === 'presente' && x.evento)) : -1; // a ordem presente/comentário quem decide é o servidor (1 e 1)
+    // presente com cena fura tudo; rosa e outros presentes passam na frente dos comentários que ainda não tocaram (no máximo espera a fala que já está tocando)
+    const i = f.evento ? fila.findIndex(x => !(x.tipo === 'presente' && x.evento)) : fila.findIndex(x => x.tipo !== 'presente');
     if (i >= 0) { fila.splice(i, 0, f); tocarProxima(); return; }
   }
   fila.push(f); tocarProxima(); }
@@ -999,10 +1000,10 @@ async function eventoPatraoChega() {
     for (const [k, X, Z] of parados) { const dx = X - parada.x, dz = Z - parada.z, al = dx * f.x + dz * f.z, la = Math.abs(dx * r.x + dz * r.z); if (la < 3 && al > -40 && al < 8) cars.set(k, 999, 999, 0); }
     const inicio = parada.clone().addScaledVector(f, -34);
     cam.position.copy(inicio); cam.rotation.set(0, Math.atan2(f.x, f.z), 0, 'YXZ'); // só gira no chão (o lookAt às vezes virava o caminhão de cabeça pra baixo, enterrado)
-    const T = 3.6; let t = 0, freou = false;
+    const T = 2.6; let t = 0, freou = false;
     anima((dt) => {
       t += dt;
-      if (!freou && t > T - 2.05) { freou = true; efeito('freio'); } // pneus cantando até parar
+      if (!freou && t > T - 1.6) { freou = true; efeito('freio'); } // pneus cantando até parar
       const k = Math.min(1, t / T), e = 1 - Math.pow(1 - k, 3); // freia chegando
       const ant = cam.position.clone();
       cam.position.lerpVectors(inicio, parada, e);
@@ -1074,13 +1075,13 @@ async function eventoPatraoEntra(fala) {
     const praRua = r.clone().negate();
     // 1) o patrão abre a porta do caminhão
     const naPorta = cam.position.clone().addScaledVector(r, 1.75).addScaledVector(f, 1.55); naPorta.y = pat.position.y;
-    troca('andar'); await andaAte(naPorta, praRua, .8);
+    troca('andar'); await andaAte(naPorta, praRua, .55);
     if (ac.abrir_porta) { ac.abrir_porta.timeScale = 1.7; ac.abrir_porta.setLoop(THREE.LoopOnce, 1); ac.abrir_porta.clampWhenFinished = true; troca('abrir_porta', .2); }
-    await espera(1.1); await abrePorta(1.25, .7); await espera(.6);
+    await espera(.45); await abrePorta(1.25, .4); await espera(.15);
     // 2) vai até o tio, que dá as costas tentando escapar, e agarra pela gola e pelo cós da calça
     tio.yaw = Math.atan2(praRua.x, praRua.z);
     const atras = tio.pos.clone().addScaledVector(r, .75); atras.y = pat.position.y;
-    troca('andar'); await andaAte(atras, praRua, 1.3); troca('bravo');
+    troca('andar'); await andaAte(atras, praRua, .8); troca('bravo');
     let ossNeck = null, ossHips = null; const ossosTio = [], _pv = new THREE.Vector3(); tio.obj.traverse(o => { if (o.isBone && /Neck$/.test(o.name)) ossNeck = o; if (o.isBone && /Hips$/.test(o.name)) ossHips = o; if (o.isBone && /(Head|Neck|Spine2|Hips|Arm|ForeArm|Hand|UpLeg|Leg|Foot)$/.test(o.name)) ossosTio.push(o); });
     let alto = 0;
     const segura = () => {
@@ -1105,34 +1106,34 @@ async function eventoPatraoEntra(fala) {
     // "me solta! não quero trabalhar!" enquanto é carregado
     let protesto = Promise.resolve();
     if (fala.resposta2 && fala.resposta3) { bResp.textContent = ''; tio.protestou = true; protesto = falarAudio(fala.resposta2, fala.audio2); }
-    await new Promise(res => { let t = 0; anima((dt) => { t += dt; alto = Math.min(1, t / .5); if (t > 1.3) { res(); return false; } }); });
+    await new Promise(res => { let t = 0; anima((dt) => { t += dt; alto = Math.min(1, t / .35); if (t > .7) { res(); return false; } }); });
     // 3) leva até a porta aberta e joga lá dentro
     const beira = porta.clone().addScaledVector(r, 1.3); beira.y = pat.position.y;
-    troca('andar'); if (ac.andar) ac.andar.timeScale = 1.3; await andaAte(beira, praRua, 1.6); troca('bravo');
-    await Promise.race([protesto, espera(7)]); // mesmo reclamando, o patrão joga ele lá dentro
+    troca('andar'); if (ac.andar) ac.andar.timeScale = 1.6; await andaAte(beira, praRua, 1.0); troca('bravo');
+    await Promise.race([protesto, espera(3.5)]); // mesmo reclamando, o patrão joga ele lá dentro
     const ini = tio.carregado.pos.clone(), q0 = tio.carregado.quat.clone();
     pat.userData.ik = null;
-    await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / .6);
+    await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / .5);
       const p = ini.clone().lerp(dentro.clone().setY(.4), k); p.y += Math.sin(k * Math.PI) * 1.0;
       const q = q0.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), k * Math.PI * 1.5));
       tio.carregado = { pos: p, quat: q }; if (k >= 1) { res(); return false; } }); });
     tio.carregado = null; tio.obj.visible = false; tio.pos.copy(porta);
     pat.visible = false; // o patrão sobe atrás
-    batida(); const tremor = sacode(1.4, .9); // pancada lá dentro: o caminhão balança
+    batida(); const tremor = sacode(1.4, .5); // pancada lá dentro: o caminhão balança
     // 4) bate a porta
-    await espera(.3); await abrePorta(0, .25); batida(); await tremor;
+    await espera(.15); await abrePorta(0, .2); batida(); await tremor;
     // lá dentro: briga com o patrão (o caminhão balança o tempo todo)
-    await espera(.4);
+    await espera(.15);
     const briga = efeito('briga', 1.1);
     // o tio grita com o patrão lá de dentro ("toma essa pra aprender que hoje é meu dia de folga!"), depois o AAAHHH
-    const gritos = (async () => { await espera(.5); if (fala.briga) { bResp.textContent = ''; await falarAudio(fala.briga, fala.audioBriga); } tocaAudio(gritoUrl); await espera(1.2); })();
+    const gritos = (async () => { await espera(.3); if (fala.briga) { bResp.textContent = ''; await falarAudio(fala.briga, fala.audioBriga); } await espera(.3); })(); // só fala (sem gemido nem grito)
     let somAcabou = false, falaAcabou = false, brigando = true;
-    briga.then(() => { somAcabou = true; brigando = !falaAcabou; }); gritos.then(() => { falaAcabou = true; brigando = !somAcabou; });
-    setTimeout(() => { brigando = false; }, 9000);
+    briga.then(() => { somAcabou = true; }); gritos.then(() => { falaAcabou = true; brigando = false; paraEfeito('briga', .3); }); // acabou a fala, acaba a briga
+    setTimeout(() => { brigando = false; paraEfeito('briga', .3); }, 6000);
     await new Promise(res => { let t = 0, tParou = null; anima((dt) => { t += dt; if (!brigando && tParou === null) tParou = t; const e = brigando ? 1 : Math.max(0, 1 - (t - tParou) * 3);
       cam.rotation.z = (Math.sin(t * 19) * .05 + Math.sin(t * 31) * .025) * e; cam.position.y = Math.abs(Math.sin(t * 11)) * .1 * e;
       if (!brigando && e <= 0) { cam.rotation.z = 0; cam.position.y = 0; res(); return false; } }); });
-    await espera(.5);
+    await espera(.15);
   } else {
     trocar('andar', .3); tio.acts.andar.timeScale = 1;
     await new Promise(res => { const ini = tio.pos.clone(), yaw0 = tio.yaw, alvoYaw = Math.atan2(porta.x - ini.x, porta.z - ini.z); let t = 0;
@@ -1153,28 +1154,28 @@ async function eventoPatraoEntra(fala) {
   const planoLargo = tio.planoEvento;
   // abre o alçapão do teto (tuc!)
   const alc = cam.userData.alcapao;
-  if (alc) { batida(); await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / .35); alc.rotation.z = -1.95 * (1 - Math.pow(1 - k, 3)); if (k >= 1) { res(); return false; } }); }); }
-  await espera(.3);
+  if (alc) { batida(); await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / .22); alc.rotation.z = -1.95 * (1 - Math.pow(1 - k, 3)); if (k >= 1) { res(); return false; } }); }); }
+  await espera(.1);
   botaOlhoRoxo();
   const cabW = teto.clone().setY(teto.y + .22);
   tio.balaoCanto = true; // o balão vai pro canto pra não tampar a cara dele
   tio.planoEvento = { cam: cabW.clone().addScaledVector(r, 1.05).addScaledVector(f, .15).setY(cabW.y + .12), olha: cabW.clone().setY(cabW.y - .03), corte: true }; // zoom na cabeça
-  await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = suave(Math.min(1, t / .55)); tio.carregado = { pos: pEsc.clone().lerp(pCab, k), quat: qR.clone() }; if (k >= 1) { res(); return false; } }); });
-  await espera(2.2);
+  await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = suave(Math.min(1, t / .35)); tio.carregado = { pos: pEsc.clone().lerp(pCab, k), quat: qR.clone() }; if (k >= 1) { res(); return false; } }); });
+  await espera(1.5);
   // 6) sobe no teto do baú, olha pros dois lados e pula de cara no chão
   const pouso = porta.clone().addScaledVector(r, 2.1).addScaledVector(f, .8); pouso.y = chaoY;
   const meio = teto.clone().lerp(pouso, .5);
   tio.planoEvento = { cam: meio.clone().addScaledVector(f, 9.5).addScaledVector(r, 3.2).setY(chaoY + 3.1), olha: meio.clone().addScaledVector(r, .3).setY(chaoY + 2.3), corte: true }; // vê o teto e o chão
   const pTeto = teto.clone(); // pés em cima do baú
   if (tio.acts.saltando) trocar('saltando', .15);
-  await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / .8); const p = pCab.clone().lerp(pTeto, suave(k)); p.y += Math.sin(k * Math.PI) * .35; tio.carregado = { pos: p, quat: qR.clone() }; if (k >= 1) { res(); return false; } }); });
+  await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / .5); const p = pCab.clone().lerp(pTeto, suave(k)); p.y += Math.sin(k * Math.PI) * .35; tio.carregado = { pos: p, quat: qR.clone() }; if (k >= 1) { res(); return false; } }); });
   trocar('bravo', .25);
   const olha = (y1, T) => new Promise(res => { const y0 = tio.yaw; let t = 0; anima((dt) => { t += dt; const k = suave(Math.min(1, t / T)); tio.yaw = lerpAng(y0, y1, k);
     tio.carregado = { pos: pTeto.clone(), quat: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), tio.yaw) }; if (k >= 1) { res(); return false; } }); });
-  await espera(.3);
-  await olha(yawR + 1.0, .45); await espera(.45);
-  await olha(yawR - 1.0, .6); await espera(.45);
-  await olha(yawR, .3); await espera(.25);
+  await espera(.1);
+  await olha(yawR + 1.0, .3); await espera(.25);
+  await olha(yawR - 1.0, .4); await espera(.25);
+  await olha(yawR, .2); await espera(.1);
   const porta2 = porta; const saida = porta2.clone().addScaledVector(r, .3); saida.y = chaoY;
   {
     // "peixinho" do teto: voa de barriga pra baixo e cai de cara na calçada
@@ -1185,7 +1186,7 @@ async function eventoPatraoEntra(fala) {
     const H = new THREE.Vector3(0, .95, 0); // altura do quadril no boneco
     const q0 = pTeto.clone(); q0.y = pTeto.y + .95;
     const q1 = porta2.clone().addScaledVector(r, 2.1).addScaledVector(f, .8); q1.y = chaoY + .2;
-    const T = 1.0;
+    const T = .8;
     await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / T);
       const qq = q0.clone().lerp(q1, k); qq.y = q0.y + (q1.y - q0.y) * k * k + Math.sin(k * Math.PI) * .7;
       const qt = quadDe(Math.min(Math.PI / 2, .3 + k * 1.6));
@@ -1195,22 +1196,22 @@ async function eventoPatraoEntra(fala) {
     batida(); // pancada no chão
     // desliza um pouco de barriga
     const ini = q1.clone(), fim = q1.clone().addScaledVector(r, .45).addScaledVector(f, .2);
-    await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / .45); const qq = ini.clone().lerp(fim, 1 - Math.pow(1 - k, 2)); const qt = quadDe(Math.PI / 2);
+    await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / .3); const qq = ini.clone().lerp(fim, 1 - Math.pow(1 - k, 2)); const qt = quadDe(Math.PI / 2);
       tio.carregado = { pos: qq.clone().sub(H.clone().applyQuaternion(qt)), quat: qt }; if (k >= 1) { res(); return false; } }); });
     tio.pos.copy(fim).setY(saida.y);
     // do chão para a pose de levantar, sem pular de pé
     const lv0 = tio.acts.levantando, qd = quadDe(Math.PI / 2), pd = fim.clone().sub(H.clone().applyQuaternion(qd));
     const qEm = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), tio.yaw), pEm = tio.pos.clone();
-    if (lv0) { lv0.timeScale = 0; lv0.time = 0; trocar('levantando', .45); }
-    await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = suave(Math.min(1, t / .45));
+    if (lv0) { lv0.timeScale = 0; lv0.time = 0; trocar('levantando', .3); }
+    await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = suave(Math.min(1, t / .3));
       tio.carregado = { pos: pd.clone().lerp(pEm, k), quat: qd.clone().slerp(qEm, k) }; if (k >= 1) { res(); return false; } }); });
     tio.carregado = null;
   }
   // o patrão (já lá dentro) fecha a porta e vai embora enquanto o tio se levanta
   abrePorta(0, .3);
   if (tio.acts.levantando) {
-    tio.acts.levantando.timeScale = 1.6; if (tio.mixer && tio.acts.levantando.getEffectiveWeight() < .9) trocar('levantando', .25);
-    const D = tio.acts.levantando.getClip().duration / 1.6;
+    tio.acts.levantando.timeScale = 2.3; if (tio.mixer && tio.acts.levantando.getEffectiveWeight() < .9) trocar('levantando', .25);
+    const D = tio.acts.levantando.getClip().duration / 2.3;
     setTimeout(() => { if (tio.caminhao) eventoPatraoVai(); }, 900);
     const lv = tio.acts.levantando, Dl = lv.getClip().duration;
     await new Promise(res => { let t = 0; anima((dt) => { t += dt; if (lv.time >= Dl - .3 || t > D * 3) { res(); return false; } }); });
@@ -2152,3 +2153,4 @@ document.getElementById('btn-teste').onclick = () => iniciar({ usuario: document
 // link automático: com ?user= conecta na live; sem ele (ou com ?teste=1) entra no modo teste
 if (CFG.auto) { const u = (qs.get('user') || '').replace(/^@/, ''); const teste = qs.get('teste') === '1' || !u; iniciar({ usuario: u, modoTeste: teste }); }
 window.__careca = () => sujaCareca();
+window.__tempoJogo = () => { let t = 0; anima((dt) => { t += dt; window.__tj = t; }); };
