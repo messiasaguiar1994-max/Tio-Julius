@@ -656,7 +656,7 @@ async function tocarProxima() {
   aplaudindo = f.tipo === 'presente';
   if (f.turma) sincronizaTurma(f.turma);
   try {
-    if (f.evento === 'garca') { balao.style.display = 'none'; const n = Math.max(1, Math.min(3, f.qtd || 1)); for (let i = 0; i < n; i++) await eventoGarca(i); acao('bravo'); balao.style.display = 'block'; bw = 0; await espera(.3); }
+    if (f.evento === 'garca') { balao.style.display = 'none'; const L = f.garcaLugares || [], n = Math.max(1, Math.min(3, L.length || f.qtd || 1)); for (let i = 0; i < n; i++) await eventoGarca(i, L[i]); acao('bravo'); balao.style.display = 'block'; bw = 0; await espera(.3); }
     else if (f.evento === 'patrao') { tio.musicaCena = 'patrao'; await eventoPatraoChega(); await efeito('patrao'); } // o patrão desce brigando e rindo; depois o tio responde
   } catch (e) { relata('evento falhou: ' + e.message); }
   if (f.evento === 'diva') {
@@ -886,8 +886,8 @@ function sujaFarda() {
   clearTimeout(fimManchas);
   fimManchas = setTimeout(() => { for (const v of manchas) { v.parent && v.parent.remove(v); v.geometry.dispose(); } manchas.length = 0; }, 90000);
 }
-function eventoGarca(i = 0) {
-  const naCareca = rnd() < .35 && !!tio.topoCabeca; // às vezes acerta bem no alto da careca
+function eventoGarca(i = 0, lugar) {
+  const naCareca = (lugar ? lugar === 'careca' : rnd() < .35) && !!tio.topoCabeca; // o servidor sorteia onde cai (a fala combina com o lugar) // às vezes acerta bem no alto da careca
   return new Promise(res => {
     const ave = criaGarca(); scene.add(ave); efeito('garca');
     const { f } = { f: new THREE.Vector3(Math.sin(tio.yaw), 0, Math.cos(tio.yaw)) };
