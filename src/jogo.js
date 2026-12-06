@@ -468,7 +468,7 @@ function posicionaBalao() {
   if (card && card.offsetParent) { const cb = card.offsetTop + card.offsetHeight + 8, cx0 = card.offsetLeft - 8;
     if (x + bw / 2 > cx0 && y - bh < cb) { // encostaria nos presentes: primeiro tenta ir pro lado esquerdo, senão desce
       if (cx0 - bw >= 8) x = cx0 - bw / 2; else y = Math.min(SH * .6, cb + bh); } }
-  if (cenaTouro) { x = bw / 2 + 6; y = bh + SH * .095; } // cena do touro: balão no canto de cima à esquerda (não tampa a pessoa montada)
+  if (cenaTouro || tio.balaoCanto) { x = bw / 2 + 6; y = bh + SH * .095; } // cena do touro: balão no canto de cima à esquerda (não tampa a pessoa montada)
   x = Math.round(x - bw / 2); y = Math.round(y - bh);
   if (x !== bx || y !== by) { bx = x; by = y; balao.style.transform = `translate(${x}px, ${y}px)`; }
 }
@@ -647,11 +647,12 @@ async function tocarProxima() {
   await falarAudio(f.resposta, f.audio);
   if (f.evento === 'patrao' && tio.caminhao) {
     try {
-      await eventoPatraoEntra(f.audio3);
+      await eventoPatraoEntra(f);
       if (tio.caminhao) eventoPatraoVai();
-      if (f.resposta2) { bResp.textContent = ''; await falarAudio(f.resposta2, f.audio2); }
+      if (f.resposta3) { bResp.textContent = ''; await falarAudio(f.resposta3, f.audio4); } // reclama com quem chamou o patrão
+      else if (f.resposta2 && !f.resposta3 && !tio.protestou) { bResp.textContent = ''; await falarAudio(f.resposta2, f.audio2); }
     } catch (e) { relata('caminhão falhou: ' + e.message); }
-    saiEvento();
+    tiraOlhoRoxo(); saiEvento();
   }
   await new Promise(r => setTimeout(r, 1400));
   if (comBalao) {
@@ -691,7 +692,7 @@ function eixosTio() { // f = sentido do caminhão na rua, r = lado da calçada (
 }
 let camCorte = false;
 function entraEvento() { tio.estado = 'evento'; tio.camYaw = tio.yaw; camCorte = true; }
-function saiEvento() { tio.estado = 'andar'; tio.camYaw = null; tio.planoEvento = null; tio.obj.visible = true; trocar('andar', .5); }
+function saiEvento() { tiraOlhoRoxo(); tio.balaoCanto = false; tio.estado = 'andar'; tio.camYaw = null; tio.planoEvento = null; tio.obj.visible = true; trocar('andar', .5); }
 
 // ---------- modelos novos: turma (8 pessoas com os movimentos do tio), patrão e gaivota
 const TURMA_RIGS = ['rig_CharRoot', 'rig_CharRoot003', 'rig_CharRoot004', 'rig_CharRoot001', 'rig_CharRoot006', 'rig_CharRoot002', 'rig_CharRoot007', 'rig_CharRoot005'];
@@ -971,7 +972,45 @@ async function eventoPatraoChega() {
     tio.caminhao = { cam, f, r };
   });
 }
-async function eventoPatraoEntra(gritoUrl) {
+// olho roxo (depois da briga com o patrão)
+function botaOlhoRoxo() {
+  tiraOlhoRoxo(); if (!tio.cabeca) return;
+  tio.obj.updateMatrixWorld(true);
+  const hp = tio.cabeca.getWorldPosition(new THREE.Vector3());
+  const fw = new THREE.Vector3(0, 0, 1).transformDirection(tio.obj.matrixWorld); fw.y = 0; fw.normalize();
+  const lado = new THREE.Vector3(-fw.z, 0, fw.x);
+  const Hh = tio.altCabeca || .26;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(Hh * .13, 16, 12), new THREE.MeshStandardMaterial({ color: 0x4a1d5c, roughness: .55, emissive: 0x220a2c }));
+  m.scale.set(1.15, .85, .3);
+  m.position.copy(hp).addScaledVector(new THREE.Vector3(0, 1, 0), Hh * (tio.olhoY ?? .52)).addScaledVector(fw, Hh * (tio.olhoF ?? .4)).addScaledVector(lado, Hh * (tio.olhoL ?? .24));
+  m.lookAt(m.position.clone().add(fw)); scene.add(m); tio.cabeca.attach(m); tio.olhoRoxo = m;
+}
+function tiraOlhoRoxo() { const m = tio.olhoRoxo; if (m) { m.parent && m.parent.remove(m); m.geometry.dispose(); tio.olhoRoxo = null; } }
+function soco(forte = 1) { // tapa/soco: estalo + pancada surda
+  if (!somDaFala) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const t0 = actx.currentTime;
+    const n = actx.createBuffer(1, actx.sampleRate * .12, actx.sampleRate), d = n.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 5);
+    const ns = actx.createBufferSource(); ns.buffer = n; const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900 + Math.random() * 900; bp.Q.value = .8;
+    const gn = actx.createGain(); gn.gain.value = 1.6 * forte; ns.connect(bp); bp.connect(gn); gn.connect(saida()); ns.start(t0);
+    const o = actx.createOscillator(); o.type = 'sine'; const f0 = 130 + Math.random() * 60; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(45, t0 + .18);
+    const go = actx.createGain(); go.gain.setValueAtTime(1.2 * forte, t0); go.gain.exponentialRampToValueAtTime(.001, t0 + .22); o.connect(go); go.connect(saida()); o.start(t0); o.stop(t0 + .25);
+  } catch { }
+}
+function nuvemPoeira(pos, n = 16) { // nuvem de poeira no chão (o tio caindo de cara)
+  const ps = [];
+  for (let k = 0; k < n; k++) {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xb59a76, transparent: true, opacity: .7, depthWrite: false }));
+    m.position.copy(pos); m.position.y += .15 + Math.random() * .4; m.position.x += (Math.random() - .5) * 1.4; m.position.z += (Math.random() - .5) * 1.4;
+    const s0 = .6 + Math.random() * .8; m.scale.setScalar(s0); scene.add(m); ps.push({ m, s0, v: new THREE.Vector3((Math.random() - .5) * 1.5, .4 + Math.random() * .6, (Math.random() - .5) * 1.5), vida: 1.6 + Math.random() });
+  }
+  let t = 0; anima((dt) => { t += dt; let vivos = 0;
+    for (const p of ps) { const k = t / p.vida; if (k >= 1) { if (p.m.parent) scene.remove(p.m); continue; } vivos++; p.m.position.addScaledVector(p.v, dt * (1 - k)); p.m.scale.setScalar(p.s0 * (1 + k * 2.2)); p.m.material.opacity = .7 * (1 - k); }
+    if (!vivos) return false; });
+}
+async function eventoPatraoEntra(fala) {
+  const gritoUrl = fala.audio3; tio.protestou = false;
   const { cam, f, r } = tio.caminhao;
   const pat = tio.caminhao.patrao;
   const porta = cam.position.clone().addScaledVector(r, 1.35).addScaledVector(f, 2.2); porta.y = tio.pos.y;
@@ -1016,13 +1055,16 @@ async function eventoPatraoEntra(gritoUrl) {
       ikBraco(pat.userData.bracos.R, gola, bR); ikBraco(pat.userData.bracos.L, cos, bR.clone().negate());
     };
     trocar(tio.acts.debatendo ? 'debatendo' : 'flutuar', .2); // o tio se debate
+    // "me solta! não quero trabalhar!" enquanto é carregado
+    let protesto = Promise.resolve();
+    if (fala.resposta2 && fala.resposta3) { bResp.textContent = ''; tio.protestou = true; protesto = falarAudio(fala.resposta2, fala.audio2); }
     await new Promise(res => { let t = 0; anima((dt) => { t += dt; alto = Math.min(1, t / .5); if (t > 1.3) { res(); return false; } }); });
     // 3) leva até a porta aberta e joga lá dentro
     const beira = porta.clone().addScaledVector(r, 1.3); beira.y = pat.position.y;
     troca('andar'); if (ac.andar) ac.andar.timeScale = 1.3; await andaAte(beira, praRua, 1.6); troca('bravo');
+    await Promise.race([protesto, espera(7)]); // mesmo reclamando, o patrão joga ele lá dentro
     const ini = tio.carregado.pos.clone(), q0 = tio.carregado.quat.clone();
     pat.userData.ik = null;
-    tocaAudio(gritoUrl); // AAAHHH OWWW
     await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / .6);
       const p = ini.clone().lerp(dentro.clone().setY(.4), k); p.y += Math.sin(k * Math.PI) * 1.0;
       const q = q0.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), k * Math.PI * 1.5));
@@ -1032,7 +1074,14 @@ async function eventoPatraoEntra(gritoUrl) {
     batida(); const tremor = sacode(1.4, .9); // pancada lá dentro: o caminhão balança
     // 4) bate a porta
     await espera(.3); await abrePorta(0, .25); batida(); await tremor;
-    await espera(.6);
+    // 2 s de silêncio... e começa a briga lá dentro
+    await espera(2);
+    for (let k = 0; k < 11; k++) {
+      soco(.8 + Math.random() * .5); if (k % 3 === 2) batida(); sacode(.55 + Math.random() * .4, .3);
+      if (k === 4) tocaAudio(gritoUrl); // AAAHHH
+      await espera(.16 + Math.random() * .28);
+    }
+    await espera(.9);
   } else {
     trocar('andar', .3); tio.acts.andar.timeScale = 1;
     await new Promise(res => { const ini = tio.pos.clone(), yaw0 = tio.yaw, alvoYaw = Math.atan2(porta.x - ini.x, porta.z - ini.z); let t = 0;
@@ -1040,25 +1089,55 @@ async function eventoPatraoEntra(gritoUrl) {
     tio.obj.visible = false;
     await sacode(1, 1.5);
   }
-  // 5) o tio abre a porta e pula de volta para fora
-  await abrePorta(1.3, .25);
-  const saida = porta.clone().addScaledVector(r, .3);
-  tio.pos.copy(saida); tio.yaw = Math.atan2(r.x, r.z); tio.obj.visible = true;
+  // 5) silêncio... o tio bota só a cabeça pra fora, em cima do baú, com o olho roxo
+  const yawR = Math.atan2(r.x, r.z), qR = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yawR);
+  const teto = cam.localToWorld(new THREE.Vector3(0, 3.05, -.9)).addScaledVector(r, .55); // perto da beira do lado da calçada
+  const chaoY = tio.pos.y;
+  trocar('bravo', .01); tio.yaw = yawR;
+  tio.carregado = { pos: teto.clone().setY(teto.y - 3), quat: qR.clone() }; tio.obj.visible = true;
+  tio.obj.position.copy(tio.carregado.pos); tio.obj.quaternion.copy(qR); tio.mixer.update(.05); tio.obj.updateMatrixWorld(true);
+  const altCab = tio.cabeca ? tio.cabeca.getWorldPosition(new THREE.Vector3()).y - tio.obj.position.y : 1.6;
+  const pCab = teto.clone().setY(teto.y - altCab + .04), pEsc = pCab.clone().setY(pCab.y - .45);
+  tio.carregado = { pos: pEsc.clone(), quat: qR.clone() };
+  const planoLargo = tio.planoEvento;
+  await espera(.5);
+  botaOlhoRoxo();
+  const cabW = teto.clone().setY(teto.y + .22);
+  tio.balaoCanto = true; // o balão vai pro canto pra não tampar a cara dele
+  tio.planoEvento = { cam: cabW.clone().addScaledVector(r, 1.05).addScaledVector(f, .15).setY(cabW.y + .12), olha: cabW.clone().setY(cabW.y - .03), corte: true }; // zoom na cabeça
+  await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = suave(Math.min(1, t / .55)); tio.carregado = { pos: pEsc.clone().lerp(pCab, k), quat: qR.clone() }; if (k >= 1) { res(); return false; } }); });
+  await espera(2.2);
+  // 6) sobe no teto do baú, olha pros dois lados e pula de cara no chão
+  const pouso = porta.clone().addScaledVector(r, 2.1).addScaledVector(f, .8); pouso.y = chaoY;
+  const meio = teto.clone().lerp(pouso, .5);
+  tio.planoEvento = { cam: meio.clone().addScaledVector(f, 9.5).addScaledVector(r, 3.2).setY(chaoY + 3.1), olha: meio.clone().addScaledVector(r, .3).setY(chaoY + 2.3), corte: true }; // vê o teto e o chão
+  const pTeto = teto.clone(); // pés em cima do baú
+  if (tio.acts.saltando) trocar('saltando', .15);
+  await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / .8); const p = pCab.clone().lerp(pTeto, suave(k)); p.y += Math.sin(k * Math.PI) * .35; tio.carregado = { pos: p, quat: qR.clone() }; if (k >= 1) { res(); return false; } }); });
+  trocar('bravo', .25);
+  const olha = (y1, T) => new Promise(res => { const y0 = tio.yaw; let t = 0; anima((dt) => { t += dt; const k = suave(Math.min(1, t / T)); tio.yaw = lerpAng(y0, y1, k);
+    tio.carregado = { pos: pTeto.clone(), quat: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), tio.yaw) }; if (k >= 1) { res(); return false; } }); });
+  await espera(.3);
+  await olha(yawR + 1.0, .45); await espera(.45);
+  await olha(yawR - 1.0, .6); await espera(.45);
+  await olha(yawR, .3); await espera(.25);
+  const porta2 = porta; const saida = porta2.clone().addScaledVector(r, .3); saida.y = chaoY;
   {
-    // "peixinho": sai voando de barriga pra baixo, braços na frente, e cai deslizando na calçada
-    trocar('flutuar', .05);
-    tio.yaw = Math.atan2(r.x * 1.7 + f.x * .8, r.z * 1.7 + f.z * .8); // voa na direção onde vai cair
+    // "peixinho" do teto: voa de barriga pra baixo e cai de cara na calçada
+    trocar('flutuar', .1);
+    tio.yaw = Math.atan2(r.x * 1.7 + f.x * .8, r.z * 1.7 + f.z * .8);
     const yawQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), tio.yaw);
     const quadDe = (pitch) => yawQ.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), pitch));
     const H = new THREE.Vector3(0, .95, 0); // altura do quadril no boneco
-    const q0 = porta.clone().addScaledVector(r, .2); q0.y = 1.25; // quadril saindo da cabine
-    const q1 = porta.clone().addScaledVector(r, 1.7).addScaledVector(f, .8); q1.y = .2;  // quadril no chão (dentro do plano da câmera)
-    const T = .85;
+    const q0 = pTeto.clone(); q0.y = pTeto.y + .95;
+    const q1 = porta2.clone().addScaledVector(r, 2.1).addScaledVector(f, .8); q1.y = chaoY + .2;
+    const T = 1.0;
     await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / T);
-      const qq = q0.clone().lerp(q1, k); qq.y = q0.y + (q1.y - q0.y) * k + Math.sin(k * Math.PI) * .55;
-      const qt = quadDe(Math.min(Math.PI / 2, .6 + k * 1.2)); // vai deitando até ficar de barriga pra baixo
+      const qq = q0.clone().lerp(q1, k); qq.y = q0.y + (q1.y - q0.y) * k * k + Math.sin(k * Math.PI) * .7;
+      const qt = quadDe(Math.min(Math.PI / 2, .3 + k * 1.6));
       tio.carregado = { pos: qq.clone().sub(H.clone().applyQuaternion(qt)), quat: qt };
       if (k >= 1) { res(); return false; } }); });
+    nuvemPoeira(q1.clone().setY(chaoY), 18); soco(1.4); tio.balaoCanto = false;
     batida(); // pancada no chão
     // desliza um pouco de barriga
     const ini = q1.clone(), fim = q1.clone().addScaledVector(r, .45).addScaledVector(f, .2);
@@ -1224,7 +1303,7 @@ async function eventoTouro(f) {
     close.cam.copy(touro.position).addScaledVector(F, 4.2).addScaledVector(r, 1.6); close.cam.y = touro.position.y + 1.9;
     close.olha.copy(mont.cab.position); close.olha.y -= .35;
     close.corte = true; tio.planoEvento = close; });
-  setTimeout(() => { foco = false; c.lento = 1; planoTio.corte = true; tio.planoEvento = planoTio; efeito('touroBravo', 1); }, 2000);
+  setTimeout(() => { foco = false; c.lento = 1; planoTio.corte = true; tio.planoEvento = planoTio; efeito('touroBravo', 1); }, 4000); // 4 s: dá tempo de a pessoa se ver montada no touro
   await corre(ini, atras, 11, (k) => { T.chifrada = k > .9 ? -(k - .9) * 10 : 0; });
   // 4) chifrada de baixo pra cima: o tio voa e sai pelo alto da tela
   efeito('mugido', .8); batida();
@@ -1471,7 +1550,7 @@ setInterval(() => {
   const deveTocar = pronto && temVoz; // toca também no teste (só na tela que tem a voz)
   if (deveTocar && !trilha.tocando) trilhaToca();
   if (!trilha.el) return;
-  const alvo = !deveTocar || divaAtiva ? 0 : tio.falando ? trilhaVol * .6 : trilhaVol; // a fala do tio é o mais importante
+  const alvo = !deveTocar || divaAtiva ? 0 : tio.falando ? trilhaVol * .5 : trilhaVol; // a fala do tio é o mais importante
   trilha.vol += (alvo - trilha.vol) * .25; trilha.el.volume = Math.max(0, Math.min(1, trilha.vol));
 }, 100);
 document.addEventListener('pointerdown', () => { if (!trilha.tocando && trilha.el) trilhaToca(); });
@@ -1776,7 +1855,7 @@ const _pq = setInterval(() => { preaquece(); if (preaquecido) clearInterval(_pq)
 window.__criaPatrao = () => criaPatrao(); window.__turma = sincronizaTurma; window.__mAcao = moradorAcao; window.__mFala = moradorFala; window.__mTroca = moradorTroca; window.__touro = () => receberFalaJa({ nome: 'Maria', arroba: 'maria_teste', foto: '', pergunta: '🎁 teste', resposta: 'Meu Deus, o que é aquilo? Logo hoje!', resposta2: 'Ai! Ui! Maria, pra que isso?! Ai, minha coluna!', resposta3: 'Ai, Maria... nunca mais faz isso comigo, viu?', tipo: 'presente', evento: 'touro' }); window.__diva = () => receberFalaJa({ nome: 'Joao', foto: '', pergunta: '🎁 teste', resposta: 'Joao! Que vergonha! Meus vizinhos tão tudo vendo isso!', resposta2: 'Essa peruca nem é minha! Se rasgar, quem paga é você!', resposta3: 'Joao, nunca mais me faz passar uma humilhação dessas, viu?', tipo: 'presente', evento: 'diva' }); window.__palmas = (v) => { aplaudindo = v; }; window.__suja = (n) => { for (let i = 0; i < n; i++) sujaFarda(); }; window.__manchas = manchas;
 window.__cabOk = () => turma.map(m => [m.k, m.osCab ? m.osCab.name : null]);
 window.__naEsquina = () => naEsquina(); window.__offs = () => { const off = (v) => { const l = ((v - nodePos(0)) % P + P) % P; return Math.abs(l < P / 2 ? l : l - P); }; const f = (p) => { const a = off(p.x), b = off(p.z); return +(a < 9 && (b >= 9 || a < b) ? a : b).toFixed(2); }; return { tio: f(tio.pos), turma: turma.map(m => f(m.pos)) }; };
-window.__evento = (ev) => receberFala({ nome: 'teste', foto: '', pergunta: '🎁 teste', resposta: ev === 'patrao' ? 'Não acredito que você chamou meu patrão!' : 'Ah, como você faz uma coisa dessas?', resposta2: ev === 'patrao' ? 'Hoje é minha folga!' : null, tipo: 'presente', evento: ev });
+window.__evento = (ev) => receberFala({ nome: 'teste', foto: '', pergunta: '🎁 teste', resposta: ev === 'patrao' ? 'Não acredito que você chamou meu patrão!' : 'Ah, como você faz uma coisa dessas?', resposta2: ev === 'patrao' ? 'Me solta! Me solta! Eu não quero trabalhar!' : null, resposta3: ev === 'patrao' ? 'Olha meu olho roxo! Hoje é minha folga!' : null, tipo: 'presente', evento: ev });
 
 // ---------------- loop
 const clock = new THREE.Clock(); const perf = { n: 0, t: 0 };
