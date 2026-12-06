@@ -1233,6 +1233,16 @@ function poeira(cena, pos, forte = 1) { // nuvenzinha de poeira que cresce e som
   m.position.copy(pos); m.position.y += .3 + Math.random() * .5; m.position.x += (Math.random() - .5) * 1.2; m.position.z += (Math.random() - .5) * 1.2;
   const s0 = 1 + Math.random(); m.scale.setScalar(s0); scene.add(m); cena.poeiras.push({ m, t: 0, s0, vida: 2 + Math.random() * 1.2 });
 }
+function feixeTouro(pos) { // feixe de luz de cima (sem luz de verdade: não recompila nada)
+  const g = new THREE.Group(); g.position.copy(pos);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(1.9, 9, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: .0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  cone.position.y = 4.5; g.add(cone);
+  const disco = new THREE.Mesh(new THREE.CircleGeometry(2, 32), new THREE.MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  disco.rotation.x = -Math.PI / 2; disco.position.y = .2; g.add(disco);
+  scene.add(g);
+  let alvo = 1, v = 0; anima((dt) => { v += (alvo - v) * Math.min(1, dt * 6); cone.material.opacity = .22 * v; disco.material.opacity = .35 * v; if (alvo === 0 && v < .02) { scene.remove(g); return false; } });
+  return { some: () => { alvo = 0; } };
+}
 function fimTouro() {
   const c = cenaTouro; if (!c) return; cenaTouro = null; tio.musicaCena = null; // a trilha volta
   for (const p of c.poeiras) scene.remove(p.m);
@@ -1303,23 +1313,29 @@ async function eventoTouro(f) {
   // 2) preocupado: "Meu Deus, o que é aquilo? Logo hoje!"
   efeito('passos', .7);
   await falarAudio(f.resposta, f.audio);
-  // 3) o touro sai da poeira, mugindo, e vem pra cima
-  touro.visible = true; tio.musicaCena = 'silencio'; efeito('touroBravo', 1); // daqui pra frente: só os sons da cena e a voz setTimeout(() => efeito('passos', 1), 300); setTimeout(() => efeito('passos', 1), 2000);
+  // 3) o touro sai da poeira e PARA, sob um feixe de luz, com a câmera nele por 3 s (música de ação, sempre do começo)
+  touro.visible = true; tio.musicaCena = 'acao'; efeito('touroBravo', 1); efeito('passos', 1);
   const atras = base.clone().addScaledVector(F, -1.9); atras.y = ini.y;
+  const fora = ini.clone().addScaledVector(F, 5.5); // poucos metros pra fora da poeira
   setTimeout(() => { nuvem = false; }, 900);
-  // o tio vira pra frente tentando fugir
-  setTimeout(() => { const yF = Math.atan2(F.x, F.z); anima((dt) => { if (cenaTouro !== c) return false; tio.yaw = lerpAng(tio.yaw, yF, Math.min(1, dt * 6)); if (Math.abs(tio.yaw - yF) < .02) return false; }); }, 1400);
-  // câmera lenta dramática: a câmera foca no touro saindo da poeira com a pessoa montada (2 s)
   const planoTio = tio.planoEvento;
-  c.lento = .18;
   const close = { cam: new THREE.Vector3(), olha: new THREE.Vector3(), corte: true };
   let foco = true;
   anima(() => { if (!foco || cenaTouro !== c) return false;
     close.cam.copy(touro.position).addScaledVector(F, 4.2).addScaledVector(r, 1.6); close.cam.y = touro.position.y + 1.9;
     close.olha.copy(mont.cab.position); close.olha.y -= .35;
     close.corte = true; tio.planoEvento = close; });
-  setTimeout(() => { foco = false; c.lento = 1; planoTio.corte = true; tio.planoEvento = planoTio; efeito('touroBravo', 1); }, 4000); // 4 s: dá tempo de a pessoa se ver montada no touro
-  await corre(ini, atras, 11, (k) => { T.chifrada = k > .9 ? -(k - .9) * 10 : 0; });
+  await corre(ini, fora, 7);
+  // parado, bufando, iluminado
+  if (T.parado) { T.parado.reset().play(); T.parado.crossFadeFrom(T.corre, .3, false); }
+  const luz = feixeTouro(touro.position); efeito('mugido', .9);
+  await espera(3);
+  // o tio vira pra frente tentando fugir; a câmera volta pro tio e o touro dispara
+  luz.some(); foco = false; planoTio.corte = true; tio.planoEvento = planoTio;
+  { const yF = Math.atan2(F.x, F.z); anima((dt) => { if (cenaTouro !== c) return false; tio.yaw = lerpAng(tio.yaw, yF, Math.min(1, dt * 6)); if (Math.abs(tio.yaw - yF) < .02) return false; }); }
+  if (T.parado) { T.corre.reset().play(); T.corre.crossFadeFrom(T.parado, .2, false); }
+  efeito('touroBravo', 1); efeito('passos', 1); setTimeout(() => efeito('passos', 1), 1400);
+  await corre(fora, atras, 11, (k) => { T.chifrada = k > .9 ? -(k - .9) * 10 : 0; });
   // 4) chifrada de baixo pra cima: o tio voa e sai pelo alto da tela
   efeito('mugido', .8); batida();
   const tGrito = performance.now(); const gritando = efeito('grito', 1.1); efeito('subindo', .9); // AAAAHHH + efeito de desenho subindo
@@ -1582,6 +1598,7 @@ setInterval(() => {
 const MUS_CENA = [
   { nome: 'patrao', url: 'sons/patrao_musica.mp3', vol: .85, naFala: .65, doComeco: false, v: 0 },
   { nome: 'tensao', url: 'sons/tensao.mp3', vol: .55, naFala: .7, doComeco: true, v: 0 },
+  { nome: 'acao', url: 'sons/acao_touro.mp3', vol: .3, naFala: .6, doComeco: true, v: 0 },
 ];
 document.addEventListener('pointerdown', () => { if (!trilha.tocando && trilha.el) trilhaToca(); });
 function eventoPatraoVai() {
