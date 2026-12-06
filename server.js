@@ -953,7 +953,7 @@ io.on('connection', (s) => {
       // teste comum: só os botões, sem comentários/presentes de exemplo (assim cada botão responde na hora)
       clearInterval(testeTimer); testeTimer = null; sessao.fila = sessao.fila.filter(i => !TESTE.some(([n]) => n === i.nome));
       if (!vozAtual || vozAtual.data.teste) defineVoz(s.id); // sem a live: a tela de teste fala
-      s.emit('status', { texto: 'Modo teste: clique nos botões (clique uma vez na tela antes, pra liberar o som)', ok: true });
+      s.emit('status', { texto: 'Modo teste (versão 06/12 15h25): clique uma vez na tela e depois nos botões', ok: true });
     } else if (teste) {
       clearInterval(testeTimer);
       const tick = () => { const [n, t] = TESTE[testeK++ % TESTE.length]; enfileira(itemComentario(n, '', t)); if (testeK % 3 === 0) io.emit('seguiu', { nome: n, foto: '' }); if (testeK % 3 === 0) { const ev = [null, 'garca', 'patrao', 'touro'][(testeK / 3) % 4]; enfileira({ tipo: 'presente', nome: n, foto: '', texto: ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : ev === 'touro' ? 'Capybara' : 'Rose', qtd: 1, tamanho: 'pequeno', evento: ev }, true); } };
