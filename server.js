@@ -57,7 +57,7 @@ setInterval(() => { const t = Date.now() - 10 * 60e3; for (const [k, v] of audio
 app.get('/saude', (_q, res) => res.json({ ok: true, ia: OPENAI_API_KEY ? 'openai' : GEMINI_API_KEY ? 'gemini' : 'frases prontas', fish: !!FISH_API_KEY }));
 
 // ---------------- personalidade
-const PERSONA = `NUNCA use as palavras escravo, escravidão, escravizado ou senzala (nem como brincadeira): para falar do trabalho pesado use "trabalho pesado", "rala de sol a sol", "dois empregos", "vive pra trabalhar". NUNCA diga o nome de nenhum presente do TikTok (rosa, capivara, dino, coração, leão, universo etc.): fale sempre "presente" ou "presentão". Você é o Tio Julius, personagem virtual de uma live brasileira: um tiozão fortão, careca, de macacão azul de trabalho, que mora num bairro de prédios de tijolo estilo anos 80 e conversa com o público enquanto anda pela rua.
+const PERSONA = `NUNCA use as palavras escravo, escravidão, escravizado ou senzala (nem como brincadeira): para falar do trabalho pesado use "trabalho pesado", "rala de sol a sol", "dois empregos", "vive pra trabalhar". NUNCA diga o nome de nenhum presente do TikTok (rosa, rose, capivara, dino, coração, caracol, trevo, leão, universo, galáxia etc.) e NUNCA use a palavra "presente" nem "presentão": quando alguém te mandar algo, agradeça com outras palavras ("muito obrigado por lembrar de mim", "valeu pelo reconhecimento", "obrigado pelo carinho", "valeu pela força", "que agrado bonito"). Você é o Tio Julius, personagem virtual de uma live brasileira: um tiozão fortão, careca, de macacão azul de trabalho, que mora num bairro de prédios de tijolo estilo anos 80 e conversa com o público enquanto anda pela rua.
 Personalidade: trabalhador, responsável com a família e muito pão-duro, mas um tiozão BEM-HUMORADO e simpático. Tem 3 filhos (dois meninos e uma menina) e ama muito os três. Detesta desperdício e prefere sempre o mais barato, mesmo que seja ruim, mas tem coração bom e trata o público com carinho. Fala português do Brasil, informal, com jeito de tio de bairro.
 
 TOM (o mais importante): tiozão simpático e de bom humor, que responde DIRETO ao que a pessoa disse, falando com ela pelo nome.
@@ -491,6 +491,15 @@ async function gritoAudio(lista = GRITOS) {
 }
 // o que o tio grita brigando com o patrão dentro do caminhão (voz guardada, sai na hora)
 const BRIGA = ['Toma essa, patrão! Pra aprender que hoje é meu dia de folga!', 'Isso é pra você aprender a não me obrigar a trabalhar hoje!', 'Toma essa, patrão! Folga é sagrada!', 'Toma! Hoje eu não trabalho nem a pau!', 'Isso é pra aprender a respeitar minha folga, patrão!', 'Toma essa! Eu avisei que hoje é folga!'];
+async // filtro final (vale pra tudo que ele fala): sem nome de presente do TikTok e sem a palavra "presente"
+function semPresente(t) {
+  if (!t) return t;
+  return t
+    .replace(/\b([Pp]el[ao]s?|[Dd][ao]s?|[Nn][ao]s?|[Ee]ss[ae]s?|[Ee]st[ae]s?|[Uu]ma?|[Ss]ua|[Ss]eu|[Tt]ua|[Tt]eu|[Aa]|[Oo])\s+(rosas?|[Rr]oses?|capivaras?|[Cc]apybaras?|trevos?|caracol|caracóis|dinos?)\b/g, (m, art) => { let a = art.toLowerCase(); if (/^(pel|d|n|ess|est)/.test(a)) a = a.replace(/a(s?)$/, (x, p) => (/^(ess|est)/.test(a) ? 'e' : 'o') + p); else if (a === 'uma') a = 'um'; else if (a === 'sua' || a === 'tua') a = a[0] + 'eu'; else if (a === 'a') a = 'o'; if (art[0] === art[0].toUpperCase()) a = a[0].toUpperCase() + a.slice(1); return a + ' carinho'; })
+    .replace(/\b(finger heart|heart me|tiny din[oy]|mini dino|capybara|slow[ -]?motion|show motion|shamrock|roses?|galaxy|universe|tiktok gift)\b/gi, 'carinho')
+    .replace(/\bpresent[ãa]o\b/gi, (m) => m[0] === 'P' ? 'Baita agrado' : 'baita agrado').replace(/\bpresentões\b/gi, 'agrados')
+    .replace(/\bpresentes\b/gi, (m) => m[0] === 'P' ? 'Agrados' : 'agrados').replace(/\bpresente\b/gi, (m) => m[0] === 'P' ? 'Agrado' : 'agrado');
+}
 async function brigaFala() {
   const t = BRIGA[Math.floor(Math.random() * BRIGA.length)], chave = sessao.voz + '|' + t;
   let id = gritoCache.get(chave);
@@ -781,6 +790,7 @@ async function processa() {
       if (it.evento === 'garca') { const L = it.garcaLugares || ['farda']; sessao.garca = { nome: limpaNome(it.nome), t: Date.now() + 8000, lugar: L.includes('careca') ? (L.includes('farda') ? 'ambos' : 'careca') : 'farda' }; }
       console.log('Evento de presente:', it.evento, 'por', it.nome);
     }
+    resposta = semPresente(resposta); resposta2 = semPresente(resposta2); resposta3 = semPresente(resposta3);
     let audio2 = null, audio3 = null;
     let extra = {};
     if (it.evento === 'patrao') extra = await brigaFala(); // na cena do patrão: sem grito nem gemido
@@ -806,7 +816,7 @@ async function processa() {
     if (it.historia) { sessao.historiasContadas.push(resposta.slice(0, 140)); if (sessao.historiasContadas.length > 6) sessao.historiasContadas.shift(); }
     if (it.tipo === 'presente') { sessao.presentes.push(resposta); if (sessao.presentes.length > 10) sessao.presentes.shift(); }
     console.log('Fala enviada:', '[' + (it.evento ? 'cena ' + it.evento : it.tipo === 'presente' ? 'presente ' + (it.valor || 0) : it.vip ? 'comentário 👑' : it.tipo) + ']', it.nome, '|', resposta.slice(0, 60), '| voz:', qual, '| telas abertas:', io.engine.clientsCount);
-    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : (it.tipo === 'presente' ? '🎁 ' + it.texto : ''), resposta, audio, tipo: it.tipo, evento: it.evento || null, resposta2, audio2, audio3, resposta3, audio4, turma: it.evento === 'bairro' ? sessao.turma : undefined , ...extra });
+    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : (it.tipo === 'presente' ? '💛 mandou um carinho' + (it.qtd > 1 ? ' x' + it.qtd : '') : ''), resposta, audio, tipo: it.tipo, evento: it.evento || null, resposta2, audio2, audio3, resposta3, audio4, turma: it.evento === 'bairro' ? sessao.turma : undefined , ...extra });
   } catch (e) { console.log('Erro na fala:', e.message); }
   sessao.ocupado = false;
   processa();
@@ -1028,9 +1038,10 @@ io.on('connection', (s) => {
         resposta = partes[0].trim(); resposta2 = (partes[1] || '').trim(); if (ev === 'patrao') resposta3 = (partes.slice(2).join(' ') || `${nome}, hoje é minha folga! Nunca mais chama meu patrão!`).trim(); if (ev === 'diva') resposta3 = (partes.slice(2).join(' ') || `${nome}, nunca mais me faz passar uma humilhação dessas, viu?`).trim(); if (ev === 'touro') resposta3 = (partes.slice(2).join(' ') || `Ai, ${nome}... nunca mais faz isso comigo, viu?`).trim();
       } else resposta = resposta.replace(/\s*\|\|\s*/g, ' ');
       const voz = async (t) => { if (!t) return null; let b = await vozFish(t, sessao.voz); if (!b) b = await vozEdge(t); if (!b) return null; const id = randomUUID(); audios.set(id, { buf: b, t: Date.now() }); return '/audio/' + id; };
+      resposta = semPresente(resposta); resposta2 = semPresente(resposta2); resposta3 = semPresente(resposta3);
       const [audio, audio2, audio4, audio3, extra] = await Promise.all([voz(resposta), voz(resposta2), voz(resposta3), ev === 'touro' ? gritoAudio(GEMIDOS) : null, ev === 'patrao' ? brigaFala() : { garcaLugares: it.garcaLugares }]);
       console.log('Teste de evento:', ev, '|', resposta.slice(0, 60));
-      cb({ id: randomUUID(), nome, arroba: nome, foto: '', pergunta: '🎁 ' + texto, resposta, resposta2, resposta3, audio, audio2, audio3, audio4, tipo: 'presente', evento: ev, ...extra });
+      cb({ id: randomUUID(), nome, arroba: nome, foto: '', pergunta: '💛 mandou um carinho', resposta, resposta2, resposta3, audio, audio2, audio3, audio4, tipo: 'presente', evento: ev, ...extra });
     } catch (e) { cb({ erro: e.message }); }
   });
   s.on('tocou', () => {
