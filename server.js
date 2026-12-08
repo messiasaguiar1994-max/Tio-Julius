@@ -495,6 +495,8 @@ async // filtro final (vale pra tudo que ele fala): sem nome de presente do TikT
 function semPresente(t) {
   if (!t) return t;
   return t
+    // palavrão nunca (a live pode tomar restrição)
+    .replace(/\b(porra|caralho|caralhos|merda|bosta|puta|putas|puto|fod[ae]r?|fodido|cacete|desgraça|desgraçad[oa]|viad[oa]|cuz[aã]o|arrombad[oa]|piroca|buceta|cu)\b/gi, (m) => m[0] === m[0].toUpperCase() ? 'Caramba' : 'caramba')
     .replace(/\b([Pp]el[ao]s?|[Dd][ao]s?|[Nn][ao]s?|[Ee]ss[ae]s?|[Ee]st[ae]s?|[Uu]ma?|[Ss]ua|[Ss]eu|[Tt]ua|[Tt]eu|[Aa]|[Oo])\s+(rosas?|[Rr]oses?|capivaras?|[Cc]apybaras?|trevos?|caracol|caracóis|dinos?)\b/g, (m, art) => { let a = art.toLowerCase(); if (/^(pel|d|n|ess|est)/.test(a)) a = a.replace(/a(s?)$/, (x, p) => (/^(ess|est)/.test(a) ? 'e' : 'o') + p); else if (a === 'uma') a = 'um'; else if (a === 'sua' || a === 'tua') a = a[0] + 'eu'; else if (a === 'a') a = 'o'; if (art[0] === art[0].toUpperCase()) a = a[0].toUpperCase() + a.slice(1); return a + ' carinho'; })
     .replace(/\b(finger heart|heart me|tiny din[oy]|mini dino|capybara|slow[ -]?motion|show motion|shamrock|roses?|galaxy|universe|tiktok gift)\b/gi, 'carinho')
     .replace(/\bpresent[ãa]o\b/gi, (m) => m[0] === 'P' ? 'Baita agrado' : 'baita agrado').replace(/\bpresentões\b/gi, 'agrados')
@@ -1019,7 +1021,7 @@ io.on('connection', (s) => {
     if (typeof cb !== 'function' || typeof txt !== 'string' || !txt.trim()) return;
     if (Date.now() - (s.data.ultTesteC || 0) < 1500) return cb({ erro: 'espere' });
     s.data.ultTesteC = Date.now();
-    try { const nome = 'Ana'; const it = itemComentario(nome, '', txt.slice(0, 150)); cb({ resposta: (await respostaIA(nome, it.texto, 'comentario', it)).replace(/\s+/g, ' ').trim() }); } catch (e) { cb({ erro: e.message }); }
+    try { const nome = 'Ana'; const it = itemComentario(nome, '', txt.slice(0, 150)); cb({ resposta: semPresente((await respostaIA(nome, it.texto, 'comentario', it)).replace(/\s+/g, ' ').trim()) }); } catch (e) { cb({ erro: e.message }); }
   });
   s.on('testeEvento', async (ev, cb) => {
     if (typeof cb !== 'function' || !['garca', 'patrao', 'bairro', 'touro', 'diva'].includes(ev)) return;
