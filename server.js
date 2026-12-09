@@ -7,6 +7,7 @@ import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-co
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import HISTORIAS from './historias.js';
 import FRASES_AGRADECE from './frases.js';
+import { criarPages } from './github-pages.js';
 
 const PORT = process.env.PORT || 3000;
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY || '';
@@ -26,6 +27,9 @@ for (const k of ['log', 'warn', 'error']) { const o = console[k].bind(console); 
 const app = express();
 app.get('/estado', (_q, res) => res.json({ live: liveUser, conectado: !!live && !conectandoUser, ultimoEvento: new Date(ultimoEvento).toISOString(), telas: io.engine.clientsCount, fila: sessao.fila.length, ultimoErro: sessao.ultimoErro || '', logs: LOGS.slice(-150) }));
 // página e código do jogo sempre atualizados (sem isso o navegador ficava com a versão velha por 1 hora); modelos e sons podem ficar guardados
+// modelos 3D, sons e imagens saem de graça pelo GitHub Pages (não gastam a franquia da Render)
+const pages = criarPages('public', new URL('./public', import.meta.url).pathname, 'models/tio.glb');
+app.use((req, res, next) => { let rel = ''; try { rel = decodeURIComponent(req.path); } catch { } if ((req.method === 'GET' || req.method === 'HEAD') && pages.redirecionar(res, rel)) return; next(); });
 app.use(express.static('public', { maxAge: '1h', setHeaders: (res, arq) => { if (/\.(html|js)$/.test(arq)) res.setHeader('Cache-Control', 'no-cache'); } }));
 const http = createServer(app);
 const io = new Server(http, { cors: { origin: '*' } });
