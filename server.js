@@ -747,14 +747,17 @@ function proximoDaFila() {
   if (ev >= 0) return sessao.fila.splice(ev, 1)[0];
   // depois: 1 presente, 1 comentário (se tiver comentário esperando). Quem foi agradecido há menos de 60 s e manda outro
   // presentinho vai pra trás dos comentários (assim quem manda rosa toda hora não toma a live inteira)
+  // comentário de quem mandou presente (👑) também conta como "presente" na contagem dos 3;
+  // na vez do comentário, vai um comentário de quem NÃO mandou presente
   const novoPres = (i) => i.tipo === 'presente';
-  const coment = (i) => i.tipo !== 'presente';
-  const ordem = sessao.seguidasPrior >= PRIORIDADE_SEGUIDAS ? [coment, novoPres] : [novoPres, coment];
+  const vipCom = (i) => i.tipo !== 'presente' && i.vip;
+  const normal = (i) => i.tipo !== 'presente' && !i.vip;
+  const ordem = sessao.seguidasPrior >= PRIORIDADE_SEGUIDAS ? [normal, novoPres, vipCom] : [novoPres, vipCom, normal];
   let k = -1;
   for (const f of ordem) { k = sessao.fila.findIndex(f); if (k >= 0) break; }
   if (k < 0) k = 0;
   const it = sessao.fila.splice(k, 1)[0];
-  sessao.seguidasPrior = novoPres(it) ? sessao.seguidasPrior + 1 : 0;
+  sessao.seguidasPrior = ehPrioridade(it) ? sessao.seguidasPrior + 1 : 0;
   if (it.tipo === 'presente') AGRADECIDO.set(it.nome, Date.now());
   return it;
 }
