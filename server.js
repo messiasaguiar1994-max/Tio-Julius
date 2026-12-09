@@ -491,10 +491,20 @@ async function gritoAudio(lista = GRITOS) {
 }
 // o que o tio grita brigando com o patrão dentro do caminhão (voz guardada, sai na hora)
 const BRIGA = ['Toma essa, patrão! Pra aprender que hoje é meu dia de folga!', 'Isso é pra você aprender a não me obrigar a trabalhar hoje!', 'Toma essa, patrão! Folga é sagrada!', 'Toma! Hoje eu não trabalho nem a pau!', 'Isso é pra aprender a respeitar minha folga, patrão!', 'Toma essa! Eu avisei que hoje é folga!'];
+// nomes de quem mandou presente há pouco: as falas guardadas (que vão de exemplo pra IA) ficam sem nome, e se a IA trocar o nome, corrige
+const NOMES_REC = [];
+function semNomes(t) { let x = t || ''; for (const n of NOMES_REC) if (n.length > 2) x = x.replace(new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'gi'), 'Fulano'); return x; }
+function nomeCerto(t, nome) {
+  if (!t) return t; const certo = limpaNome(nome);
+  for (const n of NOMES_REC) if (n.length > 2 && n.toLowerCase() !== certo.toLowerCase()) t = t.replace(new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'gi'), certo);
+  return t.replace(/\bFulano\b/g, certo);
+}
 // filtro final (vale pra tudo que ele fala): sem nome de presente do TikTok e sem a palavra "presente"
 function semPresente(t) {
   if (!t) return t;
   return t
+    // rótulos de partes que a IA às vezes escreve ("PARTE 1:", "Parte 02 -")
+    .replace(/(^|[\s"'«(])\(?\s*part[e]?\s*0?\d+\s*\)?\s*[:.\-–—)]+\s*/gi, '$1').replace(/^\s+/, '')
     // palavrão nunca (a live pode tomar restrição)
     .replace(/\b(porra|caralho|caralhos|merda|bosta|puta|putas|puto|fod[ae]r?|fodido|cacete|desgraça|desgraçad[oa]|viad[oa]|cuz[aã]o|arrombad[oa]|piroca|buceta|cu)\b/gi, (m) => m[0] === m[0].toUpperCase() ? 'Caramba' : 'caramba')
     .replace(/\b([Pp]el[ao]s?|[Dd][ao]s?|[Nn][ao]s?|[Ee]ss[ae]s?|[Ee]st[ae]s?|[Uu]ma?|[Ss]ua|[Ss]eu|[Tt]ua|[Tt]eu|[Aa]|[Oo])\s+(rosas?|[Rr]oses?|capivaras?|[Cc]apybaras?|trevos?|caracol|caracóis|dinos?)\b/g, (m, art) => { let a = art.toLowerCase(); if (/^(pel|d|n|ess|est)/.test(a)) a = a.replace(/a(s?)$/, (x, p) => (/^(ess|est)/.test(a) ? 'e' : 'o') + p); else if (a === 'uma') a = 'um'; else if (a === 'sua' || a === 'tua') a = a[0] + 'eu'; else if (a === 'a') a = 'o'; if (art[0] === art[0].toUpperCase()) a = a[0].toUpperCase() + a.slice(1); return a + ' carinho'; })
@@ -513,6 +523,7 @@ async function brigaFala() {
 // 30+: touro dá uma chifrada no tio (a pessoa vem montada nele)
 function eventoDoPresente(moedas) { return moedas >= 30 ? 'touro' : moedas >= 10 ? 'patrao' : moedas >= 5 ? 'garca' : null; }
 // cada efeito especial só vem com o SEU presente (pelo nome); qualquer outro presente, de qualquer valor, é agradecimento normal
+const IMG_EVENTO = { garca: 'img/coracao.png', patrao: 'img/dino.png', touro: 'img/capivara.png', diva: 'img/caracol.png' };
 const EVENTO_DO_PRESENTE = [[/finger\s*heart|cora[çc][aã]o com os dedos/i, 'garca'], [/tiny\s*din[oy]|mini\s*din[oy]/i, 'patrao'], [/capybara|capivara/i, 'touro'], [/s(l|h)ow\s*-?\s*mo(tion)?|c[âa]mera\s*lenta|snail|caracol|lesma/i, 'diva']];
 function eventoPorNome(nome) { for (const [re, ev] of EVENTO_DO_PRESENTE) if (re.test(nome || '')) return ev; return null; }
 const TURMA_MAX = 10;
@@ -787,12 +798,13 @@ async function processa() {
         resposta = partes[0].trim(); resposta2 = (partes[1] || '').trim(); if (it.evento === 'patrao') resposta3 = (partes.slice(2).join(' ') || `${limpaNome(it.nome)}, hoje é minha folga! Nunca mais chama meu patrão!`).trim(); if (it.evento === 'diva') resposta3 = (partes.slice(2).join(' ') || `${limpaNome(it.nome)}, nunca mais me faz passar uma humilhação dessas, viu?`).trim(); if (it.evento === 'touro') resposta3 = (partes.slice(2).join(' ') || `Ai, ${limpaNome(it.nome)}... nunca mais faz isso comigo, viu?`).trim();
       } else resposta = resposta.replace(/\s*\|\|\s*/g, ' ');
       const lista = sessao.eventosFalas[it.evento] = sessao.eventosFalas[it.evento] || [];
-      lista.push((resposta + ' ' + (resposta2 || '')).trim().slice(0, 160)); if (lista.length > 8) lista.shift();
+      lista.push(semNomes((resposta + ' ' + (resposta2 || '')).trim()).slice(0, 160)); if (lista.length > 8) lista.shift();
       if (it.evento === 'bairro') entraNaTurma(it.nome, it.foto, it.texto, it.arroba);
       if (it.evento === 'garca') { const L = it.garcaLugares || ['farda']; sessao.garca = { nome: limpaNome(it.nome), t: Date.now() + 8000, lugar: L.includes('careca') ? (L.includes('farda') ? 'ambos' : 'careca') : 'farda' }; }
       console.log('Evento de presente:', it.evento, 'por', it.nome);
     }
     resposta = semPresente(resposta); resposta2 = semPresente(resposta2); resposta3 = semPresente(resposta3);
+    if (it.tipo === 'presente') { resposta = nomeCerto(resposta, it.nome); resposta2 = nomeCerto(resposta2, it.nome); resposta3 = nomeCerto(resposta3, it.nome); const nn = limpaNome(it.nome); if (!NOMES_REC.includes(nn)) { NOMES_REC.push(nn); if (NOMES_REC.length > 15) NOMES_REC.shift(); } }
     let audio2 = null, audio3 = null;
     let extra = {};
     if (it.evento === 'patrao') extra = await brigaFala(); // na cena do patrão: sem grito nem gemido
@@ -816,9 +828,9 @@ async function processa() {
     if (it.tipo === 'monologo') { sessao.monologos.push(resposta); if (sessao.monologos.length > 12) sessao.monologos.shift(); }
     if (it.tipo === 'comentario') { sessao.respondidos.set(it.nome, Date.now()); if (sessao.respondidos.size > 300) sessao.respondidos.clear(); }
     if (it.historia) { sessao.historiasContadas.push(resposta.slice(0, 140)); if (sessao.historiasContadas.length > 6) sessao.historiasContadas.shift(); }
-    if (it.tipo === 'presente') { sessao.presentes.push(resposta); if (sessao.presentes.length > 10) sessao.presentes.shift(); }
+    if (it.tipo === 'presente') { sessao.presentes.push(semNomes(resposta)); if (sessao.presentes.length > 10) sessao.presentes.shift(); }
     console.log('Fala enviada:', '[' + (it.evento ? 'cena ' + it.evento : it.tipo === 'presente' ? 'presente ' + (it.valor || 0) : it.vip ? 'comentário 👑' : it.tipo) + ']', it.nome, '|', resposta.slice(0, 60), '| voz:', qual, '| telas abertas:', io.engine.clientsCount);
-    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : (it.tipo === 'presente' ? '💛 mandou um carinho' + (it.qtd > 1 ? ' x' + it.qtd : '') : ''), resposta, audio, tipo: it.tipo, evento: it.evento || null, resposta2, audio2, audio3, resposta3, audio4, turma: it.evento === 'bairro' ? sessao.turma : undefined , ...extra });
+    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : '', presenteImg: it.tipo === 'presente' ? (it.giftImg || 'img/coracao.png') : null, resposta, audio, tipo: it.tipo, evento: it.evento || null, resposta2, audio2, audio3, resposta3, audio4, turma: it.evento === 'bairro' ? sessao.turma : undefined , ...extra });
   } catch (e) { console.log('Erro na fala:', e.message); }
   sessao.ocupado = false;
   processa();
@@ -925,6 +937,7 @@ async function conectar(usuario) {
     if (repetido(d, 'gift')) { console.log('  (presente repetido pelo TikTok: ignorado)'); return; }
     const nome = nomeDe(d);
     const giftName = d.giftDetails?.giftName || d.gift?.name || d.extendedGiftInfo?.name || 'presente';
+    const gImg = d.giftDetails?.giftImage?.url?.[0] || d.giftDetails?.giftImage?.urlList?.[0] || d.giftDetails?.giftImage?.url_list?.[0] || d.gift?.image?.url_list?.[0] || d.gift?.image?.urlList?.[0] || d.giftPictureUrl || '';
     console.log('Presente:', nome, '→', giftName);
     sessao.prioridade.set(nome, Math.min(5, (sessao.prioridade.get(nome) || 0) + 1)); // 1 comentário com prioridade por presente
     const qtd = Math.max(1, Number(d.repeatCount || d.comboCount || 1));
@@ -937,7 +950,7 @@ async function conectar(usuario) {
     // evento pelo valor TOTAL (12 rosas de uma vez = 12 moedas = patrão). Presentes soltos da mesma pessoa somam por 20 s
     const evento = eventoPorNome(giftName);
     if (evento) console.log('  evento no jogo:', evento);
-    enfileira({ tipo: 'presente', nome, arroba: d.user?.displayId || d.user?.uniqueId || '', foto: foto(d.user), texto: giftName + (qtd > 1 ? ' x' + qtd : ''), valor, valioso: valor >= 99, qtd, tamanho: evento ? 'pequeno' : tamanho, top, evento }, true);
+    enfileira({ tipo: 'presente', nome, arroba: d.user?.displayId || d.user?.uniqueId || '', foto: foto(d.user), texto: giftName + (qtd > 1 ? ' x' + qtd : ''), giftImg: gImg ? '/foto?u=' + encodeURIComponent(gImg) : (IMG_EVENTO[evento] || ''), valor, valioso: valor >= 99, qtd, tamanho: evento ? 'pequeno' : tamanho, top, evento }, true);
   });
   live.on(WebcastEvent.FOLLOW, (d) => {
     if (live !== esta || repetido(d, 'follow')) return;
@@ -1043,7 +1056,7 @@ io.on('connection', (s) => {
       resposta = semPresente(resposta); resposta2 = semPresente(resposta2); resposta3 = semPresente(resposta3);
       const [audio, audio2, audio4, audio3, extra] = await Promise.all([voz(resposta), voz(resposta2), voz(resposta3), ev === 'touro' ? gritoAudio(GEMIDOS) : null, ev === 'patrao' ? brigaFala() : { garcaLugares: it.garcaLugares }]);
       console.log('Teste de evento:', ev, '|', resposta.slice(0, 60));
-      cb({ id: randomUUID(), nome, arroba: nome, foto: '', pergunta: '💛 mandou um carinho', resposta, resposta2, resposta3, audio, audio2, audio3, audio4, tipo: 'presente', evento: ev, ...extra });
+      cb({ id: randomUUID(), nome, arroba: nome, foto: '', pergunta: '', presenteImg: IMG_EVENTO[ev], resposta, resposta2, resposta3, audio, audio2, audio3, audio4, tipo: 'presente', evento: ev, ...extra });
     } catch (e) { cb({ erro: e.message }); }
   });
   s.on('tocou', () => {

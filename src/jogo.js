@@ -644,8 +644,15 @@ async function tocarProxima() {
   const f = fila.shift();
   bFoto.src = f.foto || 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#f59e0b"/><text x="20" y="27" font-size="20" text-anchor="middle" fill="#fff" font-family="Arial">' + (f.nome || '?')[0].toUpperCase() + '</text></svg>');
   bNome.textContent = f.nome ? '@' + f.nome : '';
-  bPerg.textContent = f.pergunta || (f.tipo === 'chegada' ? 'chegou na live 👋' : '');
-  bPerg.style.display = bPerg.textContent ? 'block' : 'none';
+  if (f.presenteImg) { // presente: só a figura do presente (e "3x" se veio mais de um)
+    bPerg.textContent = ''; const im = document.createElement('img'); im.className = 'presente-img'; im.src = f.presenteImg; im.alt = '';
+    im.onerror = () => { im.src = 'img/coracao.png'; }; bPerg.appendChild(im);
+    if ((f.qtd || 1) > 1) { const q = document.createElement('span'); q.className = 'presente-qtd'; q.textContent = f.qtd + 'x'; bPerg.appendChild(q); }
+    bPerg.style.display = 'block';
+  } else {
+    bPerg.textContent = f.pergunta || (f.tipo === 'chegada' ? 'chegou na live 👋' : '');
+    bPerg.style.display = bPerg.textContent ? 'block' : 'none';
+  }
   bResp.textContent = '';
   if (f.acao) acao(f.acao); else if (f.danca) acao('danca'); // o servidor decide quando (dança no máx. 1x por minuto)
   const comBalao = f.tipo !== 'monologo'; // falando sozinho: só a voz, sem balão
@@ -1942,10 +1949,10 @@ function preaquece() {
   } catch (e) { relata('pré-carga falhou: ' + e.message); }
 }
 const _pq = setInterval(() => { preaquece(); if (preaquecido) clearInterval(_pq); }, 1500);
-window.__criaPatrao = () => criaPatrao(); window.__turma = sincronizaTurma; window.__mAcao = moradorAcao; window.__mFala = moradorFala; window.__mTroca = moradorTroca; window.__touro = () => receberFalaJa({ nome: 'Maria', arroba: 'maria_teste', foto: '', pergunta: '🎁 teste', resposta: 'Meu Deus, o que é aquilo? Logo hoje!', resposta2: 'Ai! Ui! Maria, pra que isso?! Ai, minha coluna!', resposta3: 'Ai, Maria... nunca mais faz isso comigo, viu?', tipo: 'presente', evento: 'touro' }); window.__diva = () => receberFalaJa({ nome: 'Joao', foto: '', pergunta: '🎁 teste', resposta: 'Joao! Que vergonha! Meus vizinhos tão tudo vendo isso!', resposta2: 'Essa peruca nem é minha! Se rasgar, quem paga é você!', resposta3: 'Joao, nunca mais me faz passar uma humilhação dessas, viu?', tipo: 'presente', evento: 'diva' }); window.__palmas = (v) => { aplaudindo = v; }; window.__suja = (n) => { for (let i = 0; i < n; i++) sujaFarda(); }; window.__manchas = manchas;
+window.__criaPatrao = () => criaPatrao(); window.__turma = sincronizaTurma; window.__mAcao = moradorAcao; window.__mFala = moradorFala; window.__mTroca = moradorTroca; window.__touro = () => receberFalaJa({ nome: 'Maria', arroba: 'maria_teste', foto: '', pergunta: '', presenteImg: 'img/capivara.png', resposta: 'Meu Deus, o que é aquilo? Logo hoje!', resposta2: 'Ai! Ui! Maria, pra que isso?! Ai, minha coluna!', resposta3: 'Ai, Maria... nunca mais faz isso comigo, viu?', tipo: 'presente', evento: 'touro' }); window.__diva = () => receberFalaJa({ nome: 'Joao', foto: '', pergunta: '', presenteImg: 'img/caracol.png', resposta: 'Joao! Que vergonha! Meus vizinhos tão tudo vendo isso!', resposta2: 'Essa peruca nem é minha! Se rasgar, quem paga é você!', resposta3: 'Joao, nunca mais me faz passar uma humilhação dessas, viu?', tipo: 'presente', evento: 'diva' }); window.__palmas = (v) => { aplaudindo = v; }; window.__suja = (n) => { for (let i = 0; i < n; i++) sujaFarda(); }; window.__manchas = manchas;
 window.__cabOk = () => turma.map(m => [m.k, m.osCab ? m.osCab.name : null]);
 window.__naEsquina = () => naEsquina(); window.__offs = () => { const off = (v) => { const l = ((v - nodePos(0)) % P + P) % P; return Math.abs(l < P / 2 ? l : l - P); }; const f = (p) => { const a = off(p.x), b = off(p.z); return +(a < 9 && (b >= 9 || a < b) ? a : b).toFixed(2); }; return { tio: f(tio.pos), turma: turma.map(m => f(m.pos)) }; };
-window.__evento = (ev, qtd = 1) => receberFala({ qtd, nome: 'teste', foto: '', pergunta: '🎁 teste', resposta: ev === 'patrao' ? 'Não acredito que você chamou meu patrão!' : 'Ah, como você faz uma coisa dessas?', resposta2: ev === 'patrao' ? 'Me solta! Me solta! Eu não quero trabalhar!' : null, resposta3: ev === 'patrao' ? 'Olha meu olho roxo! Hoje é minha folga!' : null, briga: ev === 'patrao' ? 'Toma essa pra aprender que hoje é meu dia de folga!' : null, tipo: 'presente', evento: ev });
+window.__evento = (ev, qtd = 1) => receberFala({ qtd, nome: 'teste', foto: '', pergunta: '', presenteImg: ({ garca: 'img/coracao.png', patrao: 'img/dino.png', touro: 'img/capivara.png', diva: 'img/caracol.png' })[ev] || 'img/coracao.png', resposta: ev === 'patrao' ? 'Não acredito que você chamou meu patrão!' : 'Ah, como você faz uma coisa dessas?', resposta2: ev === 'patrao' ? 'Me solta! Me solta! Eu não quero trabalhar!' : null, resposta3: ev === 'patrao' ? 'Olha meu olho roxo! Hoje é minha folga!' : null, briga: ev === 'patrao' ? 'Toma essa pra aprender que hoje é meu dia de folga!' : null, tipo: 'presente', evento: ev });
 
 // ---------------- loop
 const clock = new THREE.Clock(); const perf = { n: 0, t: 0 };
@@ -2107,17 +2114,17 @@ function botoesTeste() {
       receberFalaJa(f);
     });
   };
-  bt('🦢 Garça', pede('garca', () => receberFalaJa({ nome: 'teste_garca', foto: '', pergunta: '🎁 Finger Heart', resposta: 'Ah, como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda!', tipo: 'presente', evento: 'garca' })));
-  bt('🚚 Patrão', pede('patrao', () => receberFalaJa({ nome: 'teste_patrao', foto: '', pergunta: '🎁 Mini Dino', resposta: 'Não acredito que você chamou meu patrão! Eu não tenho paz!', resposta2: 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!', tipo: 'presente', evento: 'patrao' })));
-  bt('🐌 Humilhação', pede('diva', () => receberFalaJa({ nome: 'Joao', foto: '', pergunta: '🎁 teste', resposta: 'Joao! Que vergonha! Meus vizinhos tão tudo vendo isso!', resposta2: 'Essa peruca nem é minha! Se rasgar, quem paga é você!', tipo: 'presente', evento: 'diva' })));
-  bt('🐂 Touro', pede('touro', () => receberFalaJa({ nome: 'Maria', arroba: 'maria_teste', foto: '', pergunta: '🎁 teste', resposta: 'Meu Deus, o que é aquilo? Logo hoje!', resposta2: 'Ai! Ui! Maria, pra que isso?! Ai, minha coluna!', resposta3: 'Ai, Maria... nunca mais faz isso comigo, viu?', tipo: 'presente', evento: 'touro' })));
+  bt('🦢 Garça', pede('garca', () => receberFalaJa({ nome: 'teste_garca', foto: '', pergunta: '', presenteImg: 'img/coracao.png', resposta: 'Ah, como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda!', tipo: 'presente', evento: 'garca' })));
+  bt('🚚 Patrão', pede('patrao', () => receberFalaJa({ nome: 'teste_patrao', foto: '', pergunta: '', presenteImg: 'img/dino.png', resposta: 'Não acredito que você chamou meu patrão! Eu não tenho paz!', resposta2: 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!', tipo: 'presente', evento: 'patrao' })));
+  bt('🐌 Humilhação', pede('diva', () => receberFalaJa({ nome: 'Joao', foto: '', pergunta: '', presenteImg: 'img/caracol.png', resposta: 'Joao! Que vergonha! Meus vizinhos tão tudo vendo isso!', resposta2: 'Essa peruca nem é minha! Se rasgar, quem paga é você!', tipo: 'presente', evento: 'diva' })));
+  bt('🐂 Touro', pede('touro', () => receberFalaJa({ nome: 'Maria', arroba: 'maria_teste', foto: '', pergunta: '', presenteImg: 'img/capivara.png', resposta: 'Meu Deus, o que é aquilo? Logo hoje!', resposta2: 'Ai! Ui! Maria, pra que isso?! Ai, minha coluna!', resposta3: 'Ai, Maria... nunca mais faz isso comigo, viu?', tipo: 'presente', evento: 'touro' })));
   bt('🐹 Entrar no bairro', pede('bairro', () => { nTeste++; const lista = turma.map(m => ({ nome: m.nome, foto: m.foto, arroba: m.arroba, troca: m.troca })); lista.push({ nome: 'morador_' + nTeste, foto: '', arroba: 'morador_' + nTeste }); while (lista.length > 10) lista.shift(); sincronizaTurma(lista); }));
   const ultimo = () => turma[turma.length - 1]?.nome;
   const morador = (texto, acao) => () => { const n = ultimo(); if (!n) return; moradorFala(n, texto); if (acao) moradorAcao(n, acao); };
   bt('💬 Morador fala', morador('Oi tio, tô aqui andando com você!'));
   bt('💃 Morador dança', morador('dança aí, eu também vou dançar!', 'danca'));
   bt('🔄 Morador @trocar', () => { const n = ultimo(); if (!n) return; moradorTroca(n); moradorFala(n, 'trocou de personagem 🔄'); });
-  bt('👏 Tio agradece', () => receberFalaJa({ nome: 'teste_rosa', foto: '', pergunta: '🎁 Rose', resposta: 'Muito obrigado pela rosa! Vou até tomar um banho pra comemorar, reaproveitando a toalha!', tipo: 'presente', acao: 'danca' }));
+  bt('👏 Tio agradece', () => receberFalaJa({ nome: 'teste_rosa', foto: '', qtd: 3, pergunta: '', presenteImg: 'img/coracao.png', resposta: 'Muito obrigado pela rosa! Vou até tomar um banho pra comemorar, reaproveitando a toalha!', tipo: 'presente', acao: 'danca' }));
   bt('🧹 Limpar turma', () => sincronizaTurma([]));
   document.getElementById('palco').appendChild(box);
 }
