@@ -771,12 +771,9 @@ async function processa() {
     const livre = (seg) => Date.now() - sessao.ultimaAcao > seg * 1000;
     if (it.danca) it.acao = 'danca';
     else if (it.tipo === 'presente' && !it.evento) {
-      // movimento só de vez em quando: nunca em dois presentes seguidos e no máximo 1 a cada 30 s
-      if (!sessao.presComAcao && livre(30)) {
-        const opcoes = ['cambalhota', 'danca', 'cambalhota', 'danca', 'flutuar'].filter(a => a !== sessao.acaoPresente);
-        it.acao = sessao.acaoPresente = sorteia(opcoes);
-      }
-      sessao.presComAcao = !!it.acao;
+      // TODO presente ganha um movimento (dança, capoeira ou flutuar), sem repetir o da vez anterior
+      const opcoes = ['cambalhota', 'danca', 'cambalhota', 'danca', 'flutuar'].filter(a => a !== sessao.acaoPresente);
+      it.acao = sessao.acaoPresente = sorteia(opcoes);
     }
     if (it.tipo === 'presente' && !it.evento) {
       const n = limpaNome(it.nome);

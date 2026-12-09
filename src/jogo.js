@@ -163,7 +163,7 @@ function criaCaixote(alt) {
 }
 export function acao(nome) {
   const cfg = ACOES[nome];
-  if (!pronto || !cfg || tio.estado === 'acao' || tio.estado === 'evento') return;
+  if (!pronto || !cfg || tio.estado === 'evento') return; // se já estiver num movimento, troca pro novo (todo presente ganha o seu)
   const clip = nome === 'danca' ? ['danca1', 'danca2', 'robo'][Math.floor(rnd() * 3)] : nome;
   if (!tio.acts[clip]) return;
   tio.estado = 'acao'; tio.acaoAtual = nome; tio.restoAcao = cfg.dur; // conta no tempo da animação (não trunca se o PC engasgar)
