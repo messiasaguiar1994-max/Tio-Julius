@@ -415,6 +415,30 @@ const ABERTURAS_GRANDE = [
 ]
 // expressões pra ele não repetir sempre "vou comemorar"
 const VERBOS_PRESENTE = ['vou comemorar', 'isso merece', 'pra festejar', 'hoje vou me dar um luxo', 'pra marcar esse dia', 'vou fazer uma extravagância', 'vou celebrar', 'hoje é dia de', 'vou me presentear também', 'isso pede', 'pra não passar em branco', 'vou fazer uma loucura'];
+function montaAgradece(it) {
+  let f = it.frase;
+  if (it.formato === 'chama' && /[:…]$|\.\.\.$/.test(it.abertura)) f = f[0].toLowerCase() + f.slice(1);
+  if (it.formato === 'fim') return `${f} ${it.fecho}`;
+  return `${it.abertura} ${f}`;
+}
+// tira da "pilha embaralhada": só repete depois de usar todos
+function daPilha(chave, lista) {
+  sessao.pilhas = sessao.pilhas || {};
+  let p = sessao.pilhas[chave];
+  if (!p || !p.length) { p = sessao.pilhas[chave] = lista.map((x, k) => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]); if (sessao.pilhas['ult_' + chave] === p[0] && p.length > 1) p.push(p.shift()); }
+  const k = p.shift(); sessao.pilhas['ult_' + chave] = k; return lista[k];
+}
+// fechamentos com o nome (quando o nome vai no fim)
+const FECHA_AGRADECE = [
+  (n) => `Valeu, ${n}!`, (n) => `Isso tudo graças a você, ${n}.`, (n) => `Deus te pague, ${n}, porque eu não posso.`,
+  (n) => `Obrigado, ${n}, de coração... e de bolso.`, (n) => `Você é dos meus, ${n}!`, (n) => `${n}, a família toda vai saber disso.`,
+  (n) => `Tô te devendo essa, ${n}... mas não cobra, tá?`, (n) => `Obrigado por lembrar de mim, ${n}.`, (n) => `${n}, você é patrimônio do bairro!`,
+  (n) => `Esse dia vai pro meu caderninho, ${n}.`, (n) => `Valeu pelo reconhecimento, ${n}!`, (n) => `Gente, palmas pro ${n}!`,
+  (n) => `Nunca vou esquecer, ${n}. Nem que eu quisesse: eu anoto tudo.`, (n) => `${n}, você salvou meu dia.`, (n) => `Obrigado pela força, ${n}!`,
+  (n) => `É por isso que eu gosto de você, ${n}.`, (n) => `${n}, vou contar isso até pros netos.`, (n) => `Muito obrigado, ${n}. Vou até sorrir de graça hoje.`,
+];
+// ${n} no meio: começa chamando a pessoa e emenda a frase
+const CHAMA_AGRADECE = [(n) => `${n}, olha só:`, (n) => `Sabe o que eu vou fazer, ${n}?`, (n) => `${n}, presta atenção:`, (n) => `Ô ${n}, escuta essa:`, (n) => `${n}, você não sabe o bem que fez:`, (n) => `Pois é, ${n}...`, (n) => `${n}, vou te contar:`, (n) => `Agora sim, ${n}!`];
 const ABERTURAS_PRESENTE = [
   (n) => `${n}, você não existe!`,
   (n) => `Gente, olha o que ${n} acabou de fazer!`,
@@ -743,21 +767,18 @@ async function processa() {
       it.acao = sessao.acaoPresente = sorteia(opcoes);
     }
     if (it.tipo === 'presente' && !it.evento) {
-      const g = { um: 'um', nome: 'presentão' }; // nunca fala o nome do presente (rosa, capivara...)
-      const idx = sorteia(ABERTURAS_PRESENTE.map((_, k) => k).filter(k => !sessao.abPresente.includes(k)));
-      sessao.abPresente.push(idx); if (sessao.abPresente.length > 5) sessao.abPresente.shift();
-      it.abertura = ABERTURAS_PRESENTE[idx](limpaNome(it.nome), g);
-      // presente grande: abertura de susto com a quantidade
-      if (it.tamanho === 'grande' || it.tamanho === 'enorme') {
-        const q = it.qtd > 1 ? `${it.qtd} de uma vez` : 'um agrado desses';
-        it.abertura = sorteia(ABERTURAS_GRANDE)(limpaNome(it.nome), q);
-      }
+      const n = limpaNome(it.nome);
+      // o nome SEMPRE aparece, mas em lugares diferentes (começo, meio ou fim), e nada se repete até usar tudo
+      it.formato = (it.tamanho === 'grande' || it.tamanho === 'enorme') ? 'grande' : daPilha('formato', ['abre', 'abre', 'chama', 'fim', 'fim']);
+      if (it.formato === 'grande') it.abertura = daPilha('abGrande', ABERTURAS_GRANDE)(n, it.qtd > 1 ? `${it.qtd} de uma vez` : 'um agrado desses');
+      else if (it.formato === 'abre') it.abertura = daPilha('abPresente', ABERTURAS_PRESENTE)(n);
+      else if (it.formato === 'chama') it.abertura = daPilha('chama', CHAMA_AGRADECE)(n);
+      else { it.abertura = ''; it.fecho = daPilha('fecha', FECHA_AGRADECE)(n); }
       const vs = VERBOS_PRESENTE.filter(v => !sessao.verbos.includes(v));
       it.verbo = sorteia(vs.length ? vs : VERBOS_PRESENTE); sessao.verbos.push(it.verbo); if (sessao.verbos.length > 4) sessao.verbos.shift();
     }
     if (it.tipo === 'presente' && !it.evento) {
-      if (!sessao.frasesFila || !sessao.frasesFila.length) sessao.frasesFila = FRASES_AGRADECE.map((f, k) => [Math.random(), f]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-      it.frase = sessao.frasesFila.shift();
+      it.frase = daPilha('frases', FRASES_AGRADECE); // as 100+ frases acabam antes de alguma repetir
     }
     if (it.tipo === 'presente' && !it.evento && Date.now() - sessao.ultimaHistoria > INTERVALO_HISTORIA
       && !sessao.fila.some(i => i.tipo === 'presente') && Math.random() < CHANCE_HISTORIA) {
@@ -781,7 +802,7 @@ async function processa() {
       const chave = Object.entries(GATILHOS).find(([, re]) => re.test(t));
       if (chave) it.acao = chave[0]; else it.podeAcao = true;
     }
-    let resposta = (it.pedidoSalve ? recusaSalve(it.nome) : (it.frase && !it.historia) ? `${it.abertura} ${it.frase}` : await respostaIA(it.nome, it.texto, it.tipo, it)).replace(/\s+/g, ' ');
+    let resposta = (it.pedidoSalve ? recusaSalve(it.nome) : (it.frase && !it.historia) ? montaAgradece(it) : await respostaIA(it.nome, it.texto, it.tipo, it)).replace(/\s+/g, ' ');
     if (it.tipo === 'presente') resposta = semNomeDePresente(resposta, it.texto);
     resposta = resposta.replace(/(feito|como|igual a?(um)?|que nem)\s+(um\s+)?escravos?/gi, 'pesado').replace(/escrav\w*/gi, 'trabalhador');
     if (it.evento === 'bairro') { const n1 = limpaNome(it.nome); if (!new RegExp(n1.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(resposta)) resposta = n1 + ', ' + resposta.replace(/^\s*[A-ZÀ-Ú][\wÀ-ú]*,\s*/, ''); }
