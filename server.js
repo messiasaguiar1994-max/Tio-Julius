@@ -6,6 +6,7 @@ import { randomUUID } from 'crypto';
 import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-connector';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import HISTORIAS from './historias.js';
+import FRASES_AGRADECE from './frases.js';
 
 const PORT = process.env.PORT || 3000;
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY || '';
@@ -406,40 +407,38 @@ const CHANCE_HISTORIA = Number(process.env.CHANCE_HISTORIA || 0); // histórias 
 const INTERVALO_HISTORIA = 75e3; // no mínimo 75 s entre uma história e outra
 const ABERTURAS_GRANDE = [
   (n, q) => `Meu Deus do céu, ${n}! ${q}?!`,
-  (n, q) => `Para tudo, gente! ${n} mandou ${q}!`,
+  (n, q) => `Para tudo, gente! Olha o que ${n} fez: ${q}!`,
   (n, q) => `Eu vou desmaiar... ${q}, ${n}?!`,
   (n, q) => `Socorro! ${q}, ${n}?! Pera que eu vou sentar...`,
   (n, q) => `${n}?! ${q}?! Alguém segura meu coração!`,
   (n, q) => `Misericórdia, ${n}... ${q}! Nem no meu casamento eu ganhei isso!`,
-];
+]
 // expressões pra ele não repetir sempre "vou comemorar"
 const VERBOS_PRESENTE = ['vou comemorar', 'isso merece', 'pra festejar', 'hoje vou me dar um luxo', 'pra marcar esse dia', 'vou fazer uma extravagância', 'vou celebrar', 'hoje é dia de', 'vou me presentear também', 'isso pede', 'pra não passar em branco', 'vou fazer uma loucura'];
 const ABERTURAS_PRESENTE = [
-  (n, g) => `Ô ${n}, ${g.um} ${g.nome}?!`,
-  (n, g) => `${n}, você não existe!`,
-  (n, g) => `Gente, olha o que ${n} acabou de fazer!`,
-  (n, g) => `Para tudo! ${n} mandou ${g.um} ${g.nome}!`,
-  (n, g) => `${n}, assim você me desmonta...`,
-  (n, g) => `Meu coração, ${n}...`,
-  (n, g) => `Eu não acredito, ${n}!`,
-  (n, g) => `Valeu demais, ${n}!`,
-  (n, g) => `Opa, ${n}! Chegou presente!`,
-  (n, g) => `Olha só quem lembrou de mim: ${n}!`,
-  (n, g) => `${n}, ${g.um} ${g.nome} pra mim? Sério?`,
-  (n, g) => `Misericórdia, ${n}...`,
-  (n, g) => `Que gesto bonito, ${n}!`,
-  (n, g) => `${n}, Deus te pague... porque eu não posso!`,
-  (n, g) => `Muito obrigado pela força, ${n}!`,
-  (n, g) => `${n}, tô até sem palavras...`,
-  (n, g) => `Ôôô ${n}! Você é dos meus!`,
-  (n, g) => `Gente, ${n} tá rico!`,
-  (n, g) => `${n}, a família toda vai saber disso!`,
-  (n, g) => `Olha a generosidade de ${n}!`,
-  (n, g) => `${n}, você salvou meu dia!`,
-  (n, g) => `Aí sim, ${n}!`,
-  (n, g) => `${n}, nem minha mãe me deu ${g.um} ${g.nome} assim!`,
-  (n, g) => `Ah, ${n}... vou guardar esse momento!`,
-];
+  (n) => `${n}, você não existe!`,
+  (n) => `Gente, olha o que ${n} acabou de fazer!`,
+  (n) => `${n}, assim você me desmonta...`,
+  (n) => `Meu coração, ${n}...`,
+  (n) => `Eu não acredito, ${n}!`,
+  (n) => `Valeu demais, ${n}!`,
+  (n) => `Olha só quem lembrou de mim: ${n}!`,
+  (n) => `Muito obrigado por lembrar de mim, ${n}!`,
+  (n) => `Valeu pelo reconhecimento, ${n}!`,
+  (n) => `Misericórdia, ${n}...`,
+  (n) => `Que gesto bonito, ${n}!`,
+  (n) => `${n}, Deus te pague... porque eu não posso!`,
+  (n) => `Muito obrigado pela força, ${n}!`,
+  (n) => `${n}, tô até sem palavras...`,
+  (n) => `Ôôô ${n}! Você é dos meus!`,
+  (n) => `Gente, ${n} tá rico!`,
+  (n) => `${n}, a família toda vai saber disso!`,
+  (n) => `Olha a generosidade de ${n}!`,
+  (n) => `${n}, você salvou meu dia!`,
+  (n) => `Aí sim, ${n}!`,
+  (n) => `Ah, ${n}... vou guardar esse momento!`,
+  (n) => `Obrigado pelo carinho, ${n}!`,
+]
 const PINQUI_PRESENTE = [
   'você vai mostrar o presente pro Pinqui Bobi Jei, que na escola defendia você dos valentões; ninguém ousava mexer nas coisas do tio',
   'quando eram crianças, o Pinqui Bobi Jei enfrentou três valentões pra proteger um presente seu, e voltou sem um fio de cabelo fora do lugar',
@@ -750,11 +749,15 @@ async function processa() {
       it.abertura = ABERTURAS_PRESENTE[idx](limpaNome(it.nome), g);
       // presente grande: abertura de susto com a quantidade
       if (it.tamanho === 'grande' || it.tamanho === 'enorme') {
-        const q = it.qtd > 1 ? `${it.qtd} presentes` : 'um presentão desses';
+        const q = it.qtd > 1 ? `${it.qtd} de uma vez` : 'um agrado desses';
         it.abertura = sorteia(ABERTURAS_GRANDE)(limpaNome(it.nome), q);
       }
       const vs = VERBOS_PRESENTE.filter(v => !sessao.verbos.includes(v));
       it.verbo = sorteia(vs.length ? vs : VERBOS_PRESENTE); sessao.verbos.push(it.verbo); if (sessao.verbos.length > 4) sessao.verbos.shift();
+    }
+    if (it.tipo === 'presente' && !it.evento) {
+      if (!sessao.frasesFila || !sessao.frasesFila.length) sessao.frasesFila = FRASES_AGRADECE.map((f, k) => [Math.random(), f]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+      it.frase = sessao.frasesFila.shift();
     }
     if (it.tipo === 'presente' && !it.evento && Date.now() - sessao.ultimaHistoria > INTERVALO_HISTORIA
       && !sessao.fila.some(i => i.tipo === 'presente') && Math.random() < CHANCE_HISTORIA) {
@@ -778,7 +781,7 @@ async function processa() {
       const chave = Object.entries(GATILHOS).find(([, re]) => re.test(t));
       if (chave) it.acao = chave[0]; else it.podeAcao = true;
     }
-    let resposta = (it.pedidoSalve ? recusaSalve(it.nome) : await respostaIA(it.nome, it.texto, it.tipo, it)).replace(/\s+/g, ' ');
+    let resposta = (it.pedidoSalve ? recusaSalve(it.nome) : (it.frase && !it.historia) ? `${it.abertura} ${it.frase}` : await respostaIA(it.nome, it.texto, it.tipo, it)).replace(/\s+/g, ' ');
     if (it.tipo === 'presente') resposta = semNomeDePresente(resposta, it.texto);
     resposta = resposta.replace(/(feito|como|igual a?(um)?|que nem)\s+(um\s+)?escravos?/gi, 'pesado').replace(/escrav\w*/gi, 'trabalhador');
     if (it.evento === 'bairro') { const n1 = limpaNome(it.nome); if (!new RegExp(n1.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(resposta)) resposta = n1 + ', ' + resposta.replace(/^\s*[A-ZÀ-Ú][\wÀ-ú]*,\s*/, ''); }
