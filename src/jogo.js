@@ -1631,7 +1631,7 @@ setInterval(() => {
   const deveTocar = pronto && temVoz; // toca também no teste (só na tela que tem a voz)
   if (deveTocar && !trilha.tocando) trilhaToca();
   if (!trilha.el) return;
-  const alvo = !deveTocar || divaAtiva || tio.musicaCena ? 0 : tio.falando ? trilhaVol * .5 : trilhaVol; // a fala do tio é o mais importante
+  const alvo = !deveTocar || divaAtiva || tio.musicaCena ? 0 : tio.falando ? trilhaVol * .4 : trilhaVol; // a fala do tio é o mais importante
   trilha.vol += (alvo - trilha.vol) * .25; trilha.el.volume = Math.max(0, Math.min(1, trilha.vol));
   // músicas das cenas: patrão (continua de onde parou a cada Dino) e tensão (touro, sempre do começo)
   if (tio.musicaCena && tio.estado !== 'evento') { if ((trilha.foraCena = (trilha.foraCena || 0) + 1) > 30) { tio.musicaCena = null; trilha.foraCena = 0; } } else trilha.foraCena = 0; // segurança: cena acabou e a música ficou
