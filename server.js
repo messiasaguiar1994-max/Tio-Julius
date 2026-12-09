@@ -491,7 +491,7 @@ async function gritoAudio(lista = GRITOS) {
 }
 // o que o tio grita brigando com o patrão dentro do caminhão (voz guardada, sai na hora)
 const BRIGA = ['Toma essa, patrão! Pra aprender que hoje é meu dia de folga!', 'Isso é pra você aprender a não me obrigar a trabalhar hoje!', 'Toma essa, patrão! Folga é sagrada!', 'Toma! Hoje eu não trabalho nem a pau!', 'Isso é pra aprender a respeitar minha folga, patrão!', 'Toma essa! Eu avisei que hoje é folga!'];
-async // filtro final (vale pra tudo que ele fala): sem nome de presente do TikTok e sem a palavra "presente"
+// filtro final (vale pra tudo que ele fala): sem nome de presente do TikTok e sem a palavra "presente"
 function semPresente(t) {
   if (!t) return t;
   return t
