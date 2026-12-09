@@ -745,19 +745,20 @@ function proximoDaFila() {
   // presente que chama cena (garça, patrão, touro, humilhação) fura a fila de tudo
   const ev = sessao.fila.findIndex(i => i.tipo === 'presente' && i.evento);
   if (ev >= 0) return sessao.fila.splice(ev, 1)[0];
-  // depois: 1 presente, 1 comentário (se tiver comentário esperando). Quem foi agradecido há menos de 60 s e manda outro
-  // presentinho vai pra trás dos comentários (assim quem manda rosa toda hora não toma a live inteira)
-  // comentário de quem mandou presente (👑) também conta como "presente" na contagem dos 3;
-  // na vez do comentário, vai um comentário de quem NÃO mandou presente
+  // ordem: presente, presente, presente, comentário de quem mandou presente (👑), comentário normal, e repete.
+  // se faltar algum tipo, pula pro próximo que tiver
   const novoPres = (i) => i.tipo === 'presente';
   const vipCom = (i) => i.tipo !== 'presente' && i.vip;
   const normal = (i) => i.tipo !== 'presente' && !i.vip;
-  const ordem = sessao.seguidasPrior >= PRIORIDADE_SEGUIDAS ? [normal, novoPres, vipCom] : [novoPres, vipCom, normal];
+  const coments = sessao.vipFeito ? [normal, vipCom] : [vipCom, normal];
+  const ordem = sessao.seguidasPrior >= PRIORIDADE_SEGUIDAS ? [...coments, novoPres] : [novoPres, ...coments];
   let k = -1;
   for (const f of ordem) { k = sessao.fila.findIndex(f); if (k >= 0) break; }
   if (k < 0) k = 0;
   const it = sessao.fila.splice(k, 1)[0];
-  sessao.seguidasPrior = ehPrioridade(it) ? sessao.seguidasPrior + 1 : 0;
+  if (novoPres(it)) sessao.seguidasPrior++;
+  else if (vipCom(it)) sessao.vipFeito = true;
+  else { sessao.seguidasPrior = 0; sessao.vipFeito = false; }
   if (it.tipo === 'presente') AGRADECIDO.set(it.nome, Date.now());
   return it;
 }
