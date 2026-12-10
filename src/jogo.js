@@ -642,7 +642,7 @@ export function receberFala(f) { if (f.id) { if (falasVistas.has(f.id)) return; 
   fila.push(f); tocarProxima(); }
 function receberFalaJa(f) { f.forcaSom = true; fila.unshift(f); tocarProxima(); } // teste: passa na frente
 let tocandoDesde = 0;
-setInterval(() => { if (tocando && performance.now() - tocandoDesde > 150000) { relata('fala travada por 150 s: destravando a fila'); tocando = false; tio.falando = false; tocarProxima(); } }, 5000); // segurança: nada trava a fila pra sempre
+setInterval(() => { if (tocando && performance.now() - tocandoDesde > 150000) { relata('fala travada por 150 s: destravando a fila' + (bal.voo ? ' (estava no voo dos balões)' : '')); if (bal.voo) { try { fimVoo(); } catch { } } tocando = false; tio.falando = false; tocarProxima(); } }, 5000); // segurança: nada trava a fila pra sempre
 async function tocarProxima() {
   if (tocando || !fila.length) return;
   tocando = true; tocandoDesde = performance.now();
