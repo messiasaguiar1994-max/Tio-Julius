@@ -646,6 +646,7 @@ setInterval(() => { if (tocando && performance.now() - tocandoDesde > 150000) { 
 async function tocarProxima() {
   if (tocando || !fila.length) return;
   tocando = true; tocandoDesde = performance.now();
+  if (faltamBaloes() && !(fila[0] && fila[0].evento === 'voo')) await esperaBaloes(); // o chat vê os balões subindo antes da próxima mensagem
   const f = fila.shift();
   bFoto.src = f.foto || 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#f59e0b"/><text x="20" y="27" font-size="20" text-anchor="middle" fill="#fff" font-family="Arial">' + (f.nome || '?')[0].toUpperCase() + '</text></svg>');
   bNome.textContent = f.nome ? '@' + f.nome : '';
@@ -1287,7 +1288,7 @@ function criaMontador(f) {
   if (!osCab) pe.inner.traverse(o => { if (!osCab && o.isBone && /head/i.test(o.name) && !/nub|top|end/i.test(o.name)) osCab = o; });
   if (osCab) osCab.scale.setScalar(.001);
   const cab = fotoCabeca(f.foto, f.nome); scene.add(cab);
-  const rot = document.createElement('div'); rot.className = 'morador'; const sp = document.createElement('span'); sp.textContent = '@' + String(f.arroba || f.nome || '').slice(0, 18); rot.append(sp); document.getElementById('palco').appendChild(rot);
+  const rot = document.createElement('div'); rot.className = 'morador'; const sp = document.createElement('span'); sp.textContent = '@' + String(f.nome || f.arroba || '').slice(0, 18); rot.append(sp); // mesmo nome que aparece no balão da mensagem document.getElementById('palco').appendChild(rot);
   return { holder, pe, ossos: ossosBraco(pe.inner), pernas: ossosP, osCab, cab, rot, yQ, alt: kit.alt, tchau: 0 };
 }
 function hashNome(n) { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) | 0; return h; }
@@ -1517,15 +1518,22 @@ function tiraBalao(estoura = false) {
 let timerEnche = null;
 function mostraBaloes(n, animar) {
   n = Math.max(0, Math.min(BAL_MAX, n | 0)); bal.alvoN = n;
-  atualizaContador(n);
   try { if (!CFG.modoTeste) localStorage.setItem('tioBaloes', String(n)); } catch { }
-  if (bal.voo) return; // no meio do voo a cena cuida dos balões
+  if (bal.voo) { atualizaContador(n); return; } // no meio do voo a cena cuida dos balões
   clearTimeout(timerEnche);
-  if (!animar) { while (bal.lista.length > n) tiraBalao(); while (bal.lista.length < n) novoBalao(false); return; }
+  if (!animar) { while (bal.lista.length > n) tiraBalao(); while (bal.lista.length < n) novoBalao(false); atualizaContador(n); return; }
   while (bal.lista.length > n) tiraBalao();
-  const passo = () => { if (bal.voo || bal.lista.length >= bal.alvoN) return; novoBalao(true); timerEnche = setTimeout(passo, bal.alvoN - bal.lista.length > 20 ? 70 : 160); };
+  atualizaContador(bal.lista.length);
+  // cada balão novo só sobe com a tela livre (sem cena e sem balão de mensagem), pro chat ver e ouvir ele subindo
+  const passo = () => { if (bal.voo || bal.lista.length >= bal.alvoN) return;
+    if (!telaLivre()) { timerEnche = setTimeout(passo, 200); return; }
+    novoBalao(true); atualizaContador(bal.lista.length); timerEnche = setTimeout(passo, bal.alvoN - bal.lista.length > 20 ? 90 : 180); };
   passo();
 }
+const telaLivre = () => !bal.voo && tio.estado !== 'evento' && balao.style.display === 'none';
+const faltamBaloes = () => !bal.voo && bal.lista.length < bal.alvoN;
+// antes da próxima mensagem: se tem balão esperando pra subir, espera eles subirem (no máximo 6 s)
+async function esperaBaloes() { const t0 = performance.now(); while (faltamBaloes() && performance.now() - t0 < 6000) await new Promise(r => setTimeout(r, 100)); }
 function atualizaContador(n) {
   const el = document.getElementById('cont-baloes'); if (el) el.textContent = `🎈 ${n}/${BAL_MAX}`;
   const bar = document.getElementById('barra-baloes'); if (bar) bar.style.width = (100 * n / BAL_MAX) + '%';
