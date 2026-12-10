@@ -1518,7 +1518,7 @@ function tiraBalao(estoura = false) {
 let timerEnche = null;
 function mostraBaloes(n, animar) {
   n = Math.max(0, Math.min(BAL_MAX, n | 0)); bal.alvoN = n;
-  try { if (!CFG.modoTeste) localStorage.setItem('tioBaloes', String(n)); } catch { }
+  try { if (!CFG.modoTeste) { localStorage.setItem('tioBaloes', String(n)); localStorage.setItem('tioBaloesT', String(Date.now())); } } catch { }
   if (bal.voo) { atualizaContador(n); return; } // no meio do voo a cena cuida dos balões
   clearTimeout(timerEnche);
   if (!animar) { while (bal.lista.length > n) tiraBalao(); while (bal.lista.length < n) novoBalao(false); atualizaContador(n); return; }
@@ -2442,8 +2442,9 @@ export function iniciar(cfg) {
   sock.on('baloes', (d) => {
     if (d.teste && !CFG.modoTeste) return;
     let guardado = 0; try { guardado = parseInt(localStorage.getItem('tioBaloes') || '0', 10) || 0; } catch { }
-    if (d.inicio && !d.n && guardado > 0 && !CFG.modoTeste) { sock.emit('baloesTela', guardado); return; }
-    mostraBaloes(d.n, !d.inicio);
+    let quando = 0; try { quando = parseInt(localStorage.getItem('tioBaloesT') || '0', 10) || 0; } catch { }
+    if (d.inicio && !d.n && guardado > 0 && !CFG.modoTeste && Date.now() - quando < 30 * 60e3) { sock.emit('baloesTela', { n: guardado, t: quando }); return; }
+    mostraBaloes(d.n, true); // sempre sobem um por um, com a tela livre (mesmo ao abrir a página)
   });
   sock.on('moradorAcao', (d) => moradorAcao(d.nome, d.acao));
   sock.on('moradorFala', (d) => moradorFala(d.nome, d.texto));

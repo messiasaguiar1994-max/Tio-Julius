@@ -779,6 +779,7 @@ const estadoBaloes = (add = 0) => ({ n: BAL.n, max: BAL_MAX, add, voo: BAL.voo, 
 let vooTimer = null;
 function somaBaloes(qtd, nome) {
   if (BAL.voo) { BAL.sobra += qtd; salvaBaloes(); console.log('  balões: +' + qtd + ' guardados pra próxima rodada (sobra ' + BAL.sobra + ')'); return; }
+  BAL.ultima = Date.now();
   const antes = BAL.n; BAL.n = Math.min(BAL_MAX, antes + qtd); BAL.sobra += antes + qtd - BAL.n;
   console.log('  balões:', BAL.n + '/' + BAL_MAX + (BAL.sobra ? ' (sobra ' + BAL.sobra + ')' : ''));
   io.emit('baloes', estadoBaloes(BAL.n - antes));
@@ -791,6 +792,12 @@ function somaBaloes(qtd, nome) {
 }
 // servidor reiniciou com o cacho cheio: quando a live voltar, o voo acontece
 setTimeout(() => { if (BAL.n >= BAL_MAX && !BAL.voo) { BAL.n = BAL_MAX - 1; somaBaloes(1, ''); } }, 60e3);
+// live nova começa do zero: zera quando a live termina e quando conecta depois de mais de 30 min sem rosa
+function zeraBaloes(porque) {
+  if (!BAL.n && !BAL.sobra && !BAL.voo) return;
+  clearTimeout(vooTimer); BAL.n = 0; BAL.sobra = 0; BAL.voo = false; BAL.ultima = Date.now(); salvaBaloes();
+  console.log('Balões zerados (' + porque + ')'); io.emit('baloes', { ...estadoBaloes(0), reset: true });
+}
 function fimVoo(porque) {
   if (!BAL.voo) return;
   clearTimeout(vooTimer); BAL.voo = false; BAL.voos = (BAL.voos || 0) + 1;
@@ -1096,13 +1103,14 @@ async function conectar(usuario) {
   });
   const sinal = () => { ultimoEvento = Date.now(); };
   for (const ev of [WebcastEvent.CHAT, WebcastEvent.GIFT, WebcastEvent.MEMBER, WebcastEvent.LIKE, WebcastEvent.ROOM_USER, WebcastEvent.FOLLOW, WebcastEvent.SOCIAL]) if (ev) live.on(ev, sinal);
-  live.on(WebcastEvent.STREAM_END, () => { if (live !== esta) return; console.log('A live terminou'); sessao.turma = []; io.emit('turma', []); reconectar('a live terminou', 20000); });
+  live.on(WebcastEvent.STREAM_END, () => { if (live !== esta) return; console.log('A live terminou'); zeraBaloes('a live terminou'); sessao.turma = []; io.emit('turma', []); reconectar('a live terminou', 20000); });
   live.on(ControlEvent.DISCONNECTED, () => { if (live !== esta) return; console.log('Desconectado da live'); reconectar('conexão caiu', 20000); });
   try {
     const st = await Promise.race([live.connect(), new Promise((_, rej) => setTimeout(() => rej(new Error('demorou demais para conectar (40 s)')), 40000))]);
     conectandoUser = '';
     if (gen !== conexGen) { try { esta.disconnect(); } catch { } return; } // apareceu uma conexão mais nova: esta sai
     if (live !== esta) { try { esta.disconnect(); } catch { } live = null; liveUser = ''; console.log('Conexão derrubada no meio: tentando de novo'); retryTimer = setTimeout(() => { retryTimer = null; conectar(usuario); }, 3000); return; }
+    if (Date.now() - (BAL.ultima || 0) > 30 * 60e3) zeraBaloes('live nova');
     io.emit('status', { texto: `Conectado na live de @${usuario}`, ok: true });
     ultimoEvento = Date.now();
     console.log('Conectado na live', usuario, st?.roomId);
@@ -1159,7 +1167,7 @@ io.on('connection', (s) => {
   });
   s.on('log', (t) => console.log('Tela do jogo:', String(t).slice(0, 200)));
   // a tela guarda quantos balões tinha: se o servidor reiniciou e perdeu a conta, recupera dela
-  s.on('baloesTela', (n) => { n = Math.max(0, Math.min(BAL_MAX - 1, Number(n) || 0)); if (s.data.teste || BAL.voo || BAL.n || !n) return; BAL.n = n; salvaBaloes(); console.log('Balões recuperados da tela:', n); io.emit('baloes', { ...estadoBaloes(0), inicio: true }); });
+  s.on('baloesTela', (d) => { const t = Number(d && d.t) || 0; let n = Math.max(0, Math.min(BAL_MAX - 1, Number(d && d.n) || 0)); if (s.data.teste || BAL.voo || BAL.n || !n || Date.now() - t > 30 * 60e3) return; BAL.n = n; BAL.ultima = t; salvaBaloes(); console.log('Balões recuperados da tela:', n); io.emit('baloes', { ...estadoBaloes(0), inicio: true }); });
   s.on('vooFim', () => { if (telaVoz && s.id !== telaVoz) return; fimVoo('a tela terminou a cena'); });
   // botão de teste: +N balões (só na tela de teste, não mexe na conta da live)
   s.on('testeBaloes', (n) => { if (!s.data.teste) return; s.emit('baloes', { n: Math.max(0, Math.min(BAL_MAX, Number(n) || 0)), max: BAL_MAX, add: 0, teste: true, imgRosa: BAL.imgRosa }); });
