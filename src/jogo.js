@@ -901,10 +901,17 @@ function sujaFarda() {
   clearTimeout(fimManchas);
   fimManchas = setTimeout(() => { for (const v of manchas) { v.parent && v.parent.remove(v); v.geometry.dispose(); } manchas.length = 0; }, 90000);
 }
+let garcaQuadro = -1;
 function eventoGarca(i = 0, lugar) {
   const naCareca = (lugar ? lugar === 'careca' : rnd() < .35) && !!tio.topoCabeca; // o servidor sorteia onde cai (a fala combina com o lugar) // às vezes acerta bem no alto da careca
   return new Promise(res => {
     const ave = criaGarca(); scene.add(ave); efeito('garca');
+    // a garça aparece SEMPRE por cima dos balões (o chat tem que ver o passarinho); o cardápio fica clarinho enquanto ela passa
+    // (desenhada por último, depois de apagar a profundidade uma vez: fica na frente de tudo, mas com as próprias partes certinhas)
+    ave.traverse(o => { if (o.isMesh) { for (const m of [].concat(o.material)) m.transparent = true; o.renderOrder = 20;
+      o.onBeforeRender = (r) => { const fr = r.info.render.frame; if (garcaQuadro !== fr) { garcaQuadro = fr; r.clearDepth(); } }; } });
+    const card = document.getElementById('cardapio'); if (card) { card.style.transition = 'opacity .3s'; card.style.opacity = '.25'; }
+    const volta = () => { if (card) card.style.opacity = ''; };
     const { f } = { f: new THREE.Vector3(Math.sin(tio.yaw), 0, Math.cos(tio.yaw)) };
     const lat = new THREE.Vector3(f.z, 0, -f.x), lado = i ? (i % 2 ? -1 : 1) * (eventoGarca.lado || 1) : (eventoGarca.lado = rnd() < .5 ? 1 : -1);
     const T = 5.2; let t = 0, soltou = false, gota = null, tg = 0;
@@ -923,7 +930,7 @@ function eventoGarca(i = 0, lugar) {
       if (ave.userData.flap) ave.userData.flap.value = bate;
       if (!soltou && k > .45) {
         soltou = true;
-        gota = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xf7f6ef }));
+        gota = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xf7f6ef, transparent: true })); gota.renderOrder = 21;
         gota.position.copy(ave.position); gota.position.y -= .15; scene.add(gota);
       }
       if (gota) {
@@ -931,7 +938,7 @@ function eventoGarca(i = 0, lugar) {
         gota.position.lerp(alvo, Math.min(1, dt * 7 + tg * .12));
         if (gota.position.distanceTo(alvo) < .08 || tg > .7) { scene.remove(gota); gota = null; naCareca ? sujaCareca() : sujaFarda(); efeito('peido'); res(); }
       }
-      if (t > T) { scene.remove(ave); if (!soltou) { sujaFarda(); efeito('peido'); res(); } return false; }
+      if (t > T) { scene.remove(ave); volta(); if (!soltou) { sujaFarda(); efeito('peido'); res(); } return false; }
     });
   });
 }
