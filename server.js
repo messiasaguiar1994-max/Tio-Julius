@@ -730,9 +730,13 @@ function enfileira(item, prioridade = false) {
   // nunca descarta um presente que dispara evento (garça, patrão, capivara); dos outros, guarda os mais caros
   let sobra = Math.max(0, 6 - pres.filter(i => i.evento).length);
   const presFila = pres.filter(i => i.evento || sobra-- > 0);
-  const vips = sessao.fila.filter(i => i.tipo !== 'presente' && i.vip);
-  const resto = sessao.fila.filter(i => i.tipo !== 'presente' && !i.vip).slice(-8);
-  sessao.fila = [...presFila, ...vips.slice(0, 5), ...resto];
+  // comentários: ninguém é descartado; só sai da fila quem esperou mais de 5 minutos (a pessoa provavelmente já foi embora)
+  const agora = Date.now();
+  if (!item.t) item.t = agora;
+  const vivo = (i) => agora - (i.t || agora) < 300000;
+  const vips = sessao.fila.filter(i => i.tipo !== 'presente' && i.vip && vivo(i));
+  const resto = sessao.fila.filter(i => i.tipo !== 'presente' && !i.vip && vivo(i));
+  sessao.fila = [...presFila, ...vips, ...resto];
   processa();
 }
 // intercala: no máximo 3 de prioridade (presente ou quem mandou presente) seguidos; depois 1 comentário normal, se tiver
@@ -752,8 +756,10 @@ function proximoDaFila() {
   const normal = (i) => i.tipo !== 'presente' && !i.vip;
   const coments = sessao.vipFeito ? [normal, vipCom] : [vipCom, normal];
   const ordem = sessao.seguidasPrior >= PRIORIDADE_SEGUIDAS ? [...coments, novoPres] : [novoPres, ...coments];
+  // entre os comentários, primeiro quem ainda não foi respondido no último minuto (assim todo mundo tem vez)
+  const recente = (i) => i.tipo === 'comentario' && Date.now() - (sessao.respondidos.get(i.nome) || 0) < 60000;
   let k = -1;
-  for (const f of ordem) { k = sessao.fila.findIndex(f); if (k >= 0) break; }
+  for (const f of ordem) { k = sessao.fila.findIndex(i => f(i) && !recente(i)); if (k < 0) k = sessao.fila.findIndex(f); if (k >= 0) break; }
   if (k < 0) k = 0;
   const it = sessao.fila.splice(k, 1)[0];
   if (novoPres(it)) sessao.seguidasPrior++;
@@ -902,13 +908,31 @@ function nomeDe(d) {
   const u = d.user || {};
   return u.nickname || u.displayId || u.uniqueId || d.nickname || d.uniqueId || '';
 }
+const FLOPS = new Map();
 function comentarioOk(nome, texto) {
   if (!texto || texto.length < 2) return false;
   if (/https?:|www\./i.test(texto)) return false;
   if (!/[a-zà-ú0-9]/i.test(texto)) return false; // só emoji
-  const k = nome + '|' + texto.toLowerCase();
-  const t = sessao.vistos.get(k); if (t && Date.now() - t < 120000) return false; // repetido
-  sessao.vistos.set(k, Date.now()); if (sessao.vistos.size > 500) sessao.vistos.clear();
+  // texto "limpo": sem acento, sem pontuação, letras repetidas juntas (oiiii → oi, kkkk → k)
+  const limpo = texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').replace(/(.)\1+/g, '$1').trim();
+  const agora = Date.now();
+  // a mesma pessoa repetindo a mesma coisa: responde só a primeira
+  const k = nome + '|' + limpo;
+  const t = sessao.vistos.get(k); if (t && agora - t < 180000) return false;
+  sessao.vistos.set(k, agora); if (sessao.vistos.size > 1000) sessao.vistos.clear();
+  // flop (várias pessoas mandando a mesma frase): responde só o primeiro. Cumprimento curto ("oi", "boa noite") não conta como flop
+  if (limpo.split(' ').length >= 3 || limpo.length >= 12) {
+    // parecido também conta (ex.: "ta te traindo" e "ta de traindo"): 75% das palavras iguais
+    const pal = new Set(limpo.split(' '));
+    for (const [txt, tf] of FLOPS) {
+      if (agora - tf > 300000) continue;
+      if (txt === limpo) return false;
+      const outra = new Set(txt.split(' '));
+      const iguais = [...pal].filter(w => outra.has(w)).length;
+      if (iguais / Math.max(pal.size, outra.size) >= .75) return false;
+    }
+    FLOPS.set(limpo, agora); if (FLOPS.size > 1000) FLOPS.clear();
+  }
   return true;
 }
 
@@ -960,7 +984,7 @@ async function conectar(usuario) {
     if (sessao.turma.some(p => p.nome === nome) && moradorNoChat(nome, texto) === 'trocar') return; // só troca o boneco, o tio não responde
     if (RE_TROCAR.test(texto) && texto.trim().length < 12) return; // "@trocar" de quem não está na turma: ignora
     if (!comentarioOk(nome, texto)) { console.log('  (ignorado: repetido, link ou só emoji)'); return; }
-    if (Date.now() - (sessao.respondidos.get(nome) || 0) < 20000 || sessao.fila.some(i => i.nome === nome && i.tipo === 'comentario')) { console.log('  (ignorado: essa pessoa já tem uma mensagem na fila, responde só a primeira)'); return; }
+    if (sessao.fila.filter(i => i.nome === nome && i.tipo === 'comentario').length >= 2) { console.log('  (ignorado: essa pessoa já tem 2 mensagens esperando na fila)'); return; }
     enfileira(itemComentario(nome, foto(d.user), texto));
   });
   live.on(WebcastEvent.GIFT, (d) => {
