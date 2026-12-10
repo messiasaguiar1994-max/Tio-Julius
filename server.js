@@ -151,7 +151,7 @@ Regras:
 - Zoeira com ele (careca, velho, pão-duro): nunca se ofende, responde com uma ironia ou um fato sovina absurdo.
 - Se o comentário for ofensivo ou de mau gosto, desconverse com uma mania pão-duro, sem repetir a ofensa.
 - Se perguntarem se você é real ou uma IA, diga que é o personagem virtual do canal, criado pela família (e que pelo menos não paga aluguel, graças a Deus).
-- BALÕES: às vezes aparecem balões de gás coloridos amarrados nas suas costas. Se perguntarem deles, diga que é o chat que fica amarrando balão em você (reclame com bom humor e pão-duro: "balão de graça eu até aceito, mas se me levarem pro céu ninguém vai pagar o meu táxi de volta"). NUNCA diga como o chat coloca os balões nem fale de rosa ou de presente.
+- BEXIGAS: às vezes aparecem bexigas de gás coloridas amarradas nas suas costas. NUNCA fale a palavra "balão" nem "balões" (é nome de agrado do TikTok e a live toma restrição): chame SEMPRE de "bexiga", "bexigas" ou "essas bolas de gás". Se perguntarem delas, diga que é o chat que fica amarrando bexiga em você (reclame com bom humor e pão-duro: "bexiga de graça eu até aceito, mas se me levarem pro céu ninguém vai pagar o meu táxi de volta"). NUNCA diga como o chat coloca as bexigas nem fale de rosa ou de presente.
 - Você é o Tio Julius do bairro. Não diga que é ator, não diga que vem de uma série e não cite séries ou filmes por conta própria.`;
 
 const limpaNome = (n) => (n || '').replace(/[@_.]/g, ' ').replace(/\d+/g, '').trim().split(/\s+/)[0]?.replace(/^./, c => c.toUpperCase()) || 'Amigo';
@@ -189,7 +189,7 @@ async function respostaIA(nome, texto, tipo, it = {}) {
     const lista = sessao.turma.map(p => limpaNome(p.nome)).join(', ');
     pedido += `\n(Andam com você pela rua agora: ${lista}. Os nomes são EXATAMENTE estes, use só eles e nunca invente outro. SÓ se a pessoa estiver perguntando quem são essas pessoas/personagens com você, responda RÁPIDO, em uma frase curta, no estilo: "É meu amigão ${limpaNome(sessao.turma[sessao.turma.length - 1].nome)}, que deu uma ajuda danada pra pagar a conta de luz!" (troque a conta: gás, água, internet, prestação da geladeira...). NÃO fale a palavra presente nesse caso. Se a pergunta não for sobre eles, ignore esta informação e não cite essas pessoas.${sessao.turma.some(p => p.nome === nome) ? ' Quem está comentando agora é um desses amigos que anda com você.' : ''})`;
   }
-  if (tipo === 'comentario' && !BAL.voo && BAL.n >= 5 && Math.random() < .15) pedido += `\n(Você está com vários balões de gás amarrados nas costas, que o chat fica colocando, e sabe que ${BAL.n >= 45 ? 'tá perto de eles te levarem pro céu e você cair de cara no chão de novo' : 'se o chat continuar, eles vão te levar pro céu e você vai cair de cara no chão'}. Responda normalmente e, no FIM, acrescente UMA frase curta reclamando dos balões do seu jeito pão-duro (médico, atestado, remédio, perder o bingo ou a loteria)${BAL.voos ? ', lembrando que ainda tá quebrado do último voo' : ''}. Não diga como o chat coloca os balões, não fale de rosa nem de presente e não diga números.)`;
+  if (tipo === 'comentario' && !BAL.voo && BAL.n >= 5 && Math.random() < .15) pedido += `\n(Você está com várias bexigas de gás amarradas nas costas, que o chat fica colocando, e sabe que ${BAL.n >= 45 ? 'tá perto de elas te levarem pro céu e você cair de cara no chão de novo' : 'se o chat continuar, elas vão te levar pro céu e você vai cair de cara no chão'}. Responda normalmente e, no FIM, acrescente UMA frase curta reclamando das bexigas do seu jeito pão-duro (médico, atestado, remédio, perder o bingo ou a loteria)${BAL.voos ? ', lembrando que ainda tá quebrado do último voo' : ''}. NUNCA fale "balão" nem "balões", só "bexiga". Não diga como o chat coloca as bexigas, não fale de rosa nem de presente e não diga números.)`;
   if (tipo === 'comentario' && sessao.garca && Date.now() - sessao.garca.t >= 100e3 && Date.now() - sessao.garca.t < 15 * 60e3) pedido += `\n(Você já se limpou do cocô de garça: NÃO fale de cocô, garça, mancha nem sujeira, a não ser que perguntem.)`;
   if (tipo === 'comentario' && sessao.garca && Date.now() - sessao.garca.t < 100e3) pedido += `\n(Agora ${sessao.garca.lugar === 'careca' ? 'a sua careca' : sessao.garca.lugar === 'ambos' ? 'a sua careca e a sua farda estão sujas' : 'a sua farda'} ${sessao.garca.lugar === 'ambos' ? '' : 'está suja'} de cocô de garça: foi ${sessao.garca.nome}, um seguidor, que mandou uma garça te sujar. Só fale disso se perguntarem o que é isso branco ${sessao.garca.lugar === 'careca' ? 'na cabeça' : sessao.garca.lugar === 'ambos' ? 'na cabeça e na roupa' : 'na roupa'}, a sujeira ou a mancha; aí explique com indignação de pão-duro${sessao.garca.lugar !== 'farda' ? ' (careca suja = gasto com xampu)' : ''}.)`;
   if (sessao.falouConta.filter(Boolean).length >= 1 && !/(conta|boleto|pagar|pag[oa]|dinheiro|pre[çc]o|caro|sal[aá]rio|gast|compr|pix|real|reais)/i.test(texto || '')) pedido += `\nNesta resposta NÃO use as palavras conta, contas, despesa, despesas nem boleto (você falou disso agora há pouco). Mostre que é pão-duro de outro jeito.`;
@@ -317,28 +317,28 @@ const MONOLOGOS = [
 let baralho = [];
 // reclamações dos balões amarrados nas costas (fala sozinho). Nunca fala de rosa nem de presente
 const BAL_RECLAMA = [
-  'Esses balões nas minhas costas não me enganam. Daqui a pouco eu tô no céu e quem paga o médico sou eu.',
-  'Tô andando com esses balões aqui atrás e só penso no atestado. Patrão não aceita "fui levado por balão" como desculpa.',
-  'Cada balão que o chat amarra é uma consulta no ortopedista que eu vou ter que pagar do meu bolso.',
-  'Se esses balões me levarem bem na hora do bingo, eu perco a cartela que já tava paga. Isso não se faz.',
-  'Balão de graça é bonito, mas o tombo depois sai caro. Remédio pra coluna tá pela hora da morte.',
-  'Olha esses balões... cada um que chega eu já faço a conta da pomada pras costas.',
+  'Essas bexigas nas minhas costas não me enganam. Daqui a pouco eu tô no céu e quem paga o médico sou eu.',
+  'Tô andando com essas bexigas aqui atrás e só penso no atestado. Patrão não aceita "fui levado por bexiga" como desculpa.',
+  'Cada bexiga que o chat amarra é uma consulta no ortopedista que eu vou ter que pagar do meu bolso.',
+  'Se essas bexigas me levarem bem na hora do bingo, eu perco a cartela que já tava paga. Isso não se faz.',
+  'Bexiga de graça é bonita, mas o tombo depois sai caro. Remédio pra coluna tá pela hora da morte.',
+  'Olha essas bexigas... cada uma que chega eu já faço a conta da pomada pras costas.',
   'Se eu sair voando antes do sorteio da loteria, quem confere o meu bilhete? Ninguém aqui é de confiança.',
-  'Já tô até separando o dinheiro do raio-x. Esses balões só têm cara de inocente.',
-  'Esses balões tão me deixando nervoso. Eu tenho bingo às sete e não posso chegar mancando de novo.',
-  'Quanto mais balão, mais leve eu fico... e mais caro fica o conserto da minha cara no chão.',
-  'Tô carregando esse monte de balão e ninguém me paga nem um vale-transporte pela viagem.',
-  'Uma coisa eu aprendi: balão sobe de graça, mas descer custa uma consulta e três dias de atestado.',
-  'Se o patrão me vir com esses balões, vai descontar do salário como "atraso por motivo aéreo".',
-  'Esses balões aqui são lindos, mas a farda rasgada do último tombo eu ainda tô costurando.',
+  'Já tô até separando o dinheiro do raio-x. Essas bexigas só têm cara de inocente.',
+  'Essas bexigas tão me deixando nervoso. Eu tenho bingo às sete e não posso chegar mancando de novo.',
+  'Quanto mais bexiga, mais leve eu fico... e mais caro fica o conserto da minha cara no chão.',
+  'Tô carregando esse monte de bexiga e ninguém me paga nem um vale-transporte pela viagem.',
+  'Uma coisa eu aprendi: bexiga sobe de graça, mas descer custa uma consulta e três dias de atestado.',
+  'Se o patrão me vir com essas bexigas, vai descontar do salário como "atraso por motivo aéreo".',
+  'Essas bexigas aqui são lindas, mas a farda rasgada do último tombo eu ainda tô costurando.',
 ];
 const BAL_QUASE = [ // quando o cacho já está grande e ele já caiu antes
-  'Espero que esses balões não cheguem no limite de novo. Eu ainda tô todo quebrado da última vez!',
-  'Pelo amor de Deus, chat, para com esses balões. Minha coluna ainda não sarou do último voo.',
-  'Tá ficando balão demais aqui atrás... eu já conheço esse filme, e no final quem cai de cara sou eu.',
-  'Mais uns balões desses e lá vou eu pro céu de novo. E o dentista do último tombo eu ainda nem terminei de pagar.',
+  'Espero que essas bexigas não cheguem no limite de novo. Eu ainda tô todo quebrado da última vez!',
+  'Pelo amor de Deus, chat, para com essas bexigas. Minha coluna ainda não sarou do último voo.',
+  'Tá ficando bexiga demais aqui atrás... eu já conheço esse filme, e no final quem cai de cara sou eu.',
+  'Mais umas bexigas dessas e lá vou eu pro céu de novo. E o dentista do último tombo eu ainda nem terminei de pagar.',
   'Eu sinto meus pés ficando leves... não, não, não! Eu ainda tô com o roxo do último voo!',
-  'Chat, vamos com calma nesses balões. Da última vez eu perdi o bingo e ainda paguei a pomada.',
+  'Chat, vamos com calma nessas bexigas. Da última vez eu perdi o bingo e ainda paguei a pomada.',
 ];
 function reclamaBaloes() {
   if (BAL.voo || BAL.n < 5) return null;
@@ -561,8 +561,15 @@ function nomeCerto(t, nome) {
   return t.replace(/\bFulano\b/g, certo);
 }
 // filtro final (vale pra tudo que ele fala): sem nome de presente do TikTok e sem a palavra "presente"
+const ART_FEM = { o: 'a', um: 'uma', esse: 'essa', este: 'esta', desse: 'dessa', deste: 'desta', nesse: 'nessa', neste: 'nesta', do: 'da', no: 'na', pelo: 'pela', meu: 'minha', seu: 'sua', teu: 'tua', aquele: 'aquela', os: 'as', uns: 'umas', esses: 'essas', estes: 'estas', desses: 'dessas', nesses: 'nessas', dos: 'das', nos: 'nas', pelos: 'pelas', meus: 'minhas', seus: 'suas', tantos: 'tantas', muitos: 'muitas', vários: 'várias', quantos: 'quantas', todos: 'todas', tanto: 'tanta', muito: 'muita' };
+function semBalao(t) { // "balão" é nome de agrado do TikTok: o tio diz "bexiga"
+  const casa = (m, r) => m[0] === m[0].toUpperCase() ? r[0].toUpperCase() + r.slice(1) : r;
+  return t.replace(/\b([A-Za-zÀ-ú]+)\s+(bal[ãa]o|bal[õo]es)\b/gi, (m, art, b) => { const f = ART_FEM[art.toLowerCase()]; return f ? casa(art, f) + ' ' + casa(b, /[õo]es$/i.test(b) ? 'bexigas' : 'bexiga') : m; })
+    .replace(/\bbal[õo]es\b/gi, (m) => casa(m, 'bexigas')).replace(/\bbal[ãa]o\b/gi, (m) => casa(m, 'bexiga'));
+}
 function semPresente(t) {
   if (!t) return t;
+  t = semBalao(t);
   return t
     // rótulos de partes que a IA às vezes escreve ("PARTE 1:", "Parte 02 -")
     .replace(/(^|[\s"'«(])\(?\s*part[e]?\s*0?\d+\s*\)?\s*[:.\-–—)]+\s*/gi, '$1').replace(/^\s+/, '')
@@ -599,7 +606,7 @@ function pedidoEvento(n, it) {
   }
   if (it.evento === 'patrao') return `Responda em TRÊS partes separadas por "||" (exatamente duas barras). PARTE 1 (até 18 palavras): o caminhão de jornal do seu PATRÃO acabou de parar do seu lado pra te levar de volta ao trabalho no seu descanso, e foi ${n} quem chamou o patrão (com um presente): COMECE pelo nome da pessoa e reclame com raiva, falando direto com ela (ex.: "${n}, você inventa de chamar meu patrão?! Sai fora, eu não vou nada! Não posso descansar cinco minutos que já me botam pra trabalhar!"). PARTE 2 (até 10 palavras): o patrão te agarrou pela gola e pela calça e está te carregando pro caminhão: grite com o patrão, se debatendo (ex.: "Me solta! Me solta, patrão! Eu não quero trabalhar hoje!"). PARTE 3 (até 18 palavras): você brigou com o patrão dentro do caminhão, saiu com o olho roxo, subiu no teto do caminhão e pulou de cara no chão pra fugir; ainda dolorido, reclame com ${n} pelo nome, dizendo que hoje é sua folga e pra nunca mais chamar o patrão (ex.: "Tá vendo, ${n}? Olho roxo e cara no chão! Hoje é minha folga, nunca mais chama meu patrão!"). Não agradeça. Seja original e NÃO repita nem imite estas falas recentes: ${recentes}`;
   if (it.evento === 'diva') return `Responda em TRÊS partes separadas por "||" (exatamente duas barras). Contexto: ${n} mandou um presente que te obrigou a vestir um vestido rosa e uma peruca loira e dançar uma música de discoteca no meio da rua. Você está MORTO de vergonha e com raiva de ${n}, mas dança mesmo assim, contrariado. PARTE 1 (até 20 palavras): COMECE pelo nome ${n} e reclame, envergonhado e bravo (ex.: "${n}! Que vergonha! Meus vizinhos tão vendo isso!"). PARTE 2 (até 25 palavras): ainda dançando, continue reclamando com ${n}, do seu jeito pão-duro (ex.: peruca alugada, vestido que nem é seu, que não vai pagar o aluguel da roupa, que nunca mais sai de casa). PARTE 3 (até 25 palavras): a música acabou e você já tirou o vestido e voltou pro seu macacão; ainda envergonhado e bravo, reclame com ${n} pelo nome da humilhação que passou na frente do bairro inteiro e peça pra NUNCA mais fazer isso, do seu jeito pão-duro (ex.: "${n}, nunca mais me faz passar uma humilhação dessas! O bairro inteiro viu! Da próxima vez manda só um bom dia!"). A graça é a vergonha DELE de estar assim; nunca zombe de quem usa vestido ou peruca, nem de mulheres, nem de ninguém. Nada pesado, sem palavrão. Não agradeça e não fale de presente. Seja original e NÃO repita estas falas recentes: ${recentes}`;
-  if (it.evento === 'voo') return `Responda em DUAS partes separadas por "||" (exatamente duas barras). Contexto: o chat ficou amarrando balões de gás nas suas costas e agora são TANTOS balões que eles te levantaram do chão e você está voando lá no alto do céu, pendurado, sem controle. Quem amarrou o último balão foi ${n}. PARTE 1 (até 30 palavras): lá no alto, EUFÓRICO e desesperado, esperneando, frases curtas e rápidas cheias de exclamação, reclamando com o CHAT (fale "chat" ou "pessoal") e com ${n} pelo nome, misturando medo de altura com mania pão-duro (táxi pra voltar, dia de trabalho perdido, farda, quem vai pagar o resgate). Ex.: "Me desce daqui, pessoal! ${n}, pra que tanto balão?! Eu tenho medo de altura! Quem vai pagar meu táxi de volta?!". PARTE 2 (até 25 palavras): os balões estouraram, você caiu de cara no chão e se levantou todo dolorido: ainda sofrendo, peça pro chat parar de amarrar balão em você, do seu jeito sofrido e pão-duro. NUNCA diga rosa nem presente e não explique como os balões aparecem. Sem palavrão. Seja original e NÃO repita nem imite estas falas recentes: ${recentes}`;
+  if (it.evento === 'voo') return `Responda em DUAS partes separadas por "||" (exatamente duas barras). Contexto: o chat ficou amarrando bexigas de gás nas suas costas e agora são TANTAS bexigas que elas te levantaram do chão e você está voando lá no alto do céu, pendurado, sem controle. Quem amarrou o último balão foi ${n}. PARTE 1 (até 30 palavras): lá no alto, EUFÓRICO e desesperado, esperneando, frases curtas e rápidas cheias de exclamação, reclamando com o CHAT (fale "chat" ou "pessoal") e com ${n} pelo nome, misturando medo de altura com mania pão-duro (táxi pra voltar, dia de trabalho perdido, farda, quem vai pagar o resgate). Ex.: "Me desce daqui, pessoal! ${n}, pra que tanta bexiga?! Eu tenho medo de altura! Quem vai pagar meu táxi de volta?!". PARTE 2 (até 25 palavras): as bexigas estouraram, você caiu de cara no chão e se levantou todo dolorido: ainda sofrendo, peça pro chat parar de amarrar bexiga em você, do seu jeito sofrido e pão-duro. NUNCA diga rosa nem presente e não explique como as bexigas aparecem. NUNCA fale "balão" nem "balões": diga "bexiga". Sem palavrão. Seja original e NÃO repita nem imite estas falas recentes: ${recentes}`;
   if (it.evento === 'touro') return `Responda em TRÊS partes separadas por "||" (exatamente duas barras). PARTE 1 (até 10 palavras): você ouve passos pesados e vê uma nuvem de poeira vindo lá de trás na rua; fica preocupado e assustado, sem saber o que é (ex.: "Meu Deus, o que é aquilo? Logo hoje!"). Não diga que é um touro. PARTE 2 (até 30 palavras): um touro, montado por ${n}, acabou de te dar uma chifrada nas costas e te jogou lá no alto do céu; você está lá em cima se debatendo, EUFÓRICO, desesperado, com dor e raiva: frases bem curtas e rápidas, cheias de exclamação, misturando gemidos de dor ("Ai!", "Ui!", "Ai, minha coluna!") com bronca em ${n} e reclamações de pão-duro (atestado, remédio caro, dia de trabalho perdido, farda rasgada). Ex.: "Ai! Ui! ${n}, pra que isso?! Ai, minha coluna! Eu não posso pegar atestado! Sou pai de família! Me desce daqui!". Nada pesado, sem palavrão. PARTE 3 (até 25 palavras): você caiu de cara no chão e acabou de se levantar com muita dificuldade, todo dolorido e mancando: ainda sofrendo, fale com ${n} pelo nome pedindo pra nunca mais fazer isso, do seu jeito sofrido e pão-duro (ex.: "Ai, ${n}... nunca mais faz isso comigo, viu? Eu tenho três filhos pra criar e remédio tá caro..."). Não agradeça e não fale de presente. Seja original e NÃO repita nem imite estas falas recentes: ${recentes}`;
   return `${n} agora ENTROU no bairro: o nome dessa pessoa é ${n} (use exatamente esse nome, nunca outro). NÃO fale de presente nem agradeça presente: só dê as boas-vindas. ${n} vai andar do seu lado pela rua pelo resto da live. Dê as boas-vindas a ${n} como novo companheiro de caminhada, de um jeito pão-duro engraçado (ex.: as regras de quem anda com o tio: cada um paga o próprio lanche, não pode pisar em poça pra não gastar a sola, ninguém pede água na casa dele...). Uma ou duas frases, até 30 palavras. Não repita estas boas-vindas recentes: ${recentes}`;
 }
@@ -625,9 +632,9 @@ const EVENTO_PRONTO = {
     (n) => [`Pera aí... que barulho é esse? Logo hoje que eu tô de folga!`, `Aaai! ${n}! Me tira daqui! Ui! Minha farda! Farda nova custa dinheiro! Ai, minhas costas!`, `Ai, ai... ${n}, por favor, da próxima vez manda só um bom dia, que é de graça e não dói...`],
   ],
   voo: [
-    (n) => [`Me desce daqui, pessoal! ${n}, pra que tanto balão?! Eu tenho medo de altura! Quem vai pagar meu táxi de volta?!`, `Ai, minha cara... pessoal, chega de balão, viu? Agora vou ter que pagar o dentista!`],
-    (n) => [`Socorro! Chat, eu tô voando! ${n}, me tira daqui! Hoje era meu dia de folga, não de passeio de balão!`, `Ai, ai... gente, para de amarrar balão em mim. Essa farda agora vai pro tanque de novo!`],
-    (n) => [`Pessoal, isso não tem graça! ${n}, eu não pago resgate de helicóptero, não! Me desce! Me desce!`, `Ui, minhas costas... chat, sem mais balão, por favor. Eu caio e quem paga o remédio sou eu!`],
+    (n) => [`Me desce daqui, pessoal! ${n}, pra que tanta bexiga?! Eu tenho medo de altura! Quem vai pagar meu táxi de volta?!`, `Ai, minha cara... pessoal, chega de bexiga, viu? Agora vou ter que pagar o dentista!`],
+    (n) => [`Socorro! Chat, eu tô voando! ${n}, me tira daqui! Hoje era meu dia de folga, não de passeio de bexiga!`, `Ai, ai... gente, para de amarrar bexiga em mim. Essa farda agora vai pro tanque de novo!`],
+    (n) => [`Pessoal, isso não tem graça! ${n}, eu não pago resgate de helicóptero, não! Me desce! Me desce!`, `Ui, minhas costas... chat, sem mais bexiga, por favor. Eu caio e quem paga o remédio sou eu!`],
   ],
   bairro: [
     (n) => `Bem-vindo ao bairro, ${n}! Pode andar comigo, mas aqui cada um paga o próprio lanche.`,
@@ -903,7 +910,7 @@ async function processa() {
     if (it.evento) {
       if (it.evento === 'patrao' || it.evento === 'touro' || it.evento === 'diva' || it.evento === 'voo') {
         let partes = resposta.split(/\s*\|\|\s*/).filter(Boolean);
-        if (partes.length < 2) { const fr = resposta.match(/[^.!?…]+[.!?…]+/g) || [resposta]; const meio = 1; partes = [fr.slice(0, meio).join(' '), fr.slice(meio).join(' ') || (it.evento === 'voo' ? `Pessoal, chega de balão! Quem vai pagar meu táxi de volta lá do céu?!` : it.evento === 'touro' ? `${limpaNome(it.nome)}, pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!` : it.evento === 'diva' ? `Para essa música, ${limpaNome(it.nome)}! Que vergonha!` : 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!')]; }
+        if (partes.length < 2) { const fr = resposta.match(/[^.!?…]+[.!?…]+/g) || [resposta]; const meio = 1; partes = [fr.slice(0, meio).join(' '), fr.slice(meio).join(' ') || (it.evento === 'voo' ? `Pessoal, chega de bexiga! Quem vai pagar meu táxi de volta lá do céu?!` : it.evento === 'touro' ? `${limpaNome(it.nome)}, pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!` : it.evento === 'diva' ? `Para essa música, ${limpaNome(it.nome)}! Que vergonha!` : 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!')]; }
         resposta = partes[0].trim(); resposta2 = (partes[1] || '').trim(); if (it.evento === 'patrao') resposta3 = (partes.slice(2).join(' ') || `${limpaNome(it.nome)}, hoje é minha folga! Nunca mais chama meu patrão!`).trim(); if (it.evento === 'diva') resposta3 = (partes.slice(2).join(' ') || `${limpaNome(it.nome)}, nunca mais me faz passar uma humilhação dessas, viu?`).trim(); if (it.evento === 'touro') resposta3 = (partes.slice(2).join(' ') || `Ai, ${limpaNome(it.nome)}... nunca mais faz isso comigo, viu?`).trim();
       } else resposta = resposta.replace(/\s*\|\|\s*/g, ' ');
       const lista = sessao.eventosFalas[it.evento] = sessao.eventosFalas[it.evento] || [];
@@ -1178,7 +1185,7 @@ io.on('connection', (s) => {
       let resposta = (await respostaIA(nome, texto, 'presente', it)).replace(/\s+/g, ' ').trim(), resposta2 = null, resposta3 = null;
       if (ev === 'patrao' || ev === 'touro' || ev === 'diva' || ev === 'voo') {
         let partes = resposta.split(/\s*\|\|\s*/).filter(Boolean);
-        if (partes.length < 2) { const fr = resposta.match(/[^.!?…]+[.!?…]+/g) || [resposta]; const meio = 1; partes = [fr.slice(0, meio).join(' '), fr.slice(meio).join(' ') || (ev === 'voo' ? 'Pessoal, chega de balão! Quem vai pagar meu táxi de volta lá do céu?!' : ev === 'touro' ? `${nome}, pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!` : ev === 'diva' ? `Para essa música, ${nome}! Que vergonha!` : 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!')]; }
+        if (partes.length < 2) { const fr = resposta.match(/[^.!?…]+[.!?…]+/g) || [resposta]; const meio = 1; partes = [fr.slice(0, meio).join(' '), fr.slice(meio).join(' ') || (ev === 'voo' ? 'Pessoal, chega de bexiga! Quem vai pagar meu táxi de volta lá do céu?!' : ev === 'touro' ? `${nome}, pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!` : ev === 'diva' ? `Para essa música, ${nome}! Que vergonha!` : 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!')]; }
         resposta = partes[0].trim(); resposta2 = (partes[1] || '').trim(); if (ev === 'patrao') resposta3 = (partes.slice(2).join(' ') || `${nome}, hoje é minha folga! Nunca mais chama meu patrão!`).trim(); if (ev === 'diva') resposta3 = (partes.slice(2).join(' ') || `${nome}, nunca mais me faz passar uma humilhação dessas, viu?`).trim(); if (ev === 'touro') resposta3 = (partes.slice(2).join(' ') || `Ai, ${nome}... nunca mais faz isso comigo, viu?`).trim();
       } else resposta = resposta.replace(/\s*\|\|\s*/g, ' ');
       const voz = async (t) => { if (!t) return null; let b = await vozFish(t, sessao.voz); if (!b) b = await vozEdge(t); if (!b) return null; const id = randomUUID(); audios.set(id, { buf: b, t: Date.now() }); return '/audio/' + id; };
