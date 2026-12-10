@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { montaBoca } from './boca.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildCity, buildCars, nodePos, N, P, STREET, ROAD_HALF, SIDEWALK_OUT, rnd, glowTex } from './cidade.js';
@@ -80,6 +81,8 @@ new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
   const root = g.scene;
   tio.malhas = [];
   root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; tio.malhas.push(o); if (o.material) { o.material.metalness = 0; o.material.roughness = .72; } } if (o.isBone && /Head$/.test(o.name)) tio.cabeca = o; if (o.isBone && /Spine2$/.test(o.name)) tio.peito = o; if (o.isBone && /(Spine2|Spine1|Spine|Hips|LeftUpLeg|RightUpLeg|LeftLeg|RightLeg|LeftArm|RightArm)$/.test(o.name)) (tio.ossosMancha = tio.ossosMancha || []).push(o); });
+  // boca: o modelo não tem osso de queixo, então o queixo é girado no próprio desenho (ver boca.js)
+  try { const m = tio.malhas.find(m => m.isSkinnedMesh); tio.boca = m && montaBoca(m); } catch (e) { console.warn('boca: ' + e.message); }
   // escala para 1,78 m
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root, true);
@@ -512,7 +515,7 @@ function ganhoNormal(buf) {
   const rms = n ? 10 * Math.log10(soma / n) : -20;
   return (buf.__g = Math.min(4, Math.pow(10, (NIVEL_ALVO - rms) / 20)));
 }
-let amplificado = false;
+let amplificado = false, volume = null; const _buf = new Uint8Array(512);
 async function amplifica() {
   if (amplificado) return;
   try {
@@ -521,6 +524,7 @@ async function amplifica() {
     if (actx.state !== 'running') return; // sem permissão de áudio: toca normal, sem amplificar
     amplificado = true;
     const src = actx.createMediaElementSource(audioEl);
+    volume = actx.createAnalyser(); volume.fftSize = 512; src.connect(volume); // pra boca acompanhar a voz
     const g = actx.createGain(); g.gain.value = GANHO;
     const comp = actx.createDynamicsCompressor(); // segura os picos para não estourar
     comp.threshold.value = -16; comp.knee.value = 6; comp.ratio.value = 5; comp.attack.value = .003; comp.release.value = .2;
@@ -2029,6 +2033,16 @@ function loop() {
     camPos.lerp(cp, k); naRua(camPos); camLook.lerp(cl, 1 - Math.exp(-dt * 4));
     camera.position.copy(camPos); camera.lookAt(camLook);
     luzFrente.position.copy(camPos); luzFrente.position.y += 2.5; luzFrente.target.position.copy(tio.pos);
+  }
+  // boca abre de leve, acompanhando o volume da voz
+  if (tio.boca) {
+    let alvoB = 0;
+    if (tio.falando) {
+      if (volume && !audioEl.paused) { volume.getByteTimeDomainData(_buf); let s2 = 0; for (let i = 0; i < _buf.length; i++) { const d = (_buf[i] - 128) / 128; s2 += d * d; } alvoB = Math.min(1, Math.sqrt(s2 / _buf.length) * 5.5); }
+      else alvoB = Math.max(0, Math.sin(now / 95) * .5 + Math.sin(now / 57) * .35 + .25); // sem medir o som: abre e fecha no ritmo de fala
+    }
+    tio.bocaK = (tio.bocaK || 0) + (alvoB - (tio.bocaK || 0)) * Math.min(1, dt * (alvoB > (tio.bocaK || 0) ? 28 : 16));
+    tio.boca.uni.uAbre.value = tio.bocaK * .033;
   }
   renderer.render(scene, camera);
   posicionaBalao();
