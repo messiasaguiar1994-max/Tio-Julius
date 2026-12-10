@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { montaBoca } from './boca.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildCity, buildCars, nodePos, N, P, STREET, ROAD_HALF, SIDEWALK_OUT, rnd, glowTex } from './cidade.js';
 
 // ---------------- configuração (URL > localStorage)
@@ -1467,40 +1468,46 @@ async function eventoTouro(f) {
 // =====================================================================
 const BAL_MAX = 100;
 const CORES_BALAO = [0xff3b5c, 0xffc02e, 0x37c3ff, 0x7be04a, 0xb46bff, 0xff7a2f, 0xff6ec7, 0x2ee6c4, 0xfff04a, 0x4a7bff];
-const geoBalao = new THREE.SphereGeometry(1, 22, 16);
-const geoNo = new THREE.ConeGeometry(.16, .22, 10);
-const bal = { lista: [], grupo: new THREE.Group(), linhas: null, voo: false, cont: null, alvoN: 0 };
-bal.grupo.renderOrder = 2; scene.add(bal.grupo);
+// tudo num desenho só (InstancedMesh): 100 balões custam o mesmo que 1 (cena lisa, sem travar)
+const geoBalao = new THREE.SphereGeometry(1, 20, 14);
+const bal_geo = (() => { const no = new THREE.ConeGeometry(.16, .22, 8); no.rotateX(Math.PI); no.translate(0, -1.06, 0); // nozinho embaixo, na mesma malha
+  return mergeGeometries([geoBalao.toNonIndexed(), no.toNonIndexed()]); })();
+const bal = { lista: [], malha: null, linhas: null, voo: false, alvoN: 0, nuvens: [] };
+bal.malha = new THREE.InstancedMesh(bal_geo || geoBalao, new THREE.MeshStandardMaterial({ roughness: .22, metalness: .05, transparent: true, opacity: .9, emissive: 0xffffff, emissiveIntensity: .06 }), BAL_MAX);
+bal.malha.instanceMatrix.setUsage(THREE.DynamicDrawUsage); bal.malha.count = 0; bal.malha.frustumCulled = false; bal.malha.renderOrder = 2;
+for (let i = 0; i < BAL_MAX; i++) bal.malha.setColorAt(i, new THREE.Color(0xffffff));
+scene.add(bal.malha);
 { // barbantes: uma linha por balão (um único objeto, barato)
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BAL_MAX * 2 * 3 + 6), 3));
   bal.linhas = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xf4f1ea, transparent: true, opacity: .75 }));
   bal.linhas.frustumCulled = false; scene.add(bal.linhas);
 }
 const somBalao = () => temVoz || CFG.modoTeste;
-const raioBalao = (n) => Math.max(.08, Math.min(.2, .2 * Math.pow(8 / (8 + n), .35))); // vai diminuindo com a quantidade
-function alvoDoBalao(i, n, R) { // lugar do balão i num cacho com n balões (esfera cheia, distribuição de girassol)
-  const ga = Math.PI * (3 - Math.sqrt(5));
-  const k = (i + .5) / Math.max(1, n), y = 1 - 2 * k, rr = Math.sqrt(Math.max(0, 1 - y * y)), th = i * ga;
-  const dist = Math.cbrt((i * 0.618034 % 1) * .85 + .15);
-  return new THREE.Vector3(Math.cos(th) * rr * dist * R, y * dist * R * .8, Math.sin(th) * rr * dist * R);
+const raioBalao = (n) => Math.max(.062, Math.min(.15, .15 * Math.pow(8 / (8 + n), .35))); // vai diminuindo com a quantidade
+// lugar de cada balão num cacho em pé (bola um pouco alta, distribuição de girassol); guardado pra não recalcular todo quadro
+const _lugares = new Map();
+function lugaresDoCacho(n) {
+  if (_lugares.has(n)) return _lugares.get(n);
+  const ga = Math.PI * (3 - Math.sqrt(5)), L = [];
+  for (let i = 0; i < n; i++) { const k = (i + .5) / n, y = 1 - 2 * k, rr = Math.sqrt(Math.max(0, 1 - y * y)), th = i * ga, d = Math.cbrt((i * .618034 % 1) * .85 + .15);
+    L.push(new THREE.Vector3(Math.cos(th) * rr * d, y * d * 1.05, Math.sin(th) * rr * d)); }
+  _lugares.set(n, L); return L;
 }
 function novoBalao(anima_ = true) {
-  const cor = CORES_BALAO[(bal.lista.length * 7 + Math.floor(Math.random() * 3)) % CORES_BALAO.length];
-  const mat = new THREE.MeshStandardMaterial({ color: cor, roughness: .22, metalness: .05, transparent: true, opacity: .9, emissive: cor, emissiveIntensity: .12, depthWrite: true });
-  const m = new THREE.Mesh(geoBalao, mat); m.frustumCulled = false;
-  const no = new THREE.Mesh(geoNo, mat); no.position.y = -1.06; no.rotation.x = Math.PI; m.add(no);
-  const b = { m, s: anima_ ? 0 : 1, fase: Math.random() * 6.28, pos: null, vel: new THREE.Vector3() };
-  bal.grupo.add(m); bal.lista.push(b);
+  const cor = new THREE.Color(CORES_BALAO[(bal.lista.length * 7 + Math.floor(Math.random() * 3)) % CORES_BALAO.length]);
+  const b = { cor, s: anima_ ? 0 : 1, fase: Math.random() * 6.28, rel: null, vel: new THREE.Vector3(), pos: new THREE.Vector3() };
+  bal.malha.setColorAt(bal.lista.length, cor); bal.malha.instanceColor.needsUpdate = true;
+  bal.lista.push(b);
   if (anima_ && somBalao()) somEnche();
   return b;
 }
 function tiraBalao(estoura = false) {
   const b = bal.lista.pop(); if (!b) return;
-  if (estoura) { estilhaco(b.m.position, b.m.material.color, b.m.scale.x); if (somBalao()) somEstouro(); }
-  bal.grupo.remove(b.m); b.m.material.dispose();
+  if (estoura) { estilhaco(b.pos, b.cor, raioBalao(bal.lista.length + 1)); if (somBalao()) somEstouro(); }
+  bal.malha.count = bal.lista.length;
 }
 // mostra n balões (os novos entram um de cada vez, com som)
-let filaEnche = 0, timerEnche = null;
+let timerEnche = null;
 function mostraBaloes(n, animar) {
   n = Math.max(0, Math.min(BAL_MAX, n | 0)); bal.alvoN = n;
   atualizaContador(n);
@@ -1516,34 +1523,42 @@ function atualizaContador(n) {
   const el = document.getElementById('cont-baloes'); if (el) el.textContent = `🎈 ${n}/${BAL_MAX}`;
   const bar = document.getElementById('barra-baloes'); if (bar) bar.style.width = (100 * n / BAL_MAX) + '%';
 }
-const _ancora = new THREE.Vector3(), _fw = new THREE.Vector3(), _centro = new THREE.Vector3(), _alvo = new THREE.Vector3(), _bx = new THREE.Vector3();
+const _ancora = new THREE.Vector3(), _ancAnt = new THREE.Vector3(), _velA = new THREE.Vector3(), _fw = new THREE.Vector3(), _esq = new THREE.Vector3(), _alvo = new THREE.Vector3(), _bx = new THREE.Vector3(), _mB = new THREE.Matrix4(), _qB = new THREE.Quaternion(), _sB = new THREE.Vector3(), _eB = new THREE.Euler();
+let _temAnt = false;
 function atualizaBaloes(dt) {
   const n = bal.lista.length;
   const vis = n > 0 && tio.obj && tio.obj.visible && (bal.voo || tio.estado !== 'evento');
-  bal.grupo.visible = vis; bal.linhas.visible = vis;
-  if (!vis) { for (const b of bal.lista) b.pos = null; return; }
-  tio.obj.updateMatrixWorld(true);
-  _fw.set(0, 0, 1).transformDirection(tio.obj.matrixWorld); _fw.y = 0; if (_fw.lengthSq() < 1e-4) _fw.set(0, 0, 1); _fw.normalize();
+  bal.malha.visible = vis; bal.linhas.visible = vis;
+  if (!vis) { for (const b of bal.lista) b.rel = null; _temAnt = false; return; }
+  _fw.set(0, 0, 1).applyQuaternion(tio.obj.quaternion); _fw.y = 0; if (_fw.lengthSq() < 1e-4) _fw.set(0, 0, 1); _fw.normalize();
   (tio.peito || tio.obj).getWorldPosition(_ancora); _ancora.addScaledVector(_fw, -.17); // nas costas
-  const r = raioBalao(n), R = r * 1.25 * Math.cbrt(n) + r;
-  _centro.copy(_ancora).addScaledVector(_fw, -.75 - R * .4); _centro.y += .6 + R * .85;
+  // quanto o tio andou (só na horizontal): o cacho fica um pouquinho pra trás quando ele anda; subindo, os balões continuam em cima
+  if (_temAnt && dt > 0) { _velA.subVectors(_ancora, _ancAnt).divideScalar(dt); _velA.y = 0; if (_velA.length() > 6) _velA.setLength(6); } else _velA.set(0, 0, 0);
+  _ancAnt.copy(_ancora); _temAnt = true;
+  // esquerda da tela (assim o cacho não fica atrás do cardápio, que fica à direita)
+  _esq.set(-1, 0, 0).applyQuaternion(camera.quaternion); _esq.y = 0; _esq.normalize();
+  const r = raioBalao(n), R = r * 1.2 * Math.cbrt(n) + r;
+  const lado = bal.voo ? 0 : .15 + R * .2;
   const t = performance.now() / 1000;
   const arr = bal.linhas.geometry.attributes.position.array;
   for (let i = 0; i < n; i++) {
-    const b = bal.lista[i];
+    const b = bal.lista[i], L = lugaresDoCacho(n)[i];
     if (b.s < 1) b.s = Math.min(1, b.s + dt * 3.2);
     const cresce = b.s < 1 ? 1 - Math.pow(1 - b.s, 3) * (1 - .25 * Math.sin(b.s * 9)) : 1; // enche com um "boing"
-    _alvo.copy(_centro).add(alvoDoBalao(i, n, R));
+    // alvo RELATIVO às costas: em pé, bem em cima dele (o gás puxa pra cima), um pouco pra esquerda da tela
+    _alvo.set(L.x * R, .75 + R * 1.05 + L.y * R, L.z * R).addScaledVector(_fw, -.18).addScaledVector(_esq, lado).addScaledVector(_velA, -.06);
     _alvo.x += Math.sin(t * .9 + b.fase) * r * .25; _alvo.y += Math.sin(t * 1.3 + b.fase * 1.7) * r * .2; _alvo.z += Math.cos(t * .8 + b.fase) * r * .25;
-    if (!b.pos) b.pos = b.s < 1 ? _ancora.clone() : _alvo.clone();
-    // mola: o cacho balança atrás dele quando anda (e o balão novo sobe das costas até o lugar)
-    _bx.copy(_alvo).sub(b.pos).multiplyScalar(18 * dt); b.vel.add(_bx); b.vel.multiplyScalar(Math.exp(-dt * 5)); b.pos.addScaledVector(b.vel, dt * 3);
-    b.m.position.copy(b.pos); b.m.scale.set(r * cresce, r * 1.18 * cresce, r * cresce);
-    b.m.material.opacity = .55 + .35 * Math.min(1, b.s * 1.5);
-    b.m.rotation.z = Math.sin(t + b.fase) * .12;
+    if (!b.rel) b.rel = b.s < 1 ? new THREE.Vector3(0, 0, 0) : _alvo.clone();
+    // mola relativa: balanço suave sem ficar pra trás quando ele sobe
+    _bx.copy(_alvo).sub(b.rel).multiplyScalar(18 * dt); b.vel.add(_bx); b.vel.multiplyScalar(Math.exp(-dt * 5)); b.rel.addScaledVector(b.vel, dt * 3);
+    b.pos.copy(_ancora).add(b.rel);
+    _eB.set(0, 0, Math.sin(t + b.fase) * .1); _qB.setFromEuler(_eB);
+    _sB.set(r * cresce, r * 1.18 * cresce, r * cresce);
+    _mB.compose(b.pos, _qB, _sB); bal.malha.setMatrixAt(i, _mB);
     const o = i * 6; arr[o] = _ancora.x; arr[o + 1] = _ancora.y; arr[o + 2] = _ancora.z;
     arr[o + 3] = b.pos.x; arr[o + 4] = b.pos.y - r * 1.25 * cresce; arr[o + 5] = b.pos.z;
   }
+  bal.malha.count = n; bal.malha.instanceMatrix.needsUpdate = true;
   bal.linhas.geometry.setDrawRange(0, n * 2); bal.linhas.geometry.attributes.position.needsUpdate = true;
 }
 function estilhaco(pos, cor, s) { // pedacinhos de borracha voando quando estoura
