@@ -8,6 +8,7 @@ import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import HISTORIAS from './historias.js';
 import FRASES_AGRADECE from './frases.js';
 import { criarPages } from './github-pages.js';
+import fs from 'node:fs';
 
 const PORT = process.env.PORT || 3000;
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY || '';
@@ -150,6 +151,7 @@ Regras:
 - Zoeira com ele (careca, velho, pão-duro): nunca se ofende, responde com uma ironia ou um fato sovina absurdo.
 - Se o comentário for ofensivo ou de mau gosto, desconverse com uma mania pão-duro, sem repetir a ofensa.
 - Se perguntarem se você é real ou uma IA, diga que é o personagem virtual do canal, criado pela família (e que pelo menos não paga aluguel, graças a Deus).
+- BALÕES: às vezes aparecem balões de gás coloridos amarrados nas suas costas. Se perguntarem deles, diga que é o chat que fica amarrando balão em você (reclame com bom humor e pão-duro: "balão de graça eu até aceito, mas se me levarem pro céu ninguém vai pagar o meu táxi de volta"). NUNCA diga como o chat coloca os balões nem fale de rosa ou de presente.
 - Você é o Tio Julius do bairro. Não diga que é ator, não diga que vem de uma série e não cite séries ou filmes por conta própria.`;
 
 const limpaNome = (n) => (n || '').replace(/[@_.]/g, ' ').replace(/\d+/g, '').trim().split(/\s+/)[0]?.replace(/^./, c => c.toUpperCase()) || 'Amigo';
@@ -565,6 +567,7 @@ function pedidoEvento(n, it) {
   }
   if (it.evento === 'patrao') return `Responda em TRÊS partes separadas por "||" (exatamente duas barras). PARTE 1 (até 18 palavras): o caminhão de jornal do seu PATRÃO acabou de parar do seu lado pra te levar de volta ao trabalho no seu descanso, e foi ${n} quem chamou o patrão (com um presente): COMECE pelo nome da pessoa e reclame com raiva, falando direto com ela (ex.: "${n}, você inventa de chamar meu patrão?! Sai fora, eu não vou nada! Não posso descansar cinco minutos que já me botam pra trabalhar!"). PARTE 2 (até 10 palavras): o patrão te agarrou pela gola e pela calça e está te carregando pro caminhão: grite com o patrão, se debatendo (ex.: "Me solta! Me solta, patrão! Eu não quero trabalhar hoje!"). PARTE 3 (até 18 palavras): você brigou com o patrão dentro do caminhão, saiu com o olho roxo, subiu no teto do caminhão e pulou de cara no chão pra fugir; ainda dolorido, reclame com ${n} pelo nome, dizendo que hoje é sua folga e pra nunca mais chamar o patrão (ex.: "Tá vendo, ${n}? Olho roxo e cara no chão! Hoje é minha folga, nunca mais chama meu patrão!"). Não agradeça. Seja original e NÃO repita nem imite estas falas recentes: ${recentes}`;
   if (it.evento === 'diva') return `Responda em TRÊS partes separadas por "||" (exatamente duas barras). Contexto: ${n} mandou um presente que te obrigou a vestir um vestido rosa e uma peruca loira e dançar uma música de discoteca no meio da rua. Você está MORTO de vergonha e com raiva de ${n}, mas dança mesmo assim, contrariado. PARTE 1 (até 20 palavras): COMECE pelo nome ${n} e reclame, envergonhado e bravo (ex.: "${n}! Que vergonha! Meus vizinhos tão vendo isso!"). PARTE 2 (até 25 palavras): ainda dançando, continue reclamando com ${n}, do seu jeito pão-duro (ex.: peruca alugada, vestido que nem é seu, que não vai pagar o aluguel da roupa, que nunca mais sai de casa). PARTE 3 (até 25 palavras): a música acabou e você já tirou o vestido e voltou pro seu macacão; ainda envergonhado e bravo, reclame com ${n} pelo nome da humilhação que passou na frente do bairro inteiro e peça pra NUNCA mais fazer isso, do seu jeito pão-duro (ex.: "${n}, nunca mais me faz passar uma humilhação dessas! O bairro inteiro viu! Da próxima vez manda só um bom dia!"). A graça é a vergonha DELE de estar assim; nunca zombe de quem usa vestido ou peruca, nem de mulheres, nem de ninguém. Nada pesado, sem palavrão. Não agradeça e não fale de presente. Seja original e NÃO repita estas falas recentes: ${recentes}`;
+  if (it.evento === 'voo') return `Responda em DUAS partes separadas por "||" (exatamente duas barras). Contexto: o chat ficou amarrando balões de gás nas suas costas e agora são TANTOS balões que eles te levantaram do chão e você está voando lá no alto do céu, pendurado, sem controle. Quem amarrou o último balão foi ${n}. PARTE 1 (até 30 palavras): lá no alto, EUFÓRICO e desesperado, esperneando, frases curtas e rápidas cheias de exclamação, reclamando com o CHAT (fale "chat" ou "pessoal") e com ${n} pelo nome, misturando medo de altura com mania pão-duro (táxi pra voltar, dia de trabalho perdido, farda, quem vai pagar o resgate). Ex.: "Me desce daqui, pessoal! ${n}, pra que tanto balão?! Eu tenho medo de altura! Quem vai pagar meu táxi de volta?!". PARTE 2 (até 25 palavras): os balões estouraram, você caiu de cara no chão e se levantou todo dolorido: ainda sofrendo, peça pro chat parar de amarrar balão em você, do seu jeito sofrido e pão-duro. NUNCA diga rosa nem presente e não explique como os balões aparecem. Sem palavrão. Seja original e NÃO repita nem imite estas falas recentes: ${recentes}`;
   if (it.evento === 'touro') return `Responda em TRÊS partes separadas por "||" (exatamente duas barras). PARTE 1 (até 10 palavras): você ouve passos pesados e vê uma nuvem de poeira vindo lá de trás na rua; fica preocupado e assustado, sem saber o que é (ex.: "Meu Deus, o que é aquilo? Logo hoje!"). Não diga que é um touro. PARTE 2 (até 30 palavras): um touro, montado por ${n}, acabou de te dar uma chifrada nas costas e te jogou lá no alto do céu; você está lá em cima se debatendo, EUFÓRICO, desesperado, com dor e raiva: frases bem curtas e rápidas, cheias de exclamação, misturando gemidos de dor ("Ai!", "Ui!", "Ai, minha coluna!") com bronca em ${n} e reclamações de pão-duro (atestado, remédio caro, dia de trabalho perdido, farda rasgada). Ex.: "Ai! Ui! ${n}, pra que isso?! Ai, minha coluna! Eu não posso pegar atestado! Sou pai de família! Me desce daqui!". Nada pesado, sem palavrão. PARTE 3 (até 25 palavras): você caiu de cara no chão e acabou de se levantar com muita dificuldade, todo dolorido e mancando: ainda sofrendo, fale com ${n} pelo nome pedindo pra nunca mais fazer isso, do seu jeito sofrido e pão-duro (ex.: "Ai, ${n}... nunca mais faz isso comigo, viu? Eu tenho três filhos pra criar e remédio tá caro..."). Não agradeça e não fale de presente. Seja original e NÃO repita nem imite estas falas recentes: ${recentes}`;
   return `${n} agora ENTROU no bairro: o nome dessa pessoa é ${n} (use exatamente esse nome, nunca outro). NÃO fale de presente nem agradeça presente: só dê as boas-vindas. ${n} vai andar do seu lado pela rua pelo resto da live. Dê as boas-vindas a ${n} como novo companheiro de caminhada, de um jeito pão-duro engraçado (ex.: as regras de quem anda com o tio: cada um paga o próprio lanche, não pode pisar em poça pra não gastar a sola, ninguém pede água na casa dele...). Uma ou duas frases, até 30 palavras. Não repita estas boas-vindas recentes: ${recentes}`;
 }
@@ -588,6 +591,11 @@ const EVENTO_PRONTO = {
     (n) => [`Meu Deus, o que é aquilo? Logo hoje!`, `Ai! Ui! ${n}, pra que isso?! Ai, minha coluna! Eu não posso pegar atestado! Sou pai de família!`, `Ai, ${n}... nunca mais faz isso comigo, viu? Remédio pra coluna tá caríssimo...`],
     (n) => [`Que poeira é essa vindo aí? Ai, meu Deus...`, `Ui! Ai! ${n}, você tá maluco?! Me desce daqui! Remédio tá caríssimo! Ai, ai, ai!`, `${n}... promete que não faz mais isso? Eu tenho três filhos pra criar, e não posso faltar no serviço...`],
     (n) => [`Pera aí... que barulho é esse? Logo hoje que eu tô de folga!`, `Aaai! ${n}! Me tira daqui! Ui! Minha farda! Farda nova custa dinheiro! Ai, minhas costas!`, `Ai, ai... ${n}, por favor, da próxima vez manda só um bom dia, que é de graça e não dói...`],
+  ],
+  voo: [
+    (n) => [`Me desce daqui, pessoal! ${n}, pra que tanto balão?! Eu tenho medo de altura! Quem vai pagar meu táxi de volta?!`, `Ai, minha cara... pessoal, chega de balão, viu? Agora vou ter que pagar o dentista!`],
+    (n) => [`Socorro! Chat, eu tô voando! ${n}, me tira daqui! Hoje era meu dia de folga, não de passeio de balão!`, `Ai, ai... gente, para de amarrar balão em mim. Essa farda agora vai pro tanque de novo!`],
+    (n) => [`Pessoal, isso não tem graça! ${n}, eu não pago resgate de helicóptero, não! Me desce! Me desce!`, `Ui, minhas costas... chat, sem mais balão, por favor. Eu caio e quem paga o remédio sou eu!`],
   ],
   bairro: [
     (n) => `Bem-vindo ao bairro, ${n}! Pode andar comigo, mas aqui cada um paga o próprio lanche.`,
@@ -722,6 +730,36 @@ const ANGULOS_PRESENTE = [
   'uma viagem de férias: dormindo uma noite na casa da sogra, que tem ventilador de teto',
 ];
 const sessao = { turma: [], eventosFalas: {}, verbos: [], totalPorPessoa: new Map(), acumulado: new Map(), presentesDesdePinqui: 0, seguidasPrior: 0, ultimaHistoria: 0, historiasContadas: [], abPresente: [], respondidos: new Map(), aberturas: [], falouConta: [], presentes: [], angulos: [], acaoPresente: '', prioridade: new Map(), ultimaAcao: 0, ultimaDanca: 0, voz: FISH_VOICE_ID, pendentes: 0, fila: [], ocupado: false, ultimaChegada: 0, vistos: new Map(), ultimaFala: Date.now(), monologos: [] };
+// ---------------- BALÕES: cada rosa (vermelha ou branca) amarra um balão nas costas do tio; com 100, ele sai voando
+const BAL_MAX = 100, BAL_ARQ = '/tmp/tio-baloes.json';
+const BAL = { n: 0, sobra: 0, voo: false, imgRosa: '' };
+try { Object.assign(BAL, JSON.parse(fs.readFileSync(BAL_ARQ, 'utf8'))); if (BAL.voo) { BAL.voo = false; } } catch { }
+const salvaBaloes = () => { try { fs.writeFileSync(BAL_ARQ, JSON.stringify(BAL)); } catch { } };
+const ehRosa = (g) => /^(rose|white\s*rose|rosa|rosa\s*branca)$/i.test((g || '').trim());
+const estadoBaloes = (add = 0) => ({ n: BAL.n, max: BAL_MAX, add, voo: BAL.voo, imgRosa: BAL.imgRosa });
+let vooTimer = null;
+function somaBaloes(qtd, nome) {
+  if (BAL.voo) { BAL.sobra += qtd; salvaBaloes(); console.log('  balões: +' + qtd + ' guardados pra próxima rodada (sobra ' + BAL.sobra + ')'); return; }
+  const antes = BAL.n; BAL.n = Math.min(BAL_MAX, antes + qtd); BAL.sobra += antes + qtd - BAL.n;
+  console.log('  balões:', BAL.n + '/' + BAL_MAX + (BAL.sobra ? ' (sobra ' + BAL.sobra + ')' : ''));
+  io.emit('baloes', estadoBaloes(BAL.n - antes));
+  if (BAL.n >= BAL_MAX) {
+    BAL.voo = true;
+    enfileira({ tipo: 'presente', nome, foto: '', texto: '', qtd: BAL_MAX, tamanho: 'pequeno', evento: 'voo', giftImg: BAL.imgRosa || 'img/rosa.png', valor: 0 }, true);
+    clearTimeout(vooTimer); vooTimer = setTimeout(() => fimVoo('tempo esgotado'), 6 * 60e3); // segurança: se a tela nunca avisar o fim
+  }
+  salvaBaloes();
+}
+// servidor reiniciou com o cacho cheio: quando a live voltar, o voo acontece
+setTimeout(() => { if (BAL.n >= BAL_MAX && !BAL.voo) { BAL.n = BAL_MAX - 1; somaBaloes(1, ''); } }, 60e3);
+function fimVoo(porque) {
+  if (!BAL.voo) return;
+  clearTimeout(vooTimer); BAL.voo = false;
+  let s = BAL.sobra; BAL.sobra = 0; BAL.n = 0;
+  console.log('Voo dos balões terminou (' + porque + '): nova rodada' + (s ? ' começando com ' + s : ''));
+  io.emit('baloes', { ...estadoBaloes(0), reset: true });
+  if (s) somaBaloes(s, ''); else salvaBaloes();
+}
 function enfileira(item, prioridade = false) {
   sessao.fila.push(item); // a ordem certa (presentes primeiro, do mais caro ao mais barato) é feita logo abaixo
   // ordem: presentes, depois comentários de quem mandou presente (vip), depois o resto (só os 5 mais novos)
@@ -831,9 +869,9 @@ async function processa() {
     sessao.aberturas = sessao.aberturas.filter(Boolean);
     let resposta2 = null, resposta3 = null;
     if (it.evento) {
-      if (it.evento === 'patrao' || it.evento === 'touro' || it.evento === 'diva') {
+      if (it.evento === 'patrao' || it.evento === 'touro' || it.evento === 'diva' || it.evento === 'voo') {
         let partes = resposta.split(/\s*\|\|\s*/).filter(Boolean);
-        if (partes.length < 2) { const fr = resposta.match(/[^.!?…]+[.!?…]+/g) || [resposta]; const meio = 1; partes = [fr.slice(0, meio).join(' '), fr.slice(meio).join(' ') || (it.evento === 'touro' ? `${limpaNome(it.nome)}, pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!` : it.evento === 'diva' ? `Para essa música, ${limpaNome(it.nome)}! Que vergonha!` : 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!')]; }
+        if (partes.length < 2) { const fr = resposta.match(/[^.!?…]+[.!?…]+/g) || [resposta]; const meio = 1; partes = [fr.slice(0, meio).join(' '), fr.slice(meio).join(' ') || (it.evento === 'voo' ? `Pessoal, chega de balão! Quem vai pagar meu táxi de volta lá do céu?!` : it.evento === 'touro' ? `${limpaNome(it.nome)}, pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!` : it.evento === 'diva' ? `Para essa música, ${limpaNome(it.nome)}! Que vergonha!` : 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!')]; }
         resposta = partes[0].trim(); resposta2 = (partes[1] || '').trim(); if (it.evento === 'patrao') resposta3 = (partes.slice(2).join(' ') || `${limpaNome(it.nome)}, hoje é minha folga! Nunca mais chama meu patrão!`).trim(); if (it.evento === 'diva') resposta3 = (partes.slice(2).join(' ') || `${limpaNome(it.nome)}, nunca mais me faz passar uma humilhação dessas, viu?`).trim(); if (it.evento === 'touro') resposta3 = (partes.slice(2).join(' ') || `Ai, ${limpaNome(it.nome)}... nunca mais faz isso comigo, viu?`).trim();
       } else resposta = resposta.replace(/\s*\|\|\s*/g, ' ');
       const lista = sessao.eventosFalas[it.evento] = sessao.eventosFalas[it.evento] || [];
@@ -848,7 +886,7 @@ async function processa() {
     let extra = {};
     if (it.evento === 'patrao') extra = await brigaFala(); // na cena do patrão: sem grito nem gemido
     if (it.evento === 'garca') extra = { garcaLugares: it.garcaLugares || ['farda'] };
-    if (it.evento === 'touro') audio3 = await gritoAudio(GEMIDOS);
+    if (it.evento === 'touro' || it.evento === 'voo') audio3 = await gritoAudio(GEMIDOS);
     let audio4 = null;
     if (resposta3) { let b3 = await vozFish(resposta3, sessao.voz); if (!b3) b3 = await vozEdge(resposta3); if (b3) { const id3 = randomUUID(); audios.set(id3, { buf: b3, t: Date.now() }); audio4 = '/audio/' + id3; } }
     if (resposta2) {
@@ -1001,6 +1039,7 @@ async function conectar(usuario) {
     // evento pelo valor TOTAL (12 rosas de uma vez = 12 moedas = patrão). Presentes soltos da mesma pessoa somam por 20 s
     const evento = eventoPorNome(giftName);
     if (evento) console.log('  evento no jogo:', evento);
+    if (ehRosa(giftName)) { if (gImg && /^rose$/i.test(giftName.trim())) { BAL.imgRosa = '/foto?u=' + encodeURIComponent(gImg); } somaBaloes(qtd, nome); }
     enfileira({ tipo: 'presente', nome, arroba: d.user?.displayId || d.user?.uniqueId || '', foto: foto(d.user), texto: giftName + (qtd > 1 ? ' x' + qtd : ''), giftImg: gImg ? '/foto?u=' + encodeURIComponent(gImg) : (IMG_EVENTO[evento] || ''), valor, valioso: valor >= 99, qtd, tamanho: evento ? 'pequeno' : tamanho, top, evento }, true);
   });
   live.on(WebcastEvent.FOLLOW, (d) => {
@@ -1060,6 +1099,7 @@ io.on('connection', (s) => {
     const vozAtual = telaVoz && io.sockets.sockets.get(telaVoz);
     if (!teste || !vozAtual || (vozAtual.data.teste && !teste)) defineVoz(s.id); else s.emit('papel', { voz: false });
     s.emit('turma', sessao.turma);
+    s.emit('baloes', { ...estadoBaloes(0), inicio: true });
     if (voz) sessao.voz = voz.trim();
     s.emit('status', { texto: `Voz: ${sessao.voz && FISH_API_KEY ? 'Fish Audio' : 'Microsoft (grátis)'} · Respostas: ${OPENAI_API_KEY ? 'OpenAI' : GEMINI_API_KEY ? 'Gemini' : 'frases prontas'}`, ok: true });
     sessao.pendentes = 0;
@@ -1079,6 +1119,11 @@ io.on('connection', (s) => {
     } else if (usuario) conectar(usuario.replace(/^@/, '').trim());
   });
   s.on('log', (t) => console.log('Tela do jogo:', String(t).slice(0, 200)));
+  // a tela guarda quantos balões tinha: se o servidor reiniciou e perdeu a conta, recupera dela
+  s.on('baloesTela', (n) => { n = Math.max(0, Math.min(BAL_MAX - 1, Number(n) || 0)); if (s.data.teste || BAL.voo || BAL.n || !n) return; BAL.n = n; salvaBaloes(); console.log('Balões recuperados da tela:', n); io.emit('baloes', { ...estadoBaloes(0), inicio: true }); });
+  s.on('vooFim', () => { if (telaVoz && s.id !== telaVoz) return; fimVoo('a tela terminou a cena'); });
+  // botão de teste: +N balões (só na tela de teste, não mexe na conta da live)
+  s.on('testeBaloes', (n) => { if (!s.data.teste) return; s.emit('baloes', { n: Math.max(0, Math.min(BAL_MAX, Number(n) || 0)), max: BAL_MAX, add: 0, teste: true, imgRosa: BAL.imgRosa }); });
   // botões do modo teste: gera a fala (IA + voz) e devolve SÓ para quem clicou (não entra na fila da live)
   // teste rápido do jeito de responder (só o texto da IA, sem voz e sem ir pra tela)
   s.on('testeComentario', async (txt, cb) => {
@@ -1088,7 +1133,7 @@ io.on('connection', (s) => {
     try { const nome = 'Ana'; const it = itemComentario(nome, '', txt.slice(0, 150)); cb({ resposta: semPresente((await respostaIA(nome, it.texto, 'comentario', it)).replace(/\s+/g, ' ').trim()) }); } catch (e) { cb({ erro: e.message }); }
   });
   s.on('testeEvento', async (ev, cb) => {
-    if (typeof cb !== 'function' || !['garca', 'patrao', 'bairro', 'touro', 'diva'].includes(ev)) return;
+    if (typeof cb !== 'function' || !['garca', 'patrao', 'bairro', 'touro', 'diva', 'voo'].includes(ev)) return;
     if (Date.now() - (s.data.ultTeste || 0) < 1500) return cb({ erro: 'espere uns segundos' });
     s.data.ultTeste = Date.now();
     try {
@@ -1096,19 +1141,20 @@ io.on('connection', (s) => {
       const texto = ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : ev === 'diva' ? 'Câmera lenta' : 'Capybara';
       if (ev === 'diva') nome = 'Joao_' + Math.floor(Math.random() * 900 + 100);
       if (ev === 'touro') nome = 'Maria_' + Math.floor(Math.random() * 900 + 100);
+      if (ev === 'voo') nome = 'Pedro_' + Math.floor(Math.random() * 900 + 100);
       const it = { tipo: 'presente', nome, foto: '', texto, qtd: 1, tamanho: 'pequeno', evento: ev };
       let resposta = (await respostaIA(nome, texto, 'presente', it)).replace(/\s+/g, ' ').trim(), resposta2 = null, resposta3 = null;
-      if (ev === 'patrao' || ev === 'touro' || ev === 'diva') {
+      if (ev === 'patrao' || ev === 'touro' || ev === 'diva' || ev === 'voo') {
         let partes = resposta.split(/\s*\|\|\s*/).filter(Boolean);
-        if (partes.length < 2) { const fr = resposta.match(/[^.!?…]+[.!?…]+/g) || [resposta]; const meio = 1; partes = [fr.slice(0, meio).join(' '), fr.slice(meio).join(' ') || (ev === 'touro' ? `${nome}, pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!` : ev === 'diva' ? `Para essa música, ${nome}! Que vergonha!` : 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!')]; }
+        if (partes.length < 2) { const fr = resposta.match(/[^.!?…]+[.!?…]+/g) || [resposta]; const meio = 1; partes = [fr.slice(0, meio).join(' '), fr.slice(meio).join(' ') || (ev === 'voo' ? 'Pessoal, chega de balão! Quem vai pagar meu táxi de volta lá do céu?!' : ev === 'touro' ? `${nome}, pra que fazer isso?! Eu não posso pegar atestado, sou pai de família!` : ev === 'diva' ? `Para essa música, ${nome}! Que vergonha!` : 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!')]; }
         resposta = partes[0].trim(); resposta2 = (partes[1] || '').trim(); if (ev === 'patrao') resposta3 = (partes.slice(2).join(' ') || `${nome}, hoje é minha folga! Nunca mais chama meu patrão!`).trim(); if (ev === 'diva') resposta3 = (partes.slice(2).join(' ') || `${nome}, nunca mais me faz passar uma humilhação dessas, viu?`).trim(); if (ev === 'touro') resposta3 = (partes.slice(2).join(' ') || `Ai, ${nome}... nunca mais faz isso comigo, viu?`).trim();
       } else resposta = resposta.replace(/\s*\|\|\s*/g, ' ');
       const voz = async (t) => { if (!t) return null; let b = await vozFish(t, sessao.voz); if (!b) b = await vozEdge(t); if (!b) return null; const id = randomUUID(); audios.set(id, { buf: b, t: Date.now() }); return '/audio/' + id; };
       resposta = semPresente(resposta); resposta2 = semPresente(resposta2); resposta3 = semPresente(resposta3);
-      const [audio, audio2, audio4, audio3, extra] = await Promise.all([voz(resposta), voz(resposta2), voz(resposta3), ev === 'touro' ? gritoAudio(GEMIDOS) : null, ev === 'patrao' ? brigaFala() : { garcaLugares: it.garcaLugares }]);
+      const [audio, audio2, audio4, audio3, extra] = await Promise.all([voz(resposta), voz(resposta2), voz(resposta3), (ev === 'touro' || ev === 'voo') ? gritoAudio(GEMIDOS) : null, ev === 'patrao' ? brigaFala() : { garcaLugares: it.garcaLugares }]);
       console.log('Teste de evento:', ev, '|', resposta.slice(0, 60));
-      cb({ id: randomUUID(), nome, arroba: nome, foto: '', pergunta: '', presenteImg: IMG_EVENTO[ev], resposta, resposta2, resposta3, audio, audio2, audio3, audio4, tipo: 'presente', evento: ev, ...extra });
-    } catch (e) { cb({ erro: e.message }); }
+      cb({ id: randomUUID(), nome, arroba: nome, foto: '', pergunta: '', presenteImg: ev === 'voo' ? (BAL.imgRosa || 'img/rosa.png') : IMG_EVENTO[ev], qtd: ev === 'voo' ? BAL_MAX : 1, resposta, resposta2, resposta3, audio, audio2, audio3, audio4, tipo: 'presente', evento: ev, ...extra });
+    } catch (e) { console.log('Teste de evento falhou:', e.stack?.split('\n').slice(0, 3).join(' | ')); cb({ erro: e.message }); }
   });
   s.on('tocou', () => {
     if (telaVoz && s.id !== telaVoz) return; // só a tela que fala conta

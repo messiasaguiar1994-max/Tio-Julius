@@ -673,6 +673,9 @@ async function tocarProxima() {
   if (f.evento === 'diva') {
     try { await eventoDiva(f); } catch (e) { relata('diva falhou: ' + e.message); fimDiva(); }
   } else
+  if (f.evento === 'voo') {
+    try { await eventoVoo(f); } catch (e) { relata('voo falhou: ' + e.message); fimVoo(); }
+  } else
   if (f.evento === 'touro' && touroBase && turmaKit) {
     try { await eventoTouro(f); } catch (e) { relata('touro falhou: ' + e.message); fimTouro(); }
   } else
@@ -1460,6 +1463,246 @@ async function eventoTouro(f) {
   saiEvento();
 }
 // =====================================================================
+// ---------------- BALÕES: cada rosa amarra um balão de gás nas costas do tio; com 100 ele sai voando
+// =====================================================================
+const BAL_MAX = 100;
+const CORES_BALAO = [0xff3b5c, 0xffc02e, 0x37c3ff, 0x7be04a, 0xb46bff, 0xff7a2f, 0xff6ec7, 0x2ee6c4, 0xfff04a, 0x4a7bff];
+const geoBalao = new THREE.SphereGeometry(1, 22, 16);
+const geoNo = new THREE.ConeGeometry(.16, .22, 10);
+const bal = { lista: [], grupo: new THREE.Group(), linhas: null, voo: false, cont: null, alvoN: 0 };
+bal.grupo.renderOrder = 2; scene.add(bal.grupo);
+{ // barbantes: uma linha por balão (um único objeto, barato)
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BAL_MAX * 2 * 3 + 6), 3));
+  bal.linhas = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xf4f1ea, transparent: true, opacity: .75 }));
+  bal.linhas.frustumCulled = false; scene.add(bal.linhas);
+}
+const somBalao = () => temVoz || CFG.modoTeste;
+const raioBalao = (n) => Math.max(.08, Math.min(.2, .2 * Math.pow(8 / (8 + n), .35))); // vai diminuindo com a quantidade
+function alvoDoBalao(i, n, R) { // lugar do balão i num cacho com n balões (esfera cheia, distribuição de girassol)
+  const ga = Math.PI * (3 - Math.sqrt(5));
+  const k = (i + .5) / Math.max(1, n), y = 1 - 2 * k, rr = Math.sqrt(Math.max(0, 1 - y * y)), th = i * ga;
+  const dist = Math.cbrt((i * 0.618034 % 1) * .85 + .15);
+  return new THREE.Vector3(Math.cos(th) * rr * dist * R, y * dist * R * .8, Math.sin(th) * rr * dist * R);
+}
+function novoBalao(anima_ = true) {
+  const cor = CORES_BALAO[(bal.lista.length * 7 + Math.floor(Math.random() * 3)) % CORES_BALAO.length];
+  const mat = new THREE.MeshStandardMaterial({ color: cor, roughness: .22, metalness: .05, transparent: true, opacity: .9, emissive: cor, emissiveIntensity: .12, depthWrite: true });
+  const m = new THREE.Mesh(geoBalao, mat); m.frustumCulled = false;
+  const no = new THREE.Mesh(geoNo, mat); no.position.y = -1.06; no.rotation.x = Math.PI; m.add(no);
+  const b = { m, s: anima_ ? 0 : 1, fase: Math.random() * 6.28, pos: null, vel: new THREE.Vector3() };
+  bal.grupo.add(m); bal.lista.push(b);
+  if (anima_ && somBalao()) somEnche();
+  return b;
+}
+function tiraBalao(estoura = false) {
+  const b = bal.lista.pop(); if (!b) return;
+  if (estoura) { estilhaco(b.m.position, b.m.material.color, b.m.scale.x); if (somBalao()) somEstouro(); }
+  bal.grupo.remove(b.m); b.m.material.dispose();
+}
+// mostra n balões (os novos entram um de cada vez, com som)
+let filaEnche = 0, timerEnche = null;
+function mostraBaloes(n, animar) {
+  n = Math.max(0, Math.min(BAL_MAX, n | 0)); bal.alvoN = n;
+  atualizaContador(n);
+  try { if (!CFG.modoTeste) localStorage.setItem('tioBaloes', String(n)); } catch { }
+  if (bal.voo) return; // no meio do voo a cena cuida dos balões
+  clearTimeout(timerEnche);
+  if (!animar) { while (bal.lista.length > n) tiraBalao(); while (bal.lista.length < n) novoBalao(false); return; }
+  while (bal.lista.length > n) tiraBalao();
+  const passo = () => { if (bal.voo || bal.lista.length >= bal.alvoN) return; novoBalao(true); timerEnche = setTimeout(passo, bal.alvoN - bal.lista.length > 20 ? 70 : 160); };
+  passo();
+}
+function atualizaContador(n) {
+  const el = document.getElementById('cont-baloes'); if (el) el.textContent = `🎈 ${n}/${BAL_MAX}`;
+  const bar = document.getElementById('barra-baloes'); if (bar) bar.style.width = (100 * n / BAL_MAX) + '%';
+}
+const _ancora = new THREE.Vector3(), _fw = new THREE.Vector3(), _centro = new THREE.Vector3(), _alvo = new THREE.Vector3(), _bx = new THREE.Vector3();
+function atualizaBaloes(dt) {
+  const n = bal.lista.length;
+  const vis = n > 0 && tio.obj && tio.obj.visible && (bal.voo || tio.estado !== 'evento');
+  bal.grupo.visible = vis; bal.linhas.visible = vis;
+  if (!vis) { for (const b of bal.lista) b.pos = null; return; }
+  tio.obj.updateMatrixWorld(true);
+  _fw.set(0, 0, 1).transformDirection(tio.obj.matrixWorld); _fw.y = 0; if (_fw.lengthSq() < 1e-4) _fw.set(0, 0, 1); _fw.normalize();
+  (tio.peito || tio.obj).getWorldPosition(_ancora); _ancora.addScaledVector(_fw, -.17); // nas costas
+  const r = raioBalao(n), R = r * 1.25 * Math.cbrt(n) + r;
+  _centro.copy(_ancora).addScaledVector(_fw, -.75 - R * .4); _centro.y += .6 + R * .85;
+  const t = performance.now() / 1000;
+  const arr = bal.linhas.geometry.attributes.position.array;
+  for (let i = 0; i < n; i++) {
+    const b = bal.lista[i];
+    if (b.s < 1) b.s = Math.min(1, b.s + dt * 3.2);
+    const cresce = b.s < 1 ? 1 - Math.pow(1 - b.s, 3) * (1 - .25 * Math.sin(b.s * 9)) : 1; // enche com um "boing"
+    _alvo.copy(_centro).add(alvoDoBalao(i, n, R));
+    _alvo.x += Math.sin(t * .9 + b.fase) * r * .25; _alvo.y += Math.sin(t * 1.3 + b.fase * 1.7) * r * .2; _alvo.z += Math.cos(t * .8 + b.fase) * r * .25;
+    if (!b.pos) b.pos = b.s < 1 ? _ancora.clone() : _alvo.clone();
+    // mola: o cacho balança atrás dele quando anda (e o balão novo sobe das costas até o lugar)
+    _bx.copy(_alvo).sub(b.pos).multiplyScalar(18 * dt); b.vel.add(_bx); b.vel.multiplyScalar(Math.exp(-dt * 5)); b.pos.addScaledVector(b.vel, dt * 3);
+    b.m.position.copy(b.pos); b.m.scale.set(r * cresce, r * 1.18 * cresce, r * cresce);
+    b.m.material.opacity = .55 + .35 * Math.min(1, b.s * 1.5);
+    b.m.rotation.z = Math.sin(t + b.fase) * .12;
+    const o = i * 6; arr[o] = _ancora.x; arr[o + 1] = _ancora.y; arr[o + 2] = _ancora.z;
+    arr[o + 3] = b.pos.x; arr[o + 4] = b.pos.y - r * 1.25 * cresce; arr[o + 5] = b.pos.z;
+  }
+  bal.linhas.geometry.setDrawRange(0, n * 2); bal.linhas.geometry.attributes.position.needsUpdate = true;
+}
+function estilhaco(pos, cor, s) { // pedacinhos de borracha voando quando estoura
+  const mat = new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: 1, side: THREE.DoubleSide });
+  const ps = []; const geo = new THREE.PlaneGeometry(s * .35, s * .22);
+  for (let k = 0; k < 7; k++) { const m = new THREE.Mesh(geo, mat); m.position.copy(pos); scene.add(m); ps.push({ m, v: new THREE.Vector3((Math.random() - .5) * 5, Math.random() * 3, (Math.random() - .5) * 5), w: Math.random() * 12 }); }
+  let t = 0; anima((dt) => { t += dt; for (const p of ps) { p.v.y -= 9 * dt; p.m.position.addScaledVector(p.v, dt); p.m.rotation.x += p.w * dt; p.m.rotation.y += p.w * .7 * dt; } mat.opacity = Math.max(0, 1 - t / .6);
+    if (t > .6) { for (const p of ps) scene.remove(p.m); geo.dispose(); mat.dispose(); return false; } });
+}
+// ---- sons feitos aqui mesmo (sem arquivo): balão enchendo e estourando
+function ctxSom() { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state !== 'running') { try { actx.resume(); } catch { } } return actx.state === 'running' ? actx : null; }
+let ultimoEnche = 0;
+function somEnche() { // "fuuup" macio de ar + rangidinho de borracha
+  const ac = ctxSom(); if (!ac) return; const t0 = Math.max(ac.currentTime, ultimoEnche); ultimoEnche = t0 + .05;
+  try {
+    const dur = .42, n = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate), d = n.getChannelData(0);
+    let b = 0; for (let i = 0; i < d.length; i++) { b = b * .6 + (Math.random() * 2 - 1) * .4; d[i] = b; }
+    const ns = ac.createBufferSource(); ns.buffer = n;
+    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2.2; const f0 = 380 + Math.random() * 120;
+    bp.frequency.setValueAtTime(f0, t0); bp.frequency.exponentialRampToValueAtTime(f0 * 3.6, t0 + dur);
+    const g = ac.createGain(); g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(.55, t0 + .08); g.gain.setValueAtTime(.55, t0 + dur * .7); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+    ns.connect(bp); bp.connect(g); g.connect(saida()); ns.start(t0);
+    // rangido da borracha (curtinho, no fim)
+    const o = ac.createOscillator(); o.type = 'triangle'; const t1 = t0 + dur * .78, fo = 700 + Math.random() * 300;
+    o.frequency.setValueAtTime(fo, t1); o.frequency.linearRampToValueAtTime(fo * 1.5, t1 + .09);
+    const vib = ac.createOscillator(); vib.frequency.value = 38; const vg = ac.createGain(); vg.gain.value = 60; vib.connect(vg); vg.connect(o.frequency);
+    const go = ac.createGain(); go.gain.setValueAtTime(.0001, t1); go.gain.exponentialRampToValueAtTime(.16, t1 + .02); go.gain.exponentialRampToValueAtTime(.0001, t1 + .11);
+    o.connect(go); go.connect(saida()); o.start(t1); vib.start(t1); o.stop(t1 + .13); vib.stop(t1 + .13);
+  } catch { }
+}
+function somEstouro(forte = 1) { // POP seco e brilhante
+  const ac = ctxSom(); if (!ac) return; const t0 = ac.currentTime;
+  try {
+    const dur = .09, n = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate), d = n.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 6);
+    const ns = ac.createBufferSource(); ns.buffer = n; ns.playbackRate.value = .85 + Math.random() * .4;
+    const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 700;
+    const g = ac.createGain(); g.gain.value = 1.3 * forte; ns.connect(hp); hp.connect(g); g.connect(saida()); ns.start(t0);
+    const o = ac.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(260 + Math.random() * 80, t0); o.frequency.exponentialRampToValueAtTime(70, t0 + .07);
+    const go = ac.createGain(); go.gain.setValueAtTime(.9 * forte, t0); go.gain.exponentialRampToValueAtTime(.001, t0 + .09); o.connect(go); go.connect(saida()); o.start(t0); o.stop(t0 + .1);
+  } catch { }
+}
+
+// ---- a cena: os balões levantam o tio, ele dá uma volta no céu reclamando, os balões estouram e ele cai de cara no chão
+async function eventoVoo(f) {
+  const espera = (T) => new Promise(res => { let t = 0; anima((dt) => { t += dt; if (t > T) { res(); return false; } }); });
+  bal.voo = true; clearTimeout(timerEnche);
+  while (bal.lista.length < BAL_MAX) novoBalao(false); // garante o cacho cheio (teste ou tela que abriu no meio)
+  tio.estado = 'evento'; tio.cenaLivre = true; tio.balaoCanto = true; trocar('bravo', .3);
+  const base = tio.pos.clone();
+  const F = new THREE.Vector3(Math.sin(tio.yaw), 0, Math.cos(tio.yaw)), Rl = new THREE.Vector3(-F.z, 0, F.x);
+  const H = new THREE.Vector3(0, .95, 0);
+  const quatYaw = (y, inclina = 0, lado = 0) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), y).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(inclina, 0, lado)));
+  const yaw0 = tio.yaw;
+  // 1) o cacho puxa: ele olha pra cima assustado e sai do chão
+  tio.planoEvento = { cam: base.clone().addScaledVector(F, 6).addScaledVector(Rl, 1.2).setY(base.y + 1.4), olha: base.clone().setY(base.y + 2.4), corte: true };
+  await espera(.8);
+  trocar(tio.acts.debatendo ? 'debatendo' : 'flutuar', .25);
+  efeito('subindo', .9);
+  const quadril = base.clone().add(H);
+  const nuvemMat = new THREE.SpriteMaterial({ map: glowTex(), color: 0xffffff, transparent: true, opacity: .8, depthWrite: false, fog: false });
+  const nuvens = bal.nuvens = [];
+  const cN = quadril.clone().addScaledVector(F, 2).setY(quadril.y + 25);
+  for (let k = 0; k < 16; k++) { const n = new THREE.Sprite(nuvemMat); n.position.copy(cN).addScaledVector(F, (Math.random() - .3) * 60).addScaledVector(Rl, (Math.random() - .5) * 60); n.position.y += 6 + Math.random() * 14; n.scale.set(9 + Math.random() * 8, 4 + Math.random() * 3, 1); scene.add(n); nuvens.push(n); }
+  let pos = quadril.clone(), yawV = yaw0;
+  await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / 3.8);
+    pos = quadril.clone(); pos.y += k * k * 25; pos.addScaledVector(F, k * k * 2);
+    const q = quatYaw(yawV, 0, Math.sin(t * 4) * .12); tio.carregado = { pos: pos.clone().sub(H.clone().applyQuaternion(q)), quat: q };
+    tio.planoEvento = { cam: base.clone().addScaledVector(F, 6 + k * 3).addScaledVector(Rl, 1.2 + k * 2).setY(base.y + 1.4 + k * k * 21), olha: pos.clone().setY(pos.y + 1.2), corte: true };
+    if (k >= 1) { res(); return false; } }); });
+  // 2) a volta pelo céu: uma curva larga, a câmera colada nele, esperneando e reclamando com o chat
+  const c0 = pos.clone();
+  let noCeu = true, tc = 0, pCeu = pos.clone(), camSuave = null;
+  const curva = (t) => { // S largo: vai pra frente e faz a curva pra um lado e pro outro, subindo devagar
+    const p = c0.clone().addScaledVector(F, t * 2.4).addScaledVector(Rl, Math.sin(t * .45) * 7); p.y += Math.min(1, t / 4) * 4 + Math.sin(t * .9) * .8; return p; };
+  anima((dt) => { if (!noCeu) return false; tc += dt;
+    const p = curva(tc), p2 = curva(tc + .2), dir = p2.clone().sub(p); dir.y = 0; dir.normalize();
+    pCeu.copy(p);
+    // câmera na frente dele (do lado de fora da curva), olhando pra ele: rosto e pernas esperneando
+    const lado = Rl.clone().multiplyScalar(Math.cos(tc * .45) >= 0 ? -1 : 1);
+    const camAlvo = p.clone().addScaledVector(dir, 4.8).addScaledVector(lado, 1.4); camAlvo.y += .55;
+    camSuave = camSuave ? camSuave.lerp(camAlvo, Math.min(1, dt * 3)) : camAlvo.clone();
+    const olhaCam = camSuave.clone().sub(p); yawV = lerpAng(yawV, Math.atan2(olhaCam.x, olhaCam.z), Math.min(1, dt * 4));
+    const q = quatYaw(yawV, Math.sin(tc * 2.2) * .1, Math.sin(tc * 3.1) * .18);
+    tio.carregado = { pos: p.clone().sub(H.clone().applyQuaternion(q)), quat: q };
+    tio.planoEvento = { cam: camSuave.clone(), olha: p.clone().setY(p.y + .75), corte: true };
+  });
+  await espera(.6);
+  await falarAudio(f.resposta || 'Me desce daqui, pessoal! Pra que tanto balão?!', f.audio);
+  await espera(.4);
+  // 3) os balões começam a estourar, um atrás do outro, cada vez mais rápido (o último fica)
+  let iv = .2;
+  while (bal.lista.length > 1) { tiraBalao(true); await espera(iv); iv = Math.max(.035, iv * .93); }
+  await espera(.35);
+  // 4) só sobrou um: a câmera trava nele, parado no ar... ele olha pra câmera, desesperado
+  noCeu = false;
+  const pAr = pCeu.clone();
+  const qAr = quatYaw(yawV);
+  tio.carregado = { pos: pAr.clone().sub(H.clone().applyQuaternion(qAr)), quat: qAr };
+  const frente = new THREE.Vector3(Math.sin(yawV), 0, Math.cos(yawV));
+  tio.planoEvento = { cam: pAr.clone().addScaledVector(frente, 2.4).setY(pAr.y + .75), olha: pAr.clone().setY(pAr.y + .65), corte: true };
+  await espera(.5);
+  tiraBalao(true); // estoura o último
+  const deb = tio.acts.debatendo || tio.acts.flutuar; trocar(tio.acts.flutuar ? 'flutuar' : 'bravo', .12);
+  await espera(.15); const fl0 = tio.acts.flutuar; if (fl0) fl0.timeScale = 0; // congela no ar (aquele segundo de desenho animado)
+  await espera(1.1);
+  if (fl0) fl0.timeScale = 1;
+  // 5) AAAAHHH: despenca
+  efeito('grito', 1.1); efeito('caindo', 1);
+  trocar(tio.acts.debatendo ? 'debatendo' : 'flutuar', .1);
+  await new Promise(res => { let t = 0; anima((dt) => { t += dt; for (const n of nuvens) n.position.y += dt * (8 + t * 16);
+    const q = quatYaw(yawV, Math.PI / 2 * Math.min(1, t * 1.2)); const p = pAr.clone(); p.y -= t * t * 7;
+    tio.carregado = { pos: p.sub(H.clone().applyQuaternion(q)), quat: q };
+    tio.planoEvento = { cam: pAr.clone().addScaledVector(frente, 2.6).setY(pAr.y + 1.2), olha: pAr.clone().setY(pAr.y - t * t * 6), corte: true };
+    if (t > 1.1) { res(); return false; } }); });
+  for (const n of nuvens) scene.remove(n); nuvemMat.dispose();
+  // 6) de volta à rua: cai de cara no chão, a poeira sobe
+  const chao = base.clone().addScaledVector(F, .6); chao.y = base.y + .2;
+  const yawCai = Math.atan2(F.x, F.z);
+  const qCai = quatYaw(yawCai, Math.PI / 2);
+  tio.planoEvento = { cam: base.clone().addScaledVector(F, 5.6).addScaledVector(Rl, .9).setY(base.y + 2.1), olha: base.clone().addScaledVector(F, -2).setY(base.y + .7), corte: true };
+  trocar('flutuar', .1);
+  await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / .8); const p = chao.clone(); p.y += (1 - k * k) * 14;
+    tio.carregado = { pos: p.sub(H.clone().applyQuaternion(qCai)), quat: qCai }; if (k >= 1) { res(); return false; } }); });
+  paraEfeito('caindo', .1); efeito('impacto', 1.2); nuvemPoeira(chao.clone().setY(base.y), 22);
+  tio.yaw = yawCai; tio.pos.copy(chao).setY(base.y);
+  const deitado = { pos: chao.clone().sub(H.clone().applyQuaternion(qCai)), quat: qCai.clone() };
+  tio.carregado = deitado;
+  const fl = tio.acts.flutuar; if (fl) { fl.time = .35; fl.timeScale = 0; }
+  await espera(.9);
+  if (f.audio3) { tocaAudio(f.audio3); await espera(2.2); } // "aiii... minhas costas..."
+  await espera(.3);
+  { const lv0 = tio.acts.levantando, qEm = quatYaw(yawCai), pEm = tio.pos.clone();
+    if (lv0) { lv0.timeScale = 0; lv0.time = 0; trocar('levantando', .5); }
+    await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = suave(Math.min(1, t / .5));
+      tio.carregado = { pos: deitado.pos.clone().lerp(pEm, k), quat: deitado.quat.clone().slerp(qEm, k) }; if (k >= 1) { res(); return false; } }); });
+    tio.carregado = null; if (fl) fl.timeScale = 1; }
+  if (tio.acts.levantando) {
+    tio.acts.levantando.timeScale = .8;
+    const lv = tio.acts.levantando, Dl = lv.getClip().duration;
+    await new Promise(res => { let t = 0; anima((dt) => { t += dt; if (lv.time >= Dl - .3 || t > 14) { res(); return false; } }); });
+  } else await espera(2);
+  // 7) de pé, dolorido: pede pro chat parar com os balões
+  trocar('bravo', .3); tio.balaoCanto = false; await espera(.4);
+  if (f.resposta2) { bResp.textContent = ''; await falarAudio(f.resposta2, f.audio2); }
+  await espera(.6);
+  fimVoo();
+}
+function fimVoo() {
+  while (bal.lista.length) tiraBalao();
+  for (const n of bal.nuvens || []) scene.remove(n); bal.nuvens = [];
+  bal.voo = false; bal.alvoN = 0; atualizaContador(0);
+  try { if (!CFG.modoTeste) localStorage.setItem('tioBaloes', '0'); } catch { }
+  tio.carregado = null; tio.cenaLivre = false; tio.balaoCanto = false; tio.obj.visible = true;
+  const fl = tio.acts.flutuar; if (fl) fl.timeScale = 1;
+  if (window.__sock && window.__sock.connected) window.__sock.emit('vooFim');
+  saiEvento();
+}
+// =====================================================================
 // ---------------- OVERREACT: o tio vira de costas e volta de vestido rosa e peruca loira, dançando contrariado
 let roupaDiva = null, divaAtiva = false;
 // peruca loira: montada na hora, com o tio parado, olhando para a frente do corpo (assim o cabelo nunca cai na cara)
@@ -1992,7 +2235,7 @@ function loop() {
       if (tio.falando) { tio.cabeca.rotateX(Math.sin(now / 160) * .05); tio.cabeca.rotateY(Math.sin(now / 410) * .06); } }
 
     if (tio.estado === 'andar') gravaRastro();
-    atualizaAnimadores(dt); atualizaTurma(dt);
+    atualizaAnimadores(dt); atualizaTurma(dt); atualizaBaloes(dt);
     atualizaNpcs(dt); atualizaPombos(dt); city.atualizaSemaforos(now / 1000);
     // carros em movimento
     for (let k = 0; k < movers.length; k++) {
@@ -2132,6 +2375,8 @@ function botoesTeste() {
   bt('🚚 Patrão', pede('patrao', () => receberFalaJa({ nome: 'teste_patrao', foto: '', pergunta: '', presenteImg: 'img/dino.png', resposta: 'Não acredito que você chamou meu patrão! Eu não tenho paz!', resposta2: 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!', tipo: 'presente', evento: 'patrao' })));
   bt('🐌 Humilhação', pede('diva', () => receberFalaJa({ nome: 'Joao', foto: '', pergunta: '', presenteImg: 'img/caracol.png', resposta: 'Joao! Que vergonha! Meus vizinhos tão tudo vendo isso!', resposta2: 'Essa peruca nem é minha! Se rasgar, quem paga é você!', tipo: 'presente', evento: 'diva' })));
   bt('🐂 Touro', pede('touro', () => receberFalaJa({ nome: 'Maria', arroba: 'maria_teste', foto: '', pergunta: '', presenteImg: 'img/capivara.png', resposta: 'Meu Deus, o que é aquilo? Logo hoje!', resposta2: 'Ai! Ui! Maria, pra que isso?! Ai, minha coluna!', resposta3: 'Ai, Maria... nunca mais faz isso comigo, viu?', tipo: 'presente', evento: 'touro' })));
+  bt('🎈 +10 balões', () => { const n = Math.min(BAL_MAX - 1, bal.lista.length + 10); if (window.__sock && window.__sock.connected) window.__sock.emit('testeBaloes', n); else mostraBaloes(n, true); });
+  bt('🎈 Voo (100)', pede('voo', () => receberFalaJa({ nome: 'Pedro', foto: '', qtd: 100, pergunta: '', presenteImg: 'img/rosa.png', resposta: 'Me desce daqui, pessoal! Pra que tanto balão?! Eu tenho medo de altura!', resposta2: 'Ai... chega de balão, pessoal. Quem vai pagar meu táxi?', tipo: 'presente', evento: 'voo' })));
   bt('🐹 Entrar no bairro', pede('bairro', () => { nTeste++; const lista = turma.map(m => ({ nome: m.nome, foto: m.foto, arroba: m.arroba, troca: m.troca })); lista.push({ nome: 'morador_' + nTeste, foto: '', arroba: 'morador_' + nTeste }); while (lista.length > 10) lista.shift(); sincronizaTurma(lista); }));
   const ultimo = () => turma[turma.length - 1]?.nome;
   const morador = (texto, acao) => () => { const n = ultimo(); if (!n) return; moradorFala(n, texto); if (acao) moradorAcao(n, acao); };
@@ -2159,6 +2404,12 @@ export function iniciar(cfg) {
   sock.on('seguiu', novoSeguidor);
   sock.on('papel', (p) => { temVoz = !!p.voz; if (!temVoz) setStatus('Esta tela está sem voz (a voz sai só na tela do OBS)', true); });
   sock.on('turma', sincronizaTurma);
+  sock.on('baloes', (d) => {
+    if (d.teste && !CFG.modoTeste) return;
+    let guardado = 0; try { guardado = parseInt(localStorage.getItem('tioBaloes') || '0', 10) || 0; } catch { }
+    if (d.inicio && !d.n && guardado > 0 && !CFG.modoTeste) { sock.emit('baloesTela', guardado); return; }
+    mostraBaloes(d.n, !d.inicio);
+  });
   sock.on('moradorAcao', (d) => moradorAcao(d.nome, d.acao));
   sock.on('moradorFala', (d) => moradorFala(d.nome, d.texto));
   sock.on('moradorTroca', (d) => moradorTroca(d.nome, d.troca));
@@ -2174,4 +2425,5 @@ document.getElementById('btn-teste').onclick = () => iniciar({ usuario: document
 // link automático: com ?user= conecta na live; sem ele (ou com ?teste=1) entra no modo teste
 if (CFG.auto) { const u = (qs.get('user') || '').replace(/^@/, ''); const teste = qs.get('teste') === '1' || !u; iniciar({ usuario: u, modoTeste: teste }); }
 window.__careca = () => sujaCareca();
+window.__baloes = (n) => mostraBaloes(n, true);
 window.__tempoJogo = () => { let t = 0; anima((dt) => { t += dt; window.__tj = t; }); };
