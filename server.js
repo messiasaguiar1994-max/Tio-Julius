@@ -908,7 +908,6 @@ function nomeDe(d) {
   const u = d.user || {};
   return u.nickname || u.displayId || u.uniqueId || d.nickname || d.uniqueId || '';
 }
-const FLOPS = new Map();
 function comentarioOk(nome, texto) {
   if (!texto || texto.length < 2) return false;
   if (/https?:|www\./i.test(texto)) return false;
@@ -916,23 +915,18 @@ function comentarioOk(nome, texto) {
   // texto "limpo": sem acento, sem pontuação, letras repetidas juntas (oiiii → oi, kkkk → k)
   const limpo = texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').replace(/(.)\1+/g, '$1').trim();
   const agora = Date.now();
-  // a mesma pessoa repetindo a mesma coisa: responde só a primeira
-  const k = nome + '|' + limpo;
-  const t = sessao.vistos.get(k); if (t && agora - t < 180000) return false;
-  sessao.vistos.set(k, agora); if (sessao.vistos.size > 1000) sessao.vistos.clear();
-  // flop (várias pessoas mandando a mesma frase): responde só o primeiro. Cumprimento curto ("oi", "boa noite") não conta como flop
-  if (limpo.split(' ').length >= 3 || limpo.length >= 12) {
-    // parecido também conta (ex.: "ta te traindo" e "ta de traindo"): 75% das palavras iguais
-    const pal = new Set(limpo.split(' '));
-    for (const [txt, tf] of FLOPS) {
-      if (agora - tf > 300000) continue;
-      if (txt === limpo) return false;
-      const outra = new Set(txt.split(' '));
-      const iguais = [...pal].filter(w => outra.has(w)).length;
-      if (iguais / Math.max(pal.size, outra.size) >= .75) return false;
-    }
-    FLOPS.set(limpo, agora); if (FLOPS.size > 1000) FLOPS.clear();
+  // flop = a MESMA pessoa repetindo a mesma coisa: responde só a primeira (pessoas diferentes são respondidas uma por uma)
+  // vale também se for quase igual ("ta te traindo" / "ta de traindo") ou a mesma palavra várias vezes ("oi oi oi")
+  const frase = limpo.replace(/\b(\w+)(?: \1\b)+/g, '$1');
+  const pal = new Set(frase.split(' '));
+  const minhas = (sessao.vistos.get(nome) || []).filter(x => agora - x.t < 180000);
+  for (const x of minhas) {
+    if (x.frase === frase) return false;
+    const iguais = [...pal].filter(w => x.pal.has(w)).length;
+    if (pal.size >= 3 && iguais / Math.max(pal.size, x.pal.size) >= .75) return false;
   }
+  minhas.push({ frase, pal, t: agora });
+  sessao.vistos.set(nome, minhas.slice(-20)); if (sessao.vistos.size > 2000) sessao.vistos.clear();
   return true;
 }
 
