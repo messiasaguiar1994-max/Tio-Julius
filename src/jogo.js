@@ -2300,7 +2300,7 @@ function loop() {
     const [cp, cl] = alvoCamera(modo);
     const k = 1 - Math.exp(-dt * 1.8);
     if ((camCorte || (tio.planoEvento && tio.planoEvento.corte)) && tio.planoEvento) { if (tio.planoEvento.corte) tio.planoEvento.corte = false; camCorte = false; camPos.copy(cp); camLook.copy(cl); } // corte direto para o plano do caminhão (antes a câmera ia deslizando e o caminhão aparecia do nada, do lado errado)
-    camPos.lerp(cp, k); if (!(tio.planoEvento && tio.planoEvento.ceu)) naRua(camPos); // no céu a câmera passa por cima dos prédios camLook.lerp(cl, 1 - Math.exp(-dt * 4));
+    camPos.lerp(cp, k); if (!(tio.planoEvento && tio.planoEvento.ceu)) naRua(camPos); camLook.lerp(cl, 1 - Math.exp(-dt * 4)); // no céu a câmera passa por cima dos prédios
     camera.position.copy(camPos); camera.lookAt(camLook);
     luzFrente.position.copy(camPos); luzFrente.position.y += 2.5; luzFrente.target.position.copy(tio.pos);
   }
