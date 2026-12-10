@@ -1621,11 +1621,12 @@ async function eventoVoo(f) {
   const quatYaw = (y, inclina = 0, lado = 0) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), y).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(inclina, 0, lado)));
   const yaw0 = tio.yaw;
   // 1) o cacho puxa: ele olha pra cima assustado e sai do chão
-  tio.planoEvento = { cam: base.clone().addScaledVector(F, 6).addScaledVector(Rl, 1.2).setY(base.y + 1.4), olha: base.clone().setY(base.y + 2.4), corte: true };
+  tio.planoEvento = { cam: base.clone().addScaledVector(F, 6).addScaledVector(Rl, 1.2).setY(base.y + 1.4), olha: base.clone().setY(base.y + 2.4), corte: true, ceu: true };
   await espera(.8);
   trocar(tio.acts.debatendo ? 'debatendo' : 'flutuar', .25);
   efeito('subindo', .9);
   const quadril = base.clone().add(H);
+  const ruaV = eixosTio(); const camSobe = base.clone().addScaledVector(F.dot(ruaV.f) >= 0 ? ruaV.f : ruaV.f.clone().negate(), 7.5).addScaledVector(ruaV.r, -1.8); naRua(camSobe);
   const nuvemMat = new THREE.SpriteMaterial({ map: glowTex(), color: 0xffffff, transparent: true, opacity: .8, depthWrite: false, fog: false });
   const nuvens = bal.nuvens = [];
   const cN = quadril.clone().addScaledVector(F, 2).setY(quadril.y + 25);
@@ -1634,7 +1635,8 @@ async function eventoVoo(f) {
   await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / 3.8);
     pos = quadril.clone(); pos.y += k * k * 25; pos.addScaledVector(F, k * k * 2);
     const q = quatYaw(yawV, 0, Math.sin(t * 4) * .12); tio.carregado = { pos: pos.clone().sub(H.clone().applyQuaternion(q)), quat: q };
-    tio.planoEvento = { cam: base.clone().addScaledVector(F, 6 + k * 3).addScaledVector(Rl, 1.2 + k * 2).setY(base.y + 1.4 + k * k * 21), olha: pos.clone().setY(pos.y + 1.2), corte: true };
+    // câmera no corredor da rua (nunca entra nos prédios), subindo junto com ele
+    tio.planoEvento = { cam: camSobe.clone().setY(base.y + 1.4 + k * k * 21), olha: pos.clone().setY(pos.y + 1.2), corte: true };
     if (k >= 1) { res(); return false; } }); });
   // 2) a volta pelo céu: uma curva larga, a câmera colada nele, esperneando e reclamando com o chat
   const c0 = pos.clone();
@@ -1651,7 +1653,7 @@ async function eventoVoo(f) {
     const olhaCam = camSuave.clone().sub(p); yawV = lerpAng(yawV, Math.atan2(olhaCam.x, olhaCam.z), Math.min(1, dt * 4));
     const q = quatYaw(yawV, Math.sin(tc * 2.2) * .1, Math.sin(tc * 3.1) * .18);
     tio.carregado = { pos: p.clone().sub(H.clone().applyQuaternion(q)), quat: q };
-    tio.planoEvento = { cam: camSuave.clone(), olha: p.clone().setY(p.y + .75), corte: true };
+    tio.planoEvento = { cam: camSuave.clone(), olha: p.clone().setY(p.y + .75), corte: true, ceu: true };
   });
   await espera(.6);
   await falarAudio(f.resposta || 'Me desce daqui, pessoal! Pra que tanto balão?!', f.audio);
@@ -1666,7 +1668,7 @@ async function eventoVoo(f) {
   const qAr = quatYaw(yawV);
   tio.carregado = { pos: pAr.clone().sub(H.clone().applyQuaternion(qAr)), quat: qAr };
   const frente = new THREE.Vector3(Math.sin(yawV), 0, Math.cos(yawV));
-  tio.planoEvento = { cam: pAr.clone().addScaledVector(frente, 2.4).setY(pAr.y + .75), olha: pAr.clone().setY(pAr.y + .65), corte: true };
+  tio.planoEvento = { cam: pAr.clone().addScaledVector(frente, 2.4).setY(pAr.y + .75), olha: pAr.clone().setY(pAr.y + .65), corte: true, ceu: true };
   await espera(.5);
   tiraBalao(true); // estoura o último
   const deb = tio.acts.debatendo || tio.acts.flutuar; trocar(tio.acts.flutuar ? 'flutuar' : 'bravo', .12);
@@ -1679,14 +1681,14 @@ async function eventoVoo(f) {
   await new Promise(res => { let t = 0; anima((dt) => { t += dt; for (const n of nuvens) n.position.y += dt * (8 + t * 16);
     const q = quatYaw(yawV, Math.PI / 2 * Math.min(1, t * 1.2)); const p = pAr.clone(); p.y -= t * t * 7;
     tio.carregado = { pos: p.sub(H.clone().applyQuaternion(q)), quat: q };
-    tio.planoEvento = { cam: pAr.clone().addScaledVector(frente, 2.6).setY(pAr.y + 1.2), olha: pAr.clone().setY(pAr.y - t * t * 6), corte: true };
+    tio.planoEvento = { cam: pAr.clone().addScaledVector(frente, 2.6).setY(pAr.y + 1.2), olha: pAr.clone().setY(pAr.y - t * t * 6), corte: true, ceu: true };
     if (t > 1.1) { res(); return false; } }); });
   for (const n of nuvens) scene.remove(n); nuvemMat.dispose();
   // 6) de volta à rua: cai de cara no chão, a poeira sobe
   const chao = base.clone().addScaledVector(F, .6); chao.y = base.y + .2;
   const yawCai = Math.atan2(F.x, F.z);
   const qCai = quatYaw(yawCai, Math.PI / 2);
-  tio.planoEvento = { cam: base.clone().addScaledVector(F, 5.6).addScaledVector(Rl, .9).setY(base.y + 2.1), olha: base.clone().addScaledVector(F, -2).setY(base.y + .7), corte: true };
+  tio.planoEvento = { cam: base.clone().addScaledVector(F, 5.6).addScaledVector(Rl, .9).setY(base.y + 2.1), olha: base.clone().addScaledVector(F, -2).setY(base.y + .7), corte: true, ceu: true };
   trocar('flutuar', .1);
   await new Promise(res => { let t = 0; anima((dt) => { t += dt; const k = Math.min(1, t / .8); const p = chao.clone(); p.y += (1 - k * k) * 14;
     tio.carregado = { pos: p.sub(H.clone().applyQuaternion(qCai)), quat: qCai }; if (k >= 1) { res(); return false; } }); });
@@ -2257,7 +2259,10 @@ function loop() {
       if (tio.falando) { tio.cabeca.rotateX(Math.sin(now / 160) * .05); tio.cabeca.rotateY(Math.sin(now / 410) * .06); } }
 
     if (tio.estado === 'andar') gravaRastro();
-    atualizaAnimadores(dt); atualizaTurma(dt); atualizaBaloes(dt);
+    atualizaAnimadores(dt);
+    // a cena mexeu no tio neste quadro: aplica já (senão ele fica 1 quadro atrás da câmera e treme quando a câmera o segue)
+    if (tio.carregado) { tio.obj.position.copy(tio.carregado.pos); tio.obj.quaternion.copy(tio.carregado.quat); }
+    atualizaTurma(dt); atualizaBaloes(dt);
     atualizaNpcs(dt); atualizaPombos(dt); city.atualizaSemaforos(now / 1000);
     // carros em movimento
     for (let k = 0; k < movers.length; k++) {
@@ -2295,7 +2300,7 @@ function loop() {
     const [cp, cl] = alvoCamera(modo);
     const k = 1 - Math.exp(-dt * 1.8);
     if ((camCorte || (tio.planoEvento && tio.planoEvento.corte)) && tio.planoEvento) { if (tio.planoEvento.corte) tio.planoEvento.corte = false; camCorte = false; camPos.copy(cp); camLook.copy(cl); } // corte direto para o plano do caminhão (antes a câmera ia deslizando e o caminhão aparecia do nada, do lado errado)
-    camPos.lerp(cp, k); naRua(camPos); camLook.lerp(cl, 1 - Math.exp(-dt * 4));
+    camPos.lerp(cp, k); if (!(tio.planoEvento && tio.planoEvento.ceu)) naRua(camPos); // no céu a câmera passa por cima dos prédios camLook.lerp(cl, 1 - Math.exp(-dt * 4));
     camera.position.copy(camPos); camera.lookAt(camLook);
     luzFrente.position.copy(camPos); luzFrente.position.y += 2.5; luzFrente.target.position.copy(tio.pos);
   }
