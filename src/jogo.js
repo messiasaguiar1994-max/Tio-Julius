@@ -1897,12 +1897,12 @@ async function eventoDiva(f) {
   tio.cenaLivre = false; tio.planoEvento = null;
   saiEvento();
 }
-// ---------------- trilha sonora de fundo (parte 2 primeiro, depois parte 1, em loop); abaixa quando o tio fala
+// ---------------- trilha sonora de fundo (cada live começa por uma parte sorteada, depois alterna, em loop); abaixa quando o tio fala
 const TRILHA = ['sons/trilha2.mp3', 'sons/trilha1.mp3'];
 const trilhaVol = Math.max(0, Math.min(1, parseFloat(qs.get('musica') ?? '0.35')));
-const trilha = { el: null, i: 0, vol: 0, tocando: false };
+const trilha = { el: null, i: Math.random() < .5 ? 0 : 1, vol: 0, tocando: false };
 function trilhaToca() {
-  if (!trilha.el) { trilha.el = new Audio(); trilha.el.preload = 'auto'; trilha.el.onended = () => { trilha.i = (trilha.i + 1) % TRILHA.length; trilha.el.src = TRILHA[trilha.i]; trilha.el.play().catch(() => { trilha.tocando = false; }); }; trilha.el.src = TRILHA[0]; trilha.el.volume = 0; }
+  if (!trilha.el) { trilha.el = new Audio(); trilha.el.preload = 'auto'; trilha.el.onended = () => { trilha.i = (trilha.i + 1) % TRILHA.length; trilha.el.src = TRILHA[trilha.i]; trilha.el.play().catch(() => { trilha.tocando = false; }); }; trilha.el.src = TRILHA[trilha.i]; trilha.el.volume = 0; }
   trilha.el.play().then(() => { trilha.tocando = true; }).catch(() => { trilha.tocando = false; });
 }
 setInterval(() => {
