@@ -902,7 +902,7 @@ async function processaRajada() {
   let respostas = [];
   if (paraIA.length) {
     const lista = paraIA.map((i, k) => `${k + 1}) ${limpaNome(i.nome)}: "${String(i.texto).slice(0, 160)}"${RE_FE.test(i.texto) ? ' (fala de Deus/fé: responda com respeito, sem piada)' : ''}`).join('\n');
-    const t = await iaTexto(`O chat está muito cheio. Responda RAPIDINHO estes ${paraIA.length} comentários, na MESMA ordem, separados por "||" (duas barras). Cada resposta: no MÁXIMO 14 palavras, começando pelo nome da pessoa, do seu jeito, natural. Não repita a mesma piada nem o mesmo começo entre elas.\n${lista}`, 70 * paraIA.length);
+    const t = await iaTexto(`O chat está muito cheio. Responda RAPIDINHO estes ${paraIA.length} comentários, na MESMA ordem, separados por "||" (duas barras). Cada resposta: no MÁXIMO 14 palavras, começando pelo nome da pessoa, com o MESMO jeito de sempre do Tio Julius (bom humor, o lado pão-duro, bingo, loteria, o bairro e a turma), só que mais curto. Não repita a mesma piada nem o mesmo começo entre elas.\n${lista}`, 70 * paraIA.length);
     respostas = t.split(/\s*\|\|\s*/).map(x => x.replace(/^\s*\d+\)\s*/, '').trim()).filter(Boolean);
   }
   const falas = [];
