@@ -1897,8 +1897,8 @@ async function eventoDiva(f) {
   tio.cenaLivre = false; tio.planoEvento = null;
   saiEvento();
 }
-// ---------------- trilha sonora de fundo (parte 1, depois parte 2, em loop); abaixa quando o tio fala
-const TRILHA = ['sons/trilha1.mp3', 'sons/trilha2.mp3'];
+// ---------------- trilha sonora de fundo (parte 2 primeiro, depois parte 1, em loop); abaixa quando o tio fala
+const TRILHA = ['sons/trilha2.mp3', 'sons/trilha1.mp3'];
 const trilhaVol = Math.max(0, Math.min(1, parseFloat(qs.get('musica') ?? '0.35')));
 const trilha = { el: null, i: 0, vol: 0, tocando: false };
 function trilhaToca() {
