@@ -632,11 +632,10 @@ const falasVistas = new Set(); // a mesma fala nunca toca duas vezes nesta tela
 export function receberFala(f) { if (f.id) { if (falasVistas.has(f.id)) return; falasVistas.add(f.id); if (falasVistas.size > 300) falasVistas.clear(); }
   // presente passa na frente das falas que ainda não tocaram: na frente de presentes mais baratos;
   // e se for grande (5 moedas ou mais, ou com evento), na frente também dos comentários — no máximo a fala que já está tocando vem antes
-  if (f.tipo === 'presente') {
-    // presente com cena fura a fila de tudo; qualquer outro presente (até 1 rosa) passa na frente dos comentários que ainda não tocaram
-    // e dos presentes mais baratos — no máximo espera a fala que já está tocando
-    // presente com cena fura tudo; rosa e outros presentes passam na frente dos comentários que ainda não tocaram (no máximo espera a fala que já está tocando)
-    const i = f.evento ? fila.findIndex(x => !(x.tipo === 'presente' && x.evento)) : fila.findIndex(x => x.tipo !== 'presente');
+  // cena fura a fila de tudo (no máximo termina a fala que já está tocando); o resto segue a ordem que o servidor mandou
+  // (3 presentes, comentário de quem mandou presente, comentário normal)
+  if (f.evento || f.prioridade) {
+    const i = fila.findIndex(x => !x.evento);
     if (i >= 0) { fila.splice(i, 0, f); tocarProxima(); return; }
   }
   fila.push(f); tocarProxima(); }
@@ -691,16 +690,17 @@ async function tocarProxima() {
     } catch (e) { relata('caminhão falhou: ' + e.message); }
     tiraOlhoRoxo(); saiEvento(); tio.musicaCena = null;
   }
-  await new Promise(r => setTimeout(r, 1400));
-  if (comBalao) {
+  const emRajada = f.rapida && fila[0] && fila[0].rapida; // respostas rápidas: uma atrás da outra, sem pausa
+  await new Promise(r => setTimeout(r, f.rapida ? 250 : 1400));
+  if (comBalao && !emRajada) {
     balao.classList.remove('entra'); balao.classList.add('sai');
-    await new Promise(r => setTimeout(r, 350));
+    await new Promise(r => setTimeout(r, f.rapida ? 200 : 350));
     balao.style.display = 'none';
   }
   tio.falando = false; aplaudindo = false; camForce = null; camTroca = performance.now() + 4000;
   if (f.onDone) f.onDone();
   tocando = false;
-  setTimeout(tocarProxima, 500);
+  setTimeout(tocarProxima, emRajada ? 60 : f.rapida ? 200 : 500);
 }
 
 
@@ -1617,6 +1617,15 @@ function somEstouro(forte = 1) { // POP seco e brilhante
   } catch { }
 }
 
+// ---- vento forte (arquivo vento.mp3, em loop): liga no começo do voo, some quando ele vai cair
+const vento = { el: null, v: 0, alvo: 0, vel: 1 };
+function ventoVol(v, t = .8) {
+  if (!vento.el) { vento.el = new Audio('sons/vento.mp3'); vento.el.loop = true; vento.el.volume = 0; }
+  vento.alvo = somBalao() ? v : 0; vento.vel = 1 / Math.max(.1, t);
+  if (vento.alvo > 0 && vento.el.paused) vento.el.play().catch(() => { });
+}
+setInterval(() => { if (!vento.el) return; const d = vento.alvo - vento.v, p = .05 * vento.vel; vento.v += Math.abs(d) < p ? d : Math.sign(d) * p;
+  vento.el.volume = Math.max(0, Math.min(1, vento.v)); if (vento.v <= .001 && vento.alvo === 0 && !vento.el.paused) vento.el.pause(); }, 50);
 // ---- a cena: os balões levantam o tio, ele dá uma volta no céu reclamando, os balões estouram e ele cai de cara no chão
 async function eventoVoo(f) {
   const espera = (T) => new Promise(res => { let t = 0; anima((dt) => { t += dt; if (t > T) { res(); return false; } }); });
@@ -1630,9 +1639,15 @@ async function eventoVoo(f) {
   const yaw0 = tio.yaw;
   // 1) o cacho puxa: ele olha pra cima assustado e sai do chão
   tio.planoEvento = { cam: base.clone().addScaledVector(F, 6).addScaledVector(Rl, 1.2).setY(base.y + 1.4), olha: base.clone().setY(base.y + 2.4), corte: true, ceu: true };
-  await espera(.8);
+  // a trilha de fundo some; entra o vento forte e a introdução da música. O cacho dá uns puxões...
+  tio.musicaCena = 'voo'; ventoVol(.7, 1);
+  await new Promise(res => { let t = 0; anima((dt) => { t += dt;
+    const puxa = t > 1.6 ? Math.max(0, Math.sin((t - 1.6) * 5)) * Math.min(.18, (t - 1.6) * .08) : 0; // na ponta do pé, quase saindo do chão
+    const q = quatYaw(yaw0, 0, Math.sin(t * 6) * .04 * Math.min(1, t)); tio.carregado = { pos: base.clone().add(H).setY(base.y + H.y + puxa).sub(H.clone().applyQuaternion(q)), quat: q };
+    if (t > 4) { res(); return false; } }); });
+  // ...e quando ele sai do chão as crianças começam a cantar
   trocar(tio.acts.debatendo ? 'debatendo' : 'flutuar', .25);
-  efeito('subindo', .9);
+  efeito('subindo', .9); ventoVol(.35, 2); // o vento baixa pra música aparecer
   const quadril = base.clone().add(H);
   const ruaV = eixosTio(); const camSobe = base.clone().addScaledVector(F.dot(ruaV.f) >= 0 ? ruaV.f : ruaV.f.clone().negate(), 7.5).addScaledVector(ruaV.r, -1.8); naRua(camSobe);
   const nuvemMat = new THREE.SpriteMaterial({ map: glowTex(), color: 0xffffff, transparent: true, opacity: .8, depthWrite: false, fog: false });
@@ -1679,11 +1694,19 @@ async function eventoVoo(f) {
   tio.planoEvento = { cam: pAr.clone().addScaledVector(frente, 2.4).setY(pAr.y + .75), olha: pAr.clone().setY(pAr.y + .65), corte: true, ceu: true };
   await espera(.5);
   tiraBalao(true); // estoura o último
-  const deb = tio.acts.debatendo || tio.acts.flutuar; trocar(tio.acts.flutuar ? 'flutuar' : 'bravo', .12);
-  await espera(.15); const fl0 = tio.acts.flutuar; if (fl0) fl0.timeScale = 0; // congela no ar (aquele segundo de desenho animado)
-  await espera(1.1);
-  if (fl0) fl0.timeScale = 1;
+  // a música some, o vento quase some: silêncio... ele PLANA no ar, encarando a câmera (aquele segundo de desenho animado)
+  tio.musicaCena = 'silencio'; ventoVol(.08, .3);
+  trocar(tio.acts.flutuar ? 'flutuar' : 'bravo', .25);
+  let planando = true;
+  anima((dt) => { if (!planando) return false; const tt = performance.now() / 1000; const p = pAr.clone(); p.y += Math.sin(tt * 2.2) * .06;
+    const q = quatYaw(yawV, 0, Math.sin(tt * 1.7) * .05); tio.carregado = { pos: p.sub(H.clone().applyQuaternion(q)), quat: q }; });
+  await espera(1);
+  // últimas palavras: "Ferrou." / "Dancei."
+  await falarAudio(f.ultimas || 'Ferrou.', f.audioUltimas);
+  await espera(.35);
+  planando = false;
   // 5) AAAAHHH: despenca
+  ventoVol(0, .2);
   efeito('grito', 1.1); efeito('caindo', 1);
   trocar(tio.acts.debatendo ? 'debatendo' : 'flutuar', .1);
   await new Promise(res => { let t = 0; anima((dt) => { t += dt; for (const n of nuvens) n.position.y += dt * (8 + t * 16);
@@ -1725,6 +1748,7 @@ async function eventoVoo(f) {
   fimVoo();
 }
 function fimVoo() {
+  ventoVol(0, .3); if (tio.musicaCena === 'voo' || tio.musicaCena === 'silencio') tio.musicaCena = null;
   while (bal.lista.length) tiraBalao();
   for (const n of bal.nuvens || []) scene.remove(n); bal.nuvens = [];
   bal.voo = false; bal.alvoN = 0; atualizaContador(0);
@@ -1928,7 +1952,10 @@ const MUS_CENA = [
   { nome: 'patrao', url: 'sons/patrao_musica.mp3', vol: .85, naFala: .65, doComeco: false, v: 0 },
   { nome: 'tensao', url: 'sons/tensao.mp3', vol: .55, naFala: .7, doComeco: true, v: 0 },
   { nome: 'acao', url: 'sons/acao_touro.mp3', vol: .3, naFala: .6, doComeco: true, v: 0 },
+  { nome: 'voo', url: 'sons/balao_magico.mp3', vol: .55, naFala: .5, doComeco: true, v: 0 }, // voo dos balões
 ];
+// já deixa a música do voo e o vento baixados (senão a música atrasa e as crianças não começam a cantar na hora em que ele sobe)
+setTimeout(() => { const m = MUS_CENA.find(x => x.nome === 'voo'); if (!m.el) { m.el = new Audio(m.url); m.el.preload = 'auto'; m.el.loop = true; m.el.volume = 0; m.el.load(); } if (!vento.el) { vento.el = new Audio('sons/vento.mp3'); vento.el.loop = true; vento.el.volume = 0; vento.el.preload = 'auto'; vento.el.load(); } }, 8000);
 document.addEventListener('pointerdown', () => { if (!trilha.tocando && trilha.el) trilhaToca(); });
 function eventoPatraoVai() {
   const c = tio.caminhao; if (!c) return; tio.caminhao = null;

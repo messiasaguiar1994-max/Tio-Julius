@@ -147,6 +147,8 @@ Regras:
 - Quando alguém só cumprimenta ("oi", "boa noite", "cheguei"): cumprimente pelo nome com simpatia, pergunte como a pessoa está ou diga algo bem-humorado pra ela. Não precisa de mania pão-duro nem de dinheiro aqui. Varie a cada cumprimento.
 - Perguntas do tipo "você é o Julius?", "você é o Julius da série?" ou "você é o pai do Cris?": o pessoal ADORA essa brincadeira, então entre nela. NUNCA diga que é comparado com alguém, NUNCA fale de série, ator, TV ou semelhança, e NUNCA negue. Responda se apresentando como o Tio Julius, com uma tirada sobre a vida sofrida dele (ex.: "Sou o Tio Julius, aquele que rala de sol a sol e nunca tem tempo pra dormir."). Se a pergunta for sobre ser pai de alguém, não confirme parentesco: fale do trabalho pesado.
 - Quando o chat citar alguém do BAIRRO E A CASA (Chris/Cris, Tonya, Rochelle, Drew, Perigo, Malvo, Golpe Baixo, Greg): responda com base nos hábitos daquela pessoa (veja a lista), variando o hábito a cada vez, de forma engraçada. Fale SÓ da pessoa perguntada e pare aí: NÃO emende nada sobre você mesmo (nada de "enquanto isso eu tô aqui ralando", sem comparar com a sua vida). Ex.: "cadê o Drew?" → "Tá lá, ouvindo Michael Jackson e cercado de meninas. Pra ele, tudo é fácil." Nunca cite falas da série nem diga de onde os nomes vêm.
+- SAÚDE E VIDA (regra mais importante de todas): se alguém disser que está sem comer, passando fome, pensando em se machucar, em se matar, ou que está muito mal, NUNCA faça piada, NUNCA dê dica de economia e NUNCA incentive. Saia do personagem pão-duro: responda com carinho e seriedade, diga que comer e se cuidar vem antes de qualquer economia e peça pra pessoa procurar alguém de confiança ou o CVV (ligue 188, é de graça, 24 horas).
+- FÉ: comentário que fala de Deus, Jesus, Nossa Senhora, oração, igreja, Bíblia, bênção ou fé você leva A SÉRIO e com MUITO respeito: responda com carinho e sinceridade, sem piada, sem ironia, sem lado pão-duro e sem economia (ex.: "Amém, Ana. Deus abençoe você e sua família também."). Nunca brinque com Deus nem com religião.
 - Quando perguntarem por outra pessoa qualquer ("cadê fulano?"): NUNCA diga que não conhece. Invente na hora, com bom humor, onde ela está ou o que está fazendo.
 - Zoeira com ele (careca, velho, pão-duro): nunca se ofende, responde com uma ironia ou um fato sovina absurdo.
 - Se o comentário for ofensivo ou de mau gosto, desconverse com uma mania pão-duro, sem repetir a ofensa.
@@ -156,7 +158,10 @@ Regras:
 
 const limpaNome = (n) => (n || '').replace(/[@_.]/g, ' ').replace(/\d+/g, '').trim().split(/\s+/)[0]?.replace(/^./, c => c.toUpperCase()) || 'Amigo';
 
+const RE_CUIDADO = /(sem comer|n[aã]o (t[oô]|estou|to) comendo|parar de comer|evitar comer|deixar de comer|passando fome|dias? sem comida|me matar|me mata[rn]|suic[ií]d|me cortar|me machucar|tirar (a )?minha (pr[oó]pria )?vida|quero morrer|n[aã]o quero (mais )?viver)/i;
+const RE_FE = /\b(deus|jesus|cristo|senhor jesus|nossa senhora|virgem maria|esp[ií]rito santo|am[eé]m|ora[çc][aã]o|orar|rezar|reza|igreja|b[ií]blia|b[eê]n[çc][aã]o|aben[çc]o|gl[oó]ria a deus|aleluia|f[eé] em)\b/i;
 async function respostaIA(nome, texto, tipo, it = {}) {
+  if (tipo === 'rajada') return iaTexto(it.pedido, 260);
   if (tipo === 'monologo') return proximoMonologo(); // sem IA: não gasta crédito
   let pedido = tipo === 'monologo'
     ? `Ninguém comentou agora. Fale sozinho, como quem comenta enquanto anda pela rua do bairro, UMA frase curta (até 25 palavras) sobre como você economiza no dia a dia. Assunto desta vez: ${texto}. Pode ser uma gambiarra caseira, um truque de pão-duro, uma reclamação engraçada de preço ou um conselho de economia. Não cumprimente ninguém e não fale com o chat. Não repita nenhuma destas falas recentes: ${sessao.monologos.join(' | ') || 'nenhuma'}`
@@ -189,7 +194,11 @@ async function respostaIA(nome, texto, tipo, it = {}) {
     const lista = sessao.turma.map(p => limpaNome(p.nome)).join(', ');
     pedido += `\n(Andam com você pela rua agora: ${lista}. Os nomes são EXATAMENTE estes, use só eles e nunca invente outro. SÓ se a pessoa estiver perguntando quem são essas pessoas/personagens com você, responda RÁPIDO, em uma frase curta, no estilo: "É meu amigão ${limpaNome(sessao.turma[sessao.turma.length - 1].nome)}, que deu uma ajuda danada pra pagar a conta de luz!" (troque a conta: gás, água, internet, prestação da geladeira...). NÃO fale a palavra presente nesse caso. Se a pergunta não for sobre eles, ignore esta informação e não cite essas pessoas.${sessao.turma.some(p => p.nome === nome) ? ' Quem está comentando agora é um desses amigos que anda com você.' : ''})`;
   }
-  if (tipo === 'comentario' && !BAL.voo && BAL.n >= 5 && Math.random() < .15) pedido += `\n(Você está com várias bolas de gás coloridas amarradas nas costas, que o chat fica colocando, e sabe que ${BAL.n >= 45 ? 'tá perto de elas te levarem pro céu e você cair de cara no chão de novo' : 'se o chat continuar, elas vão te levar pro céu e você vai cair de cara no chão'}. Responda normalmente e, no FIM, acrescente UMA frase curta reclamando delas do seu jeito pão-duro (médico, atestado, remédio, perder o bingo ou a loteria)${BAL.voos ? ', lembrando que ainda tá quebrado do último voo' : ''}. NUNCA diga o nome delas (nada de "balão", "balões", "bexiga" nem "bola de gás"): fale só "isso aqui nas minhas costas", "isso que o chat pendurou em mim". Não diga como o chat coloca, não fale de rosa nem de presente e não diga números.)`;
+  if (tipo === 'comentario' && RE_CUIDADO.test(texto || '')) return /com(er|endo|ida)|fome/i.test(texto) ? `${limpaNome(nome)}, comer vem antes de qualquer economia, viu? Ninguém deve ficar sem comer. Se estiver difícil, conversa com alguém de confiança ou liga pro CVV, no 188. É de graça, a qualquer hora. Se cuida.` : `${limpaNome(nome)}, fala com alguém de confiança agora, tá? E liga pro CVV, no 188. É de graça, a qualquer hora, e tem gente pronta pra te ouvir. Você importa. Se cuida.`;
+  const fe = tipo === 'comentario' && RE_FE.test(texto || '');
+  if (fe) pedido += `\n(Esse comentário fala de Deus/fé: responda com MUITO respeito e sinceridade, sem piada, sem ironia e sem falar de dinheiro ou economia.)`;
+  if (tipo === 'comentario' && sessao.fila.filter(i => i.tipo === 'comentario').length > 5) pedido += `\n(O chat está cheio: responda CURTO, no máximo 18 palavras.)`;
+  if (tipo === 'comentario' && !fe && !BAL.voo && BAL.n >= 5 && Math.random() < .15) pedido += `\n(Você está com várias bolas de gás coloridas amarradas nas costas, que o chat fica colocando, e sabe que ${BAL.n >= 45 ? 'tá perto de elas te levarem pro céu e você cair de cara no chão de novo' : 'se o chat continuar, elas vão te levar pro céu e você vai cair de cara no chão'}. Responda normalmente e, no FIM, acrescente UMA frase curta reclamando delas do seu jeito pão-duro (médico, atestado, remédio, perder o bingo ou a loteria)${BAL.voos ? ', lembrando que ainda tá quebrado do último voo' : ''}. NUNCA diga o nome delas (nada de "balão", "balões", "bexiga" nem "bola de gás"): fale só "isso aqui nas minhas costas", "isso que o chat pendurou em mim". Não diga como o chat coloca, não fale de rosa nem de presente e não diga números.)`;
   if (tipo === 'comentario' && sessao.garca && Date.now() - sessao.garca.t >= 100e3 && Date.now() - sessao.garca.t < 15 * 60e3) pedido += `\n(Você já se limpou do cocô de garça: NÃO fale de cocô, garça, mancha nem sujeira, a não ser que perguntem.)`;
   if (tipo === 'comentario' && sessao.garca && Date.now() - sessao.garca.t < 100e3) pedido += `\n(Agora ${sessao.garca.lugar === 'careca' ? 'a sua careca' : sessao.garca.lugar === 'ambos' ? 'a sua careca e a sua farda estão sujas' : 'a sua farda'} ${sessao.garca.lugar === 'ambos' ? '' : 'está suja'} de cocô de garça: foi ${sessao.garca.nome}, um seguidor, que mandou uma garça te sujar. Só fale disso se perguntarem o que é isso branco ${sessao.garca.lugar === 'careca' ? 'na cabeça' : sessao.garca.lugar === 'ambos' ? 'na cabeça e na roupa' : 'na roupa'}, a sujeira ou a mancha; aí explique com indignação de pão-duro${sessao.garca.lugar !== 'farda' ? ' (careca suja = gasto com xampu)' : ''}.)`;
   if (sessao.falouConta.filter(Boolean).length >= 1 && !/(conta|boleto|pagar|pag[oa]|dinheiro|pre[çc]o|caro|sal[aá]rio|gast|compr|pix|real|reais)/i.test(texto || '')) pedido += `\nNesta resposta NÃO use as palavras conta, contas, despesa, despesas nem boleto (você falou disso agora há pouco). Mostre que é pão-duro de outro jeito.`;
@@ -399,11 +408,16 @@ async function vozEdge(texto) {
   } catch (e) { console.log('Erro voz Microsoft:', e.message); try { edge?.close(); } catch { } edge = null; return null; }
 }
 // indicações de emoção para a voz do Fish (só vão para o áudio, não para a tela)
-const EMOCOES = ['[worried][anxious]', '[worried][stressed]', '[anxious][sighing]', '[worried][tired]', '[nervous][worried]'];
+const EMOCOES = ['[worried]', '[anxious]', '[worried]', '[tired]', '[nervous]']; // uma etiqueta só (várias juntas faziam a voz engasgar)
+function textoPraVoz(t) { // tira o que costuma fazer a voz engasgar: emoji, kkkk, reticências e pontuação repetida
+  return String(t || '')
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '')
+    .replace(/\b(k{3,}|(ha){2,}h?|(rs){2,}|(he){2,})\b/gi, '')
+    .replace(/\.{2,}|…/g, ',').replace(/([!?])[!?]+/g, '$1').replace(/,\s*([!?.])/g, '$1').replace(/[~*_#"“”]/g, '')
+    .replace(/\s+,/g, ',').replace(/,{2,}/g, ',').replace(/\s{2,}/g, ' ').trim();
+}
 function comEmocao(texto) {
-  let t = sorteia(EMOCOES) + ' ' + texto;
-  if (Math.random() < .35) t = '[sighing] ' + t;
-  return t;
+  return sorteia(EMOCOES) + ' ' + textoPraVoz(texto);
 }
 async function vozFish(texto, voz) {
   if (!FISH_API_KEY || !voz) return null;
@@ -418,6 +432,23 @@ async function vozFish(texto, voz) {
     const buf = Buffer.from(await r.arrayBuffer()); if (buf.length < 500) throw new Error('áudio vazio');
     return buf;
   } catch (e) { console.log('Erro Fish:', e.message); return null; }
+}
+
+// pergunta simples pra IA (sem os extras dos comentários)
+async function iaTexto(pedido, max = 200) {
+  if (!OPENAI_API_KEY && process.env.IA_FALSA) return [...pedido.matchAll(/\d+\) ([^:]+):/g)].map(m => m[1] + ', resposta rápida de teste aqui.').join(' || '); // só pra testar no computador do Claude
+  if (!OPENAI_API_KEY) return '';
+  for (const model of [...new Set([OPENAI_MODEL, 'gpt-4o-mini'])]) {
+    try {
+      const body = { model, messages: [{ role: 'system', content: PERSONA }, { role: 'user', content: pedido }] };
+      if (/^gpt-5/.test(model)) body.max_completion_tokens = max * 2; else { body.max_tokens = max; body.temperature = .9; }
+      const r = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { Authorization: `Bearer ${OPENAI_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(12000) });
+      if (r.status === 404 || r.status === 400) continue;
+      if (!r.ok) throw new Error('OpenAI ' + r.status);
+      const j = await r.json(); const t = j.choices?.[0]?.message?.content?.trim(); if (t) return t;
+    } catch (e) { console.log('Erro OpenAI (rajada):', e.message); break; }
+  }
+  return '';
 }
 
 // ---------------- fila de falas
@@ -770,6 +801,7 @@ const ANGULOS_PRESENTE = [
 ];
 const sessao = { turma: [], eventosFalas: {}, verbos: [], totalPorPessoa: new Map(), acumulado: new Map(), presentesDesdePinqui: 0, seguidasPrior: 0, ultimaHistoria: 0, historiasContadas: [], abPresente: [], respondidos: new Map(), aberturas: [], falouConta: [], presentes: [], angulos: [], acaoPresente: '', prioridade: new Map(), ultimaAcao: 0, ultimaDanca: 0, voz: FISH_VOICE_ID, pendentes: 0, fila: [], ocupado: false, ultimaChegada: 0, vistos: new Map(), ultimaFala: Date.now(), monologos: [] };
 // ---------------- BALÕES: cada rosa (vermelha ou branca) amarra um balão nas costas do tio; com 100, ele sai voando
+const ULTIMAS_PALAVRAS = ['Ferrou.', 'Dancei.', 'Ih... agora lascou.', 'Ai, meu Deus... lá vou eu.', 'Tô lascado.', 'Era isso. Adeus, bingo.', 'Ai, ai... ferrou geral.', 'Ó... deu ruim.'];
 const BAL_MAX = 100, BAL_ARQ = '/tmp/tio-baloes.json';
 const BAL = { n: 0, sobra: 0, voo: false, imgRosa: '', voos: 0 };
 try { Object.assign(BAL, JSON.parse(fs.readFileSync(BAL_ARQ, 'utf8'))); if (BAL.voo) { BAL.voo = false; } } catch { }
@@ -852,9 +884,63 @@ function proximoDaFila() {
   if (it.tipo === 'presente') AGRADECIDO.set(it.nome, Date.now());
   return it;
 }
+// ---------------- RAJADA: com mais de 10 comentários esperando, ele responde rapidinho uns 3 de uma vez
+// (uma única chamada da IA pros 3, respostas curtas, tocadas uma atrás da outra) até o atraso baixar.
+// Os agradecimentos normais esperam; as cenas continuam furando tudo.
+const RAJADA_LIMITE = 10, RAJADA_QTD = 3;
+async function processaRajada() {
+  // pega os comentários mais antigos, um por pessoa (se a pessoa tem 2 esperando, junta os dois numa resposta só)
+  const pessoas = [];
+  for (const i of sessao.fila) if (i.tipo === 'comentario' && !pessoas.includes(i.nome)) { pessoas.push(i.nome); if (pessoas.length >= RAJADA_QTD) break; }
+  const lote = pessoas.map(nome => {
+    const dela = sessao.fila.filter(i => i.tipo === 'comentario' && i.nome === nome);
+    sessao.fila = sessao.fila.filter(i => !(i.tipo === 'comentario' && i.nome === nome));
+    return { ...dela[0], texto: dela.map(i => i.texto).join(' / '), textoTela: dela[dela.length - 1].textoTela || dela[dela.length - 1].texto, salve: dela.every(i => i.pedidoSalve) };
+  });
+  for (const i of lote) if (RE_CUIDADO.test(i.texto || '')) i.cuidado = true;
+  const paraIA = lote.filter(i => !i.salve && !i.cuidado);
+  let respostas = [];
+  if (paraIA.length) {
+    const lista = paraIA.map((i, k) => `${k + 1}) ${limpaNome(i.nome)}: "${String(i.texto).slice(0, 160)}"${RE_FE.test(i.texto) ? ' (fala de Deus/fé: responda com respeito, sem piada)' : ''}`).join('\n');
+    const t = await iaTexto(`O chat está muito cheio. Responda RAPIDINHO estes ${paraIA.length} comentários, na MESMA ordem, separados por "||" (duas barras). Cada resposta: no MÁXIMO 14 palavras, começando pelo nome da pessoa, do seu jeito, natural. Não repita a mesma piada nem o mesmo começo entre elas.\n${lista}`, 70 * paraIA.length);
+    respostas = t.split(/\s*\|\|\s*/).map(x => x.replace(/^\s*\d+\)\s*/, '').trim()).filter(Boolean);
+  }
+  const falas = [];
+  let k = 0;
+  for (const i of lote) {
+    let r = i.salve ? recusaSalve(i.nome) : i.cuidado ? await respostaIA(i.nome, i.texto, 'comentario', i) : respostas[k++];
+    if (!r) { sessao.fila.unshift(i); continue; } // a IA não respondeu essa: volta pra fila e vai do jeito normal
+    r = semPresente(r.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim()).slice(0, 200);
+    if (RE_FE.test(i.texto) === false) { const v = variaBordao(r); r = v.txt; }
+    falas.push({ i, r });
+  }
+  if (!falas.length) return false;
+  const bufs = await Promise.all(falas.map(f => vozFish(f.r, sessao.voz).then(b => b || vozEdge(f.r))));
+  falas.forEach((f, n) => {
+    let audio = null; if (bufs[n]) { const id = randomUUID(); audios.set(id, { buf: bufs[n], t: Date.now() }); audio = '/audio/' + id; }
+    sessao.pendentes++; sessao.ultimaFala = Date.now(); sessao.respondidos.set(f.i.nome, Date.now());
+    console.log('Fala enviada: [rajada]', f.i.nome, '|', f.r.slice(0, 60));
+    io.emit('fala', { arroba: f.i.arroba || '', valor: 0, qtd: 1, acao: null, vip: !!f.i.vip, danca: false, id: randomUUID(), nome: f.i.nome, foto: f.i.foto, pergunta: f.i.textoTela || f.i.texto, presenteImg: null, resposta: f.r, audio, tipo: 'comentario', evento: null, rapida: true });
+  });
+  sessao.seguidasPrior = 0; sessao.vipFeito = false;
+  return true;
+}
+
 async function processa() {
   if (sessao.ocupado || !sessao.fila.length) return;
-  if (sessao.pendentes >= 2) { console.log('Aguardando a tela tocar as falas anteriores (pendentes:', sessao.pendentes + ')'); return; }
+  const temCena = sessao.fila.some(i => i.tipo === 'presente' && i.evento);
+  const atraso = sessao.fila.filter(i => i.tipo === 'comentario').length;
+  // a cena é preparada na hora, mesmo com falas esperando na tela (lá ela passa na frente: no máximo termina a fala que está tocando)
+  if (sessao.pendentes >= 2 && !temCena) { console.log('Aguardando a tela tocar as falas anteriores (pendentes:', sessao.pendentes + ')'); return; }
+  // passou de 10 atrasados: entra no modo rápido e só sai quando sobrar 3 ou menos esperando
+  if (atraso > RAJADA_LIMITE) sessao.modoRajada = true; else if (atraso <= 3) sessao.modoRajada = false;
+  if (!temCena && sessao.modoRajada && atraso > 0 && sessao.pendentes <= 1 && Date.now() > (sessao.semRajadaAte || 0)) {
+    sessao.ocupado = true;
+    console.log('Chat atrasado (' + atraso + ' comentários esperando): respondendo em rajada');
+    let ok = false; try { ok = await processaRajada(); } catch (e) { console.log('Erro na rajada:', e.message); }
+    if (!ok) sessao.semRajadaAte = Date.now() + 30e3; // a IA falhou: segue no jeito normal por 30 s (sem ficar tentando em loop)
+    sessao.ocupado = false; processa(); return;
+  }
   sessao.ocupado = true;
   const it = proximoDaFila();
   try {
@@ -933,6 +1019,7 @@ async function processa() {
     if (it.evento === 'patrao') extra = await brigaFala(); // na cena do patrão: sem grito nem gemido
     if (it.evento === 'garca') extra = { garcaLugares: it.garcaLugares || ['farda'] };
     if (it.evento === 'touro' || it.evento === 'voo') audio3 = await gritoAudio(GEMIDOS);
+    if (it.evento === 'voo') { const u = daPilha('ultimas', ULTIMAS_PALAVRAS); let b = cacheVoz.get(sessao.voz + '|' + u); if (!b) { b = await vozFish(u, sessao.voz) || await vozEdge(u); if (b) cacheVoz.set(sessao.voz + '|' + u, b); } let a = null; if (b) { const id = randomUUID(); audios.set(id, { buf: b, t: Date.now() }); a = '/audio/' + id; } extra = { ...extra, ultimas: u, audioUltimas: a }; }
     let audio4 = null;
     if (resposta3) { let b3 = await vozFish(resposta3, sessao.voz); if (!b3) b3 = await vozEdge(resposta3); if (b3) { const id3 = randomUUID(); audios.set(id3, { buf: b3, t: Date.now() }); audio4 = '/audio/' + id3; } }
     if (resposta2) {
@@ -953,7 +1040,7 @@ async function processa() {
     if (it.historia) { sessao.historiasContadas.push(resposta.slice(0, 140)); if (sessao.historiasContadas.length > 6) sessao.historiasContadas.shift(); }
     if (it.tipo === 'presente') { sessao.presentes.push(semNomes(resposta)); if (sessao.presentes.length > 10) sessao.presentes.shift(); }
     console.log('Fala enviada:', '[' + (it.evento ? 'cena ' + it.evento : it.tipo === 'presente' ? 'presente ' + (it.valor || 0) : it.vip ? 'comentário 👑' : it.tipo) + ']', it.nome, '|', resposta.slice(0, 60), '| voz:', qual, '| telas abertas:', io.engine.clientsCount);
-    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : '', presenteImg: it.tipo === 'presente' ? (it.giftImg || 'img/coracao.png') : null, resposta, audio, tipo: it.tipo, evento: it.evento || null, resposta2, audio2, audio3, resposta3, audio4, turma: it.evento === 'bairro' ? sessao.turma : undefined , ...extra });
+    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : '', presenteImg: it.tipo === 'presente' ? (it.giftImg || 'img/coracao.png') : null, resposta, audio, tipo: it.tipo, evento: it.evento || null, prioridade: !!it.evento, resposta2, audio2, audio3, resposta3, audio4, turma: it.evento === 'bairro' ? sessao.turma : undefined , ...extra });
   } catch (e) { console.log('Erro na fala:', e.message); }
   sessao.ocupado = false;
   processa();
@@ -1179,6 +1266,11 @@ io.on('connection', (s) => {
     s.data.ultTesteC = Date.now();
     try { const nome = 'Ana'; const it = itemComentario(nome, '', txt.slice(0, 150)); cb({ resposta: semPresente((await respostaIA(nome, it.texto, 'comentario', it)).replace(/\s+/g, ' ').trim()) }); } catch (e) { cb({ erro: e.message }); }
   });
+  // teste: enche o chat com N comentários de gente diferente (só na tela de teste e sem live conectada)
+  s.on('testeEncheChat', (n) => { if (!s.data.teste || live) return; n = Math.max(1, Math.min(20, Number(n) || 12));
+    const T = ['oi tio', 'qual seu time?', 'cadê o Chris?', 'o senhor gosta de bingo?', 'boa noite!', 'quanto custa um pão aí?', 'tio, me empresta 10 reais', 'Deus abençoe o senhor', 'tô com fome', 'cadê a Rochelle?', 'você trabalha onde?', 'tio, dança aí', 'qual seu prato preferido?', 'manda um salve pro meu primo', 'você já ganhou na loteria?'];
+    for (let k = 0; k < n; k++) enfileira(itemComentario('Pessoa' + (k + 1), '', T[k % T.length]));
+    console.log('Teste: chat cheio com', n, 'comentários'); processa(); });
   s.on('testeEvento', async (ev, cb) => {
     if (typeof cb !== 'function' || !['garca', 'patrao', 'bairro', 'touro', 'diva', 'voo'].includes(ev)) return;
     if (Date.now() - (s.data.ultTeste || 0) < 1500) return cb({ erro: 'espere uns segundos' });
@@ -1199,6 +1291,7 @@ io.on('connection', (s) => {
       const voz = async (t) => { if (!t) return null; let b = await vozFish(t, sessao.voz); if (!b) b = await vozEdge(t); if (!b) return null; const id = randomUUID(); audios.set(id, { buf: b, t: Date.now() }); return '/audio/' + id; };
       resposta = semPresente(resposta); resposta2 = semPresente(resposta2); resposta3 = semPresente(resposta3);
       const [audio, audio2, audio4, audio3, extra] = await Promise.all([voz(resposta), voz(resposta2), voz(resposta3), (ev === 'touro' || ev === 'voo') ? gritoAudio(GEMIDOS) : null, ev === 'patrao' ? brigaFala() : { garcaLugares: it.garcaLugares }]);
+      if (ev === 'voo') { extra.ultimas = daPilha('ultimas', ULTIMAS_PALAVRAS); extra.audioUltimas = await voz(extra.ultimas); }
       console.log('Teste de evento:', ev, '|', resposta.slice(0, 60));
       cb({ id: randomUUID(), nome, arroba: nome, foto: '', pergunta: '', presenteImg: ev === 'voo' ? (BAL.imgRosa || 'img/rosa.png') : IMG_EVENTO[ev], qtd: ev === 'voo' ? BAL_MAX : 1, resposta, resposta2, resposta3, audio, audio2, audio3, audio4, tipo: 'presente', evento: ev, ...extra });
     } catch (e) { console.log('Teste de evento falhou:', e.stack?.split('\n').slice(0, 3).join(' | ')); cb({ erro: e.message }); }
