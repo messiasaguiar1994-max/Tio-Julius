@@ -198,7 +198,7 @@ async function respostaIA(nome, texto, tipo, it = {}) {
   const fe = tipo === 'comentario' && RE_FE.test(texto || '');
   if (fe) pedido += `\n(Esse comentário fala de Deus/fé: responda com MUITO respeito e sinceridade, sem piada, sem ironia e sem falar de dinheiro ou economia.)`;
   if (tipo === 'comentario' && sessao.fila.filter(i => i.tipo === 'comentario').length > 5) pedido += `\n(O chat está cheio: responda CURTO, no máximo 18 palavras.)`;
-  if (tipo === 'comentario' && !fe && !BAL.voo && BAL.n >= 5 && Math.random() < .15) pedido += `\n(Você está com várias bolas de gás coloridas amarradas nas costas, que o chat fica colocando, e sabe que ${BAL.n >= 45 ? 'tá perto de elas te levarem pro céu e você cair de cara no chão de novo' : 'se o chat continuar, elas vão te levar pro céu e você vai cair de cara no chão'}. Responda normalmente e, no FIM, acrescente UMA frase curta reclamando delas do seu jeito pão-duro (médico, atestado, remédio, perder o bingo ou a loteria)${BAL.voos ? ', lembrando que ainda tá quebrado do último voo' : ''}. NUNCA diga o nome delas (nada de "balão", "balões", "bexiga" nem "bola de gás"): fale só "isso aqui nas minhas costas", "isso que o chat pendurou em mim". Não diga como o chat coloca, não fale de rosa nem de presente e não diga números.)`;
+  if (tipo === 'comentario' && !fe && !BAL.voo && BAL.n >= 5 && Math.random() < .15) pedido += `\n(Você está com várias bolas de gás coloridas amarradas nas costas, que o chat fica colocando, e sabe que ${BAL.n >= BAL_MAX * .45 ? 'tá perto de elas te levarem pro céu e você cair de cara no chão de novo' : 'se o chat continuar, elas vão te levar pro céu e você vai cair de cara no chão'}. Responda normalmente e, no FIM, acrescente UMA frase curta reclamando delas do seu jeito pão-duro (médico, atestado, remédio, perder o bingo ou a loteria)${BAL.voos ? ', lembrando que ainda tá quebrado do último voo' : ''}. NUNCA diga o nome delas (nada de "balão", "balões", "bexiga" nem "bola de gás"): fale só "isso aqui nas minhas costas", "isso que o chat pendurou em mim". Não diga como o chat coloca, não fale de rosa nem de presente e não diga números.)`;
   if (tipo === 'comentario' && sessao.garca && Date.now() - sessao.garca.t >= 100e3 && Date.now() - sessao.garca.t < 15 * 60e3) pedido += `\n(Você já se limpou do cocô de garça: NÃO fale de cocô, garça, mancha nem sujeira, a não ser que perguntem.)`;
   if (tipo === 'comentario' && sessao.garca && Date.now() - sessao.garca.t < 100e3) pedido += `\n(Agora ${sessao.garca.lugar === 'careca' ? 'a sua careca' : sessao.garca.lugar === 'ambos' ? 'a sua careca e a sua farda estão sujas' : 'a sua farda'} ${sessao.garca.lugar === 'ambos' ? '' : 'está suja'} de cocô de garça: foi ${sessao.garca.nome}, um seguidor, que mandou uma garça te sujar. Só fale disso se perguntarem o que é isso branco ${sessao.garca.lugar === 'careca' ? 'na cabeça' : sessao.garca.lugar === 'ambos' ? 'na cabeça e na roupa' : 'na roupa'}, a sujeira ou a mancha; aí explique com indignação de pão-duro${sessao.garca.lugar !== 'farda' ? ' (careca suja = gasto com xampu)' : ''}.)`;
   if (sessao.falouConta.filter(Boolean).length >= 1 && !/(conta|boleto|pagar|pag[oa]|dinheiro|pre[çc]o|caro|sal[aá]rio|gast|compr|pix|real|reais)/i.test(texto || '')) pedido += `\nNesta resposta NÃO use as palavras conta, contas, despesa, despesas nem boleto (você falou disso agora há pouco). Mostre que é pão-duro de outro jeito.`;
@@ -351,7 +351,7 @@ const BAL_QUASE = [ // quando o cacho já está grande e ele já caiu antes
 ];
 function reclamaBaloes() {
   if (BAL.voo || BAL.n < 5) return null;
-  if (BAL.voos > 0 && BAL.n >= 45 && Math.random() < .6) return daPilha('balQuase', BAL_QUASE);
+  if (BAL.voos > 0 && BAL.n >= BAL_MAX * .45 && Math.random() < .6) return daPilha('balQuase', BAL_QUASE);
   return daPilha('balReclama', BAL_RECLAMA);
 }
 function proximoMonologo() {
@@ -802,7 +802,7 @@ const ANGULOS_PRESENTE = [
 const sessao = { turma: [], eventosFalas: {}, verbos: [], totalPorPessoa: new Map(), acumulado: new Map(), presentesDesdePinqui: 0, seguidasPrior: 0, ultimaHistoria: 0, historiasContadas: [], abPresente: [], respondidos: new Map(), aberturas: [], falouConta: [], presentes: [], angulos: [], acaoPresente: '', prioridade: new Map(), ultimaAcao: 0, ultimaDanca: 0, voz: FISH_VOICE_ID, pendentes: 0, fila: [], ocupado: false, ultimaChegada: 0, vistos: new Map(), ultimaFala: Date.now(), monologos: [] };
 // ---------------- BALÕES: cada rosa (vermelha ou branca) amarra um balão nas costas do tio; com 100, ele sai voando
 const ULTIMAS_PALAVRAS = ['Ferrou.', 'Dancei.', 'Ih... agora lascou.', 'Ai, meu Deus... lá vou eu.', 'Tô lascado.', 'Era isso. Adeus, bingo.', 'Ai, ai... ferrou geral.', 'Ó... deu ruim.'];
-const BAL_MAX = 100, BAL_ARQ = '/tmp/tio-baloes.json';
+const BAL_MAX = 50, BAL_ARQ = '/tmp/tio-baloes.json';
 const BAL = { n: 0, sobra: 0, voo: false, imgRosa: '', voos: 0 };
 try { Object.assign(BAL, JSON.parse(fs.readFileSync(BAL_ARQ, 'utf8'))); if (BAL.voo) { BAL.voo = false; } } catch { }
 const salvaBaloes = () => { try { fs.writeFileSync(BAL_ARQ, JSON.stringify(BAL)); } catch { } };

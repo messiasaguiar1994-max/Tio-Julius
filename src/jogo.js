@@ -1474,7 +1474,7 @@ async function eventoTouro(f) {
 // =====================================================================
 // ---------------- BALÕES: cada rosa amarra um balão de gás nas costas do tio; com 100 ele sai voando
 // =====================================================================
-const BAL_MAX = 100;
+const BAL_MAX = 50; // com 50 rosas ele voa
 const CORES_BALAO = [0xff3b5c, 0xffc02e, 0x37c3ff, 0x7be04a, 0xb46bff, 0xff7a2f, 0xff6ec7, 0x2ee6c4, 0xfff04a, 0x4a7bff];
 // tudo num desenho só (InstancedMesh): 100 balões custam o mesmo que 1 (cena lisa, sem travar)
 const geoBalao = new THREE.SphereGeometry(1, 20, 14);
@@ -1530,7 +1530,7 @@ function mostraBaloes(n, animar) {
     novoBalao(true); atualizaContador(bal.lista.length); timerEnche = setTimeout(passo, bal.alvoN - bal.lista.length > 20 ? 90 : 180); };
   passo();
 }
-const telaLivre = () => !bal.voo && tio.estado !== 'evento' && balao.style.display === 'none';
+const telaLivre = () => !bal.voo && tio.estado !== 'evento' && balao.style.display !== 'block';
 const faltamBaloes = () => !bal.voo && bal.lista.length < bal.alvoN;
 // antes da próxima mensagem: se tem balão esperando pra subir, espera eles subirem (no máximo 6 s)
 async function esperaBaloes() { const t0 = performance.now(); while (faltamBaloes() && performance.now() - t0 < 6000) await new Promise(r => setTimeout(r, 100)); }
@@ -2438,7 +2438,7 @@ function botoesTeste() {
   bt('🐌 Humilhação', pede('diva', () => receberFalaJa({ nome: 'Joao', foto: '', pergunta: '', presenteImg: 'img/caracol.png', resposta: 'Joao! Que vergonha! Meus vizinhos tão tudo vendo isso!', resposta2: 'Essa peruca nem é minha! Se rasgar, quem paga é você!', tipo: 'presente', evento: 'diva' })));
   bt('🐂 Touro', pede('touro', () => receberFalaJa({ nome: 'Maria', arroba: 'maria_teste', foto: '', pergunta: '', presenteImg: 'img/capivara.png', resposta: 'Meu Deus, o que é aquilo? Logo hoje!', resposta2: 'Ai! Ui! Maria, pra que isso?! Ai, minha coluna!', resposta3: 'Ai, Maria... nunca mais faz isso comigo, viu?', tipo: 'presente', evento: 'touro' })));
   bt('🎈 +10 balões', () => { const n = Math.min(BAL_MAX - 1, bal.lista.length + 10); if (window.__sock && window.__sock.connected) window.__sock.emit('testeBaloes', n); else mostraBaloes(n, true); });
-  bt('🎈 Voo (100)', pede('voo', () => receberFalaJa({ nome: 'Pedro', foto: '', qtd: 100, pergunta: '', presenteImg: 'img/rosa.png', resposta: 'Me desce daqui, pessoal! Pra que tanto balão?! Eu tenho medo de altura!', resposta2: 'Ai... chega de balão, pessoal. Quem vai pagar meu táxi?', tipo: 'presente', evento: 'voo' })));
+  bt('🎈 Voo (50)', pede('voo', () => receberFalaJa({ nome: 'Pedro', foto: '', qtd: 50, pergunta: '', presenteImg: 'img/rosa.png', resposta: 'Me desce daqui, pessoal! Pra que tanto balão?! Eu tenho medo de altura!', resposta2: 'Ai... chega de balão, pessoal. Quem vai pagar meu táxi?', tipo: 'presente', evento: 'voo' })));
   bt('🐹 Entrar no bairro', pede('bairro', () => { nTeste++; const lista = turma.map(m => ({ nome: m.nome, foto: m.foto, arroba: m.arroba, troca: m.troca })); lista.push({ nome: 'morador_' + nTeste, foto: '', arroba: 'morador_' + nTeste }); while (lista.length > 10) lista.shift(); sincronizaTurma(lista); }));
   const ultimo = () => turma[turma.length - 1]?.nome;
   const morador = (texto, acao) => () => { const n = ultimo(); if (!n) return; moradorFala(n, texto); if (acao) moradorAcao(n, acao); };
