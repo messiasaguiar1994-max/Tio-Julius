@@ -59,6 +59,9 @@
   .cabeca-foto img { display: block; width: calc(var(--u) * 10.2); height: calc(var(--u) * 10.2); border-radius: 50%; object-fit: cover; border: calc(var(--u) * .5) solid #f97316; background: #f59e0b; box-shadow: 0 0 0 calc(var(--u) * .35) #1b1b1b; }
   .morador.sai { opacity: 0; }
   /* cardápio dos presentes (canto direito, abaixo da placa) */
+  #recado { position: absolute; top: calc(var(--u) * 12.5); left: calc(var(--u) * 2); width: calc(var(--u) * 64); z-index: 460; background: linear-gradient(135deg, #ffd66b, #ffb347); color: #2a1a00; border: calc(var(--u) * .35) solid #fff; border-radius: calc(var(--u) * 2); padding: calc(var(--u) * 1.2) calc(var(--u) * 1.6); font: 800 calc(var(--u) * 3.1) 'Segoe UI', Arial, sans-serif; line-height: 1.2; box-shadow: 0 calc(var(--u) * .6) calc(var(--u) * 2) rgba(0,0,0,.45); opacity: 0; transform: translateY(calc(var(--u) * -3)) scale(.96); transition: opacity .35s, transform .35s; pointer-events: none; }
+  #recado.mostra { opacity: 1; transform: none; }
+  #recado b { display: block; font-size: calc(var(--u) * 2.1); letter-spacing: .03em; color: #7a3d00; margin-bottom: calc(var(--u) * .4); }
   #cardapio { position: absolute; top: calc(var(--u) * 12.5); right: calc(var(--u) * 1.6); z-index: 450; width: calc(var(--u) * 27.6); background: rgba(0,0,0,.6); border: calc(var(--u) * .35) solid #ffd66b; box-shadow: 0 0 calc(var(--u) * 2) rgba(255,214,107,.55); color: #fff; border-radius: calc(var(--u) * 2.2); padding: calc(var(--u) * .9) calc(var(--u) * 1.3); font: 800 calc(var(--u) * 2.4) 'Segoe UI', Arial, sans-serif; line-height: 1.18; text-shadow: 0 1px 2px rgba(0,0,0,.8); pointer-events: none; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
   #cardapio b { display: block; color: #ffd66b; font-size: calc(var(--u) * 2.55); text-align: center; margin-bottom: calc(var(--u) * .3); letter-spacing: .5px; }
   .presente-img { height: calc(var(--b, var(--u)) * 14); width: auto; vertical-align: middle; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
@@ -83,7 +86,7 @@
 <div id="cena"></div>
 <div id="grao"></div>
 <div id="placa">BAIRRO DO TIO JULIUS</div>
-<div id="cardapio"><div class="item"><img src="img/coracao.png" alt=""><span>garça</span></div><div class="item"><img src="img/dino.png" alt=""><span>patrão</span></div><div class="item"><img src="img/caracol.png" alt=""><span>peruca e vestido</span></div><div class="item"><img src="img/capivara.png" alt=""><span>touro raivoso</span></div><div class="item"><img src="img/rosa.png" alt=""><span>costas<em id="cont-baloes">🎈 0/50</em><i class="linha-barra"><i class="barra"><i id="barra-baloes"></i></i><i class="voo">(voo)</i></i></span></div></div>
+<div id="recado"><b>📢 Recado do dono da live</b><span id="recado-txt"></span></div><div id="cardapio"><div class="item"><img src="img/coracao.png" alt=""><span>garça</span></div><div class="item"><img src="img/dino.png" alt=""><span>patrão</span></div><div class="item"><img src="img/caracol.png" alt=""><span>peruca e vestido</span></div><div class="item"><img src="img/capivara.png" alt=""><span>touro raivoso</span></div><div class="item"><img src="img/rosa.png" alt=""><span>costas<em id="cont-baloes">🎈 0/50</em><i class="linha-barra"><i class="barra"><i id="barra-baloes"></i></i><i class="voo">(voo)</i></i></span></div></div>
 <div id="balao"><div class="b-topo"><img id="b-foto" alt=""><span id="b-nome"></span></div><div id="b-perg"></div><div id="b-resp"></div></div>
 <div id="seguiu"><img alt=""><div><span></span><small>agora é vizinho do bairro ⭐</small></div></div>
 

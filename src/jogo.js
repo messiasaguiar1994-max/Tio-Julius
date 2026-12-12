@@ -660,7 +660,7 @@ async function tocarProxima() {
   }
   bResp.textContent = '';
   if (f.acao) acao(f.acao); else if (f.danca) acao('danca'); // o servidor decide quando (dança no máx. 1x por minuto)
-  const comBalao = f.tipo !== 'monologo'; // falando sozinho: só a voz, sem balão
+  const comBalao = f.tipo !== 'monologo' && f.tipo !== 'operador'; // falando sozinho: só a voz, sem balão
   balao.classList.toggle('vip', !!f.vip);
   if (comBalao) { balao.style.display = 'block'; bw = 0; balao.classList.remove('sai'); void balao.offsetWidth; balao.classList.add('entra'); }
   tio.falando = true; camForce = tio.estado === 'acao' ? null : 'frente';
@@ -2466,6 +2466,11 @@ export function iniciar(cfg) {
   sock.on('seguiu', novoSeguidor);
   sock.on('papel', (p) => { temVoz = !!p.voz; if (!temVoz) setStatus('Esta tela está sem voz (a voz sai só na tela do OBS)', true); });
   sock.on('turma', sincronizaTurma);
+  // painel do dono da live: recado na tela e movimento na hora
+  let timerRecado = null;
+  sock.on('recado', (d) => { const el = document.getElementById('recado'), t = document.getElementById('recado-txt'); if (!el || !t || !d || !d.texto) return;
+    t.textContent = d.texto; el.classList.add('mostra'); clearTimeout(timerRecado); timerRecado = setTimeout(() => el.classList.remove('mostra'), Math.min(20000, 6000 + d.texto.length * 90)); });
+  sock.on('movimentoJa', (m) => { if (tio.estado !== 'evento') acao(m); });
   sock.on('baloes', (d) => {
     if (d.teste && !CFG.modoTeste) return;
     let guardado = 0; try { guardado = parseInt(localStorage.getItem('tioBaloes') || '0', 10) || 0; } catch { }

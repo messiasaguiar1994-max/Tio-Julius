@@ -20,6 +20,7 @@ const FISH_MODEL = process.env.FISH_MODEL || 's2.1-pro-free';
 const FISH_VOICE_ID = process.env.FISH_VOICE_ID || '';
 const EDGE_VOICE = process.env.EDGE_VOICE || 'pt-BR-AntonioNeural';
 const EULER_API_KEY = process.env.EULER_API_KEY || '';
+const PAINEL_SENHA = (process.env.PAINEL_SENHA || '').trim(); // senha do painel do dono da live (/painel.html)
 const MONOLOGO_SEG = Number(process.env.MONOLOGO_SEG || 35); // segundos de silêncio até ele falar sozinho (0 desliga)
 
 // últimas linhas do log (para ver de fora o que aconteceu na live): /estado
@@ -162,6 +163,8 @@ const RE_CUIDADO = /(sem comer|n[aã]o (t[oô]|estou|to) comendo|parar de comer|
 const RE_FE = /\b(deus|jesus|cristo|senhor jesus|nossa senhora|virgem maria|esp[ií]rito santo|am[eé]m|ora[çc][aã]o|orar|rezar|reza|igreja|b[ií]blia|b[eê]n[çc][aã]o|aben[çc]o|gl[oó]ria a deus|aleluia|f[eé] em)\b/i;
 async function respostaIA(nome, texto, tipo, it = {}) {
   if (tipo === 'rajada') return iaTexto(it.pedido, 260);
+  if (tipo === 'operador') return texto; // o dono da live escreveu: o tio fala exatamente isso
+  if (tipo === 'destaque') return (await iaTexto(`Anuncie, animado e do seu jeito pão-duro e engraçado, que ${limpaNome(nome)} é o MORADOR DO DIA do bairro. Até 30 palavras, comece pelo nome. Não fale de presente nem de dinheiro do chat.`, 120)) || `${limpaNome(nome)}, você é o morador do dia do bairro! Prêmio? Um aperto de mão do Tio Julius, que é de graça e vale ouro!`;
   if (tipo === 'monologo') return proximoMonologo(); // sem IA: não gasta crédito
   let pedido = tipo === 'monologo'
     ? `Ninguém comentou agora. Fale sozinho, como quem comenta enquanto anda pela rua do bairro, UMA frase curta (até 25 palavras) sobre como você economiza no dia a dia. Assunto desta vez: ${texto}. Pode ser uma gambiarra caseira, um truque de pão-duro, uma reclamação engraçada de preço ou um conselho de economia. Não cumprimente ninguém e não fale com o chat. Não repita nenhuma destas falas recentes: ${sessao.monologos.join(' | ') || 'nenhuma'}`
@@ -863,6 +866,8 @@ const repetidoRecente = (i) => i.tipo === 'presente' && !i.evento && (i.valor ||
 const ehPrioridade = (i) => i.tipo === 'presente' || i.vip;
 function proximoDaFila() {
   // presente que chama cena (garça, patrão, touro, humilhação) fura a fila de tudo
+  const op = sessao.fila.findIndex(i => i.tipo === 'operador' || i.tipo === 'destaque');
+  if (op >= 0 && !sessao.fila.some(i => i.tipo === 'presente' && i.evento)) return sessao.fila.splice(op, 1)[0];
   const ev = sessao.fila.findIndex(i => i.tipo === 'presente' && i.evento);
   if (ev >= 0) return sessao.fila.splice(ev, 1)[0];
   // ordem: presente, presente, presente, comentário de quem mandou presente (👑), comentário normal, e repete.
@@ -928,7 +933,7 @@ async function processaRajada() {
 
 async function processa() {
   if (sessao.ocupado || !sessao.fila.length) return;
-  const temCena = sessao.fila.some(i => i.tipo === 'presente' && i.evento);
+  const temCena = sessao.fila.some(i => (i.tipo === 'presente' && i.evento) || i.tipo === 'operador' || i.tipo === 'destaque');
   const atraso = sessao.fila.filter(i => i.tipo === 'comentario').length;
   // a cena é preparada na hora, mesmo com falas esperando na tela (lá ela passa na frente: no máximo termina a fala que está tocando)
   if (sessao.pendentes >= 2 && !temCena) { console.log('Aguardando a tela tocar as falas anteriores (pendentes:', sessao.pendentes + ')'); return; }
@@ -997,7 +1002,7 @@ async function processa() {
     if (it.acao) { sessao.ultimaAcao = Date.now(); console.log('Movimento:', it.acao); }
     resposta = resposta.replace(/[\s.,!…-]*(afinal,?\s*)?(economizar|economia|poupar)\s+(é|e)\s+(tudo|vida|o segredo|o que importa)[^.!?]*[.!?…]*\s*$/i, '.').replace(/\.\.$/, '.').trim();
     sessao.falouConta.push(/\b(contas?|despesas?|boletos?)\b/i.test(resposta)); if (sessao.falouConta.length > 3) sessao.falouConta.shift();
-    if (it.tipo !== 'presente') { const v = variaBordao(resposta); if (v.txt !== resposta) console.log('Bordão trocado para não repetir:', v.k); resposta = v.txt; sessao.aberturas.push(v.k || '-'); if (sessao.aberturas.length > 3) sessao.aberturas.shift(); } else { sessao.aberturas.push('-'); if (sessao.aberturas.length > 3) sessao.aberturas.shift(); }
+    if (it.tipo !== 'presente' && it.tipo !== 'operador') { const v = variaBordao(resposta); if (v.txt !== resposta) console.log('Bordão trocado para não repetir:', v.k); resposta = v.txt; sessao.aberturas.push(v.k || '-'); if (sessao.aberturas.length > 3) sessao.aberturas.shift(); } else { sessao.aberturas.push('-'); if (sessao.aberturas.length > 3) sessao.aberturas.shift(); }
     sessao.aberturas = sessao.aberturas.filter(Boolean);
     let resposta2 = null, resposta3 = null;
     if (it.evento) {
@@ -1272,6 +1277,27 @@ io.on('connection', (s) => {
     const T = ['oi tio', 'qual seu time?', 'cadê o Chris?', 'o senhor gosta de bingo?', 'boa noite!', 'quanto custa um pão aí?', 'tio, me empresta 10 reais', 'Deus abençoe o senhor', 'tô com fome', 'cadê a Rochelle?', 'você trabalha onde?', 'tio, dança aí', 'qual seu prato preferido?', 'manda um salve pro meu primo', 'você já ganhou na loteria?'];
     for (let k = 0; k < n; k++) enfileira(itemComentario('Pessoa' + (k + 1), '', T[k % T.length]));
     console.log('Teste: chat cheio com', n, 'comentários'); processa(); });
+  // ---------- PAINEL DO DONO DA LIVE (/painel.html): recado na tela, o tio fala o que ele digitar, cenas e movimentos na hora
+  s.on('painel', async (d, cb) => {
+    cb = typeof cb === 'function' ? cb : () => { };
+    if (!PAINEL_SENHA) return cb({ erro: 'O painel está desligado: falta a senha PAINEL_SENHA no Render.' });
+    if (!d || String(d.senha || '').trim() !== PAINEL_SENHA) return cb({ erro: 'Senha errada.' });
+    const txt = semPresente(String(d.texto || '').replace(/\s+/g, ' ').trim().slice(0, 220));
+    const nome = String(d.nome || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (d.acao === 'entrar') return cb({ ok: true });
+    if (d.acao === 'recado') { if (!txt) return cb({ erro: 'Escreva o recado.' }); io.emit('recado', { texto: txt }); console.log('Painel: recado na tela |', txt.slice(0, 60)); return cb({ ok: true }); }
+    if (d.acao === 'falar') { if (!txt) return cb({ erro: 'Escreva o que o tio vai falar.' }); enfileira({ tipo: 'operador', nome: '', foto: '', texto: txt }, true); console.log('Painel: tio vai falar |', txt.slice(0, 60)); return cb({ ok: true }); }
+    if (d.acao === 'destaque') { if (!nome) return cb({ erro: 'Escreva o nome de quem vai ser destacado.' }); enfileira({ tipo: 'destaque', nome, foto: '', texto: '' }, true); console.log('Painel: morador do dia |', nome); return cb({ ok: true }); }
+    if (d.acao === 'movimento') { const m = ['danca', 'cambalhota', 'flutuar', 'alongar', 'sentar', 'bravo'].includes(d.mov) ? d.mov : null; if (!m) return cb({ erro: 'Movimento desconhecido.' }); io.emit('movimentoJa', m); console.log('Painel: movimento', m); return cb({ ok: true }); }
+    if (d.acao === 'cena') {
+      const ev = ['garca', 'patrao', 'touro', 'diva'].includes(d.cena) ? d.cena : null;
+      if (!ev) return cb({ erro: 'Cena desconhecida.' });
+      if (!nome) return cb({ erro: 'Escreva pra quem é a cena (um nome do chat).' });
+      enfileira({ tipo: 'presente', nome, foto: '', texto: '', qtd: 1, tamanho: 'pequeno', evento: ev, giftImg: IMG_EVENTO[ev], valor: 0, painel: true }, true);
+      console.log('Painel: cena', ev, 'para', nome); return cb({ ok: true });
+    }
+    cb({ erro: 'Ação desconhecida.' });
+  });
   s.on('testeEvento', async (ev, cb) => {
     if (typeof cb !== 'function' || !['garca', 'patrao', 'bairro', 'touro', 'diva', 'voo'].includes(ev)) return;
     if (Date.now() - (s.data.ultTeste || 0) < 1500) return cb({ erro: 'espere uns segundos' });

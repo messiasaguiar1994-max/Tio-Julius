@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel do Tio Julius</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Segoe UI', Arial, sans-serif; background: #1d1b2e; color: #fff; }
+  header { background: #ffd66b; color: #2a1a00; padding: 14px 16px; font-weight: 800; font-size: 20px; text-align: center; }
+  main { max-width: 560px; margin: 0 auto; padding: 14px; }
+  section { background: #2b2842; border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+  h2 { margin: 0 0 4px; font-size: 17px; }
+  p.dica { margin: 0 0 10px; color: #b9b4d8; font-size: 13px; }
+  textarea, input { width: 100%; border: 0; border-radius: 10px; padding: 12px; font-size: 16px; font-family: inherit; }
+  textarea { height: 76px; resize: vertical; }
+  button { border: 0; border-radius: 10px; padding: 13px 10px; font-size: 16px; font-weight: 700; cursor: pointer; background: #ffd66b; color: #2a1a00; }
+  button:active { transform: scale(.97); }
+  .linha { display: flex; gap: 8px; margin-top: 8px; }
+  .linha > * { flex: 1; }
+  .grade { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .grade button { background: #4d4780; color: #fff; }
+  .cenas button { background: #7b3fa8; color: #fff; }
+  #aviso { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: #111; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 15px; opacity: 0; transition: opacity .3s; max-width: 90%; text-align: center; }
+  #aviso.on { opacity: 1; }
+  #aviso.erro { background: #b3261e; }
+  #entrar { text-align: center; }
+  .rapidos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .rapidos button { background: #3a3658; color: #fff; font-size: 13px; padding: 8px 10px; font-weight: 600; }
+</style>
+</head>
+<body>
+<header>🎛️ Painel do Tio Julius</header>
+<main>
+  <section id="entrar">
+    <h2>Senha do painel</h2>
+    <p class="dica">A mesma senha que você colocou no Render (PAINEL_SENHA). Ela fica guardada neste aparelho.</p>
+    <input id="senha" type="password" placeholder="senha">
+    <div class="linha"><button id="btEntrar">Entrar</button></div>
+  </section>
+
+  <div id="painel" hidden>
+    <section>
+      <h2>📢 Recado na tela</h2>
+      <p class="dica">Aparece em destaque na live por alguns segundos. Ótimo pra dar boas-vindas e responder o chat.</p>
+      <textarea id="recado" maxlength="220" placeholder="Ex.: Boa noite, galera! Quem chegou agora comenta de onde é 👋"></textarea>
+      <div class="rapidos" id="rapRecado"></div>
+      <div class="linha"><button data-acao="recado">Mostrar na tela</button></div>
+    </section>
+
+    <section>
+      <h2>🗣️ O Tio Julius fala</h2>
+      <p class="dica">Ele fala exatamente o que você escrever, com a voz dele, logo depois da fala atual.</p>
+      <textarea id="falar" maxlength="220" placeholder="Ex.: Pedro, manda um abraço pra sua mãe que eu mando um pra Rochelle!"></textarea>
+      <div class="linha"><button data-acao="falar">Tio, fala isso!</button></div>
+    </section>
+
+    <section>
+      <h2>⭐ Morador do dia</h2>
+      <p class="dica">O tio anuncia alguém do chat como morador do dia, do jeito dele.</p>
+      <input id="destaque" maxlength="40" placeholder="nome da pessoa do chat">
+      <div class="linha"><button data-acao="destaque">Anunciar</button></div>
+    </section>
+
+    <section>
+      <h2>🕺 Movimentos</h2>
+      <p class="dica">Ele faz na hora.</p>
+      <div class="grade">
+        <button data-mov="danca">Dança</button>
+        <button data-mov="cambalhota">Capoeira</button>
+        <button data-mov="flutuar">Flutuar</button>
+        <button data-mov="alongar">Alongar</button>
+        <button data-mov="sentar">Sentar</button>
+        <button data-mov="bravo">Bravo</button>
+      </div>
+    </section>
+
+    <section class="cenas">
+      <h2>🎬 Cenas</h2>
+      <p class="dica">Escolha alguém do chat pra "receber" a cena e toque na cena.</p>
+      <input id="nomeCena" maxlength="40" placeholder="nome da pessoa do chat">
+      <div class="grade" style="margin-top:8px">
+        <button data-cena="garca">Garça</button>
+        <button data-cena="patrao">Patrão</button>
+        <button data-cena="touro">Touro</button>
+        <button data-cena="diva">Peruca e vestido</button>
+      </div>
+    </section>
+  </div>
+</main>
+<div id="aviso"></div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const sock = io({ transports: ['websocket', 'polling'] });
+  const $ = (id) => document.getElementById(id);
+  let senha = '';
+  try { senha = localStorage.getItem('painelSenha') || ''; } catch { }
+  $('senha').value = senha;
+  let tAviso;
+  function aviso(t, erro) { const a = $('aviso'); a.textContent = t; a.className = 'on' + (erro ? ' erro' : ''); clearTimeout(tAviso); tAviso = setTimeout(() => a.className = '', 2500); }
+  function manda(d, ok) {
+    if (!sock.connected) return aviso('Sem conexão com o servidor. Espere uns segundos.', true);
+    sock.emit('painel', { ...d, senha }, (r) => { if (r && r.ok) { aviso(ok || 'Feito!'); } else aviso((r && r.erro) || 'Não deu certo.', true); });
+  }
+  function entrar() {
+    senha = $('senha').value.trim();
+    sock.emit('painel', { acao: 'entrar', senha }, (r) => {
+      if (r && r.ok) { try { localStorage.setItem('painelSenha', senha); } catch { } $('entrar').hidden = true; $('painel').hidden = false; }
+      else aviso((r && r.erro) || 'Não deu certo.', true);
+    });
+  }
+  $('btEntrar').onclick = entrar;
+  sock.on('connect', () => { if (senha && $('painel').hidden) entrar(); });
+  ['Boa noite, galera! 👋', 'Quem chegou agora comenta de onde é!', 'Valeu por estarem aqui! ❤️', 'Bora deixar o Tio Julius feliz? 😂', 'Comenta aí: o tio é pão-duro ou econômico?'].forEach(t => {
+    const b = document.createElement('button'); b.textContent = t; b.onclick = () => { $('recado').value = t; }; $('rapRecado').append(b);
+  });
+  document.querySelectorAll('[data-acao]').forEach(b => b.onclick = () => {
+    const a = b.dataset.acao;
+    if (a === 'recado') { manda({ acao: 'recado', texto: $('recado').value }, 'Recado na tela!'); $('recado').value = ''; }
+    if (a === 'falar') { manda({ acao: 'falar', texto: $('falar').value }, 'O tio vai falar!'); $('falar').value = ''; }
+    if (a === 'destaque') manda({ acao: 'destaque', nome: $('destaque').value }, 'O tio vai anunciar!');
+  });
+  document.querySelectorAll('[data-mov]').forEach(b => b.onclick = () => manda({ acao: 'movimento', mov: b.dataset.mov }, 'Movimento!'));
+  document.querySelectorAll('[data-cena]').forEach(b => b.onclick = () => manda({ acao: 'cena', cena: b.dataset.cena, nome: $('nomeCena').value }, 'Cena na fila!'));
+</script>
+</body>
+</html>
