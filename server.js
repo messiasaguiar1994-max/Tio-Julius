@@ -199,6 +199,10 @@ async function respostaIA(nome, texto, tipo, it = {}) {
     pedido += `\n(Andam com você pela rua agora: ${lista}. Os nomes são EXATAMENTE estes, use só eles e nunca invente outro. SÓ se a pessoa estiver perguntando quem são essas pessoas/personagens com você, responda RÁPIDO, em uma frase curta, no estilo: "É meu amigão ${limpaNome(sessao.turma[sessao.turma.length - 1].nome)}, que deu uma ajuda danada pra pagar a conta de luz!" (troque a conta: gás, água, internet, prestação da geladeira...). NÃO fale a palavra presente nesse caso. Se a pergunta não for sobre eles, ignore esta informação e não cite essas pessoas.${sessao.turma.some(p => p.nome === nome) ? ' Quem está comentando agora é um desses amigos que anda com você.' : ''})`;
   }
   if (tipo === 'comentario' && RE_CUIDADO.test(texto || '')) return /com(er|endo|ida)|fome/i.test(texto) ? `${limpaNome(nome)}, comer vem antes de qualquer economia, viu? Ninguém deve ficar sem comer. Se estiver difícil, conversa com alguém de confiança ou liga pro CVV, no 188. É de graça, a qualquer hora. Se cuida.` : `${limpaNome(nome)}, fala com alguém de confiança agora, tá? E liga pro CVV, no 188. É de graça, a qualquer hora, e tem gente pronta pra te ouvir. Você importa. Se cuida.`;
+  if (jogoAtivo() && (tipo === 'comentario' || tipo === 'chegada') && Math.random() < .35) {
+    const j = sessao.jogo;
+    pedido += `\n(Agora você está TRABALHANDO: correndo na calçada pra levar pacotes de jornal da banca até o caminhão do jornal, enquanto conversa com o chat. Já colocou ${j.feitos} de ${j.meta} pacotes no caminhão hoje${j.carregando ? ' e está com um pacote nos braços agora' : ''}. Responda o comentário normalmente e, SÓ se combinar com o assunto, emende uma frase bem curta do trabalho (o peso do pacote, o caminhão, a pressa, o patrão), do seu jeito pão-duro. Nunca fale de presente nem peça ajuda.)`;
+  }
   const fe = tipo === 'comentario' && RE_FE.test(texto || '');
   if (fe) pedido += `\n(Esse comentário fala de Deus/fé: responda com MUITO respeito e sinceridade, sem piada, sem ironia e sem falar de dinheiro ou economia.)`;
   if (tipo === 'comentario' && sessao.fila.filter(i => i.tipo === 'comentario').length > 5) pedido += `\n(O chat está cheio: responda CURTO, no máximo 18 palavras.)`;
@@ -328,6 +332,28 @@ const MONOLOGOS = [
 ];
 // baralho: embaralha tudo e só repete depois de usar todas
 let baralho = [];
+// ---------- MODO JOGO (?jogo=1): o dono controla o tio carregando o caminhão do jornal
+// a tela do jogo manda o placar a cada 5 s; o jogo vale enquanto ela estiver mandando
+const jogoAtivo = () => sessao.jogo && Date.now() - sessao.jogo.t < 30e3;
+const MONOLOGOS_JOGO = [
+  'Esse pacote de jornal pesa mais que a culpa de quem desperdiça comida.',
+  'Carregar jornal é bom que a academia vem de graça junto com o salário.',
+  'Antigamente eu carregava dois pacotes de uma vez. Hoje eu carrego um e a coluna carrega o resto.',
+  'Jornal de ontem embrulha peixe, forra gaiola e ainda vira cobertor. Jogar fora é que não pode.',
+  'O patrão diz que é só mais um pacote. Ele fala isso desde mil novecentos e oitenta e sete.',
+  'Se eu levar um jornal pra casa, eu leio, depois a Rochelle lê, depois vira toalha de mesa.',
+  'Quem inventou o caminhão do jornal nunca carregou pacote no sol do meio-dia.',
+  'Correr com pacote é bom que economiza tempo. E tempo é a única coisa que eu tenho de sobra pra gastar.',
+  'Esse barbante aqui eu vou guardar. Amarra a sacola, o portão e até o sapato, se precisar.',
+  'Cada pacote que eu jogo no caminhão é um passo mais perto do meu cafezinho de garrafa térmica da semana passada.',
+  'Esse caminhão tá ficando cheio que nem a geladeira lá de casa no dia da feira: só de ar.',
+  'Ninguém pergunta como tá o carregador de jornal. Tô bem, obrigado, com dor nas costas mas sem gastar com remédio.',
+  'Se o chat quiser ajudar, pode vir carregar. Pagamento? Um tapinha nas costas, que é de graça.',
+  'Trabalho dobrado, salário do mesmo tamanho. Mas pelo menos a calçada é plana.',
+  'Já pensei em levar um carrinho de mão, mas o pneu custa caro. Braço não fura.',
+  'A banca tá cheia, o caminhão tá vazio e eu tô no meio, que nem o recheio do pão sem recheio.',
+];
+let baralhoJogo = [];
 // reclamações dos balões amarrados nas costas (fala sozinho). Nunca fala de rosa nem de presente
 const BAL_RECLAMA = [ // ele sabe o que é, mas NUNCA diz o nome (nem balão, nem bexiga)
   'Isso que o chat amarrou nas minhas costas não me engana. Daqui a pouco eu tô no céu e quem paga o médico sou eu.',
@@ -360,6 +386,7 @@ function reclamaBaloes() {
 }
 function proximoMonologo() {
   if (Math.random() < .4) { const r = reclamaBaloes(); if (r) return r; }
+  if (jogoAtivo() && Math.random() < .65) { if (!baralhoJogo.length) baralhoJogo = [...MONOLOGOS_JOGO].sort(() => Math.random() - .5); return baralhoJogo.pop(); }
   if (!baralho.length) { baralho = [...MONOLOGOS]; for (let i = baralho.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [baralho[i], baralho[k]] = [baralho[k], baralho[i]]; } }
   const f = baralho.pop(), i = MONOLOGOS.indexOf(f);
   // lamento fixo por frase (assim o áudio guardado continua valendo)
@@ -680,6 +707,7 @@ const EVENTO_PRONTO = {
 function eventoPronto(n, it) { return sorteia(EVENTO_PRONTO[it.evento])(n); }
 const MOV_MORADOR = { danca: /dan[cç]|dance|rebola|requebra/i, capoeira: /capoeira|luta|briga/i, sentar: /senta|descans|cansa/i, alongar: /alonga|estica|exerc/i, cambalhota: /cambalhota|estrela|pirueta/i, bravo: /brav|raiva|irrit/i, flutuar: /flutua|voa\b|voar|levita/i };
 const RE_TROCAR = /(^|\s)@?trocar\b/i;
+const RE_TORCIDA = /\b(for[cç]a|vai+ tio|bora+ tio|vamo+ tio|vai+ julius|corre+|vai+ vai+|aguenta|guerreiro)\b/i;
 function moradorNoChat(nome, texto) {
   // "@trocar": a pessoa não gostou do boneco que veio e pede outro
   if (RE_TROCAR.test(texto)) {
@@ -803,7 +831,7 @@ const ANGULOS_PRESENTE = [
   'um almoço japonês: arroz com a alga do aquário',
   'uma viagem de férias: dormindo uma noite na casa da sogra, que tem ventilador de teto',
 ];
-const sessao = { turma: [], eventosFalas: {}, verbos: [], totalPorPessoa: new Map(), acumulado: new Map(), presentesDesdePinqui: 0, seguidasPrior: 0, ultimaHistoria: 0, historiasContadas: [], abPresente: [], respondidos: new Map(), aberturas: [], falouConta: [], presentes: [], angulos: [], acaoPresente: '', prioridade: new Map(), ultimaAcao: 0, ultimaDanca: 0, voz: FISH_VOICE_ID, pendentes: 0, fila: [], ocupado: false, ultimaChegada: 0, vistos: new Map(), ultimaFala: Date.now(), monologos: [] };
+const sessao = { torcida: new Map(), jogo: null, turma: [], eventosFalas: {}, verbos: [], totalPorPessoa: new Map(), acumulado: new Map(), presentesDesdePinqui: 0, seguidasPrior: 0, ultimaHistoria: 0, historiasContadas: [], abPresente: [], respondidos: new Map(), aberturas: [], falouConta: [], presentes: [], angulos: [], acaoPresente: '', prioridade: new Map(), ultimaAcao: 0, ultimaDanca: 0, voz: FISH_VOICE_ID, pendentes: 0, fila: [], ocupado: false, ultimaChegada: 0, vistos: new Map(), ultimaFala: Date.now(), monologos: [] };
 // ---------------- BALÕES: cada rosa (vermelha ou branca) amarra um balão nas costas do tio; com 100, ele sai voando
 const ULTIMAS_PALAVRAS = ['Ferrou.', 'Dancei.', 'Ih... agora lascou.', 'Ai, meu Deus... lá vou eu.', 'Tô lascado.', 'Era isso. Adeus, bingo.', 'Ai, ai... ferrou geral.', 'Ó... deu ruim.'];
 const BAL_MAX = 50, BAL_ARQ = '/tmp/tio-baloes.json';
@@ -993,6 +1021,7 @@ async function processa() {
       const chave = Object.entries(GATILHOS).find(([, re]) => re.test(t));
       if (chave) it.acao = chave[0]; else it.podeAcao = true;
     }
+    if (jogoAtivo()) { it.acao = null; it.podeAcao = false; it.danca = false; }
     let resposta = (it.pedidoSalve ? recusaSalve(it.nome) : (it.frase && !it.historia) ? montaAgradece(it) : await respostaIA(it.nome, it.texto, it.tipo, it)).replace(/\s+/g, ' ');
     if (it.tipo === 'presente') resposta = semNomeDePresente(resposta, it.texto);
     resposta = resposta.replace(/(feito|como|igual a?(um)?|que nem)\s+(um\s+)?escravos?/gi, 'pesado').replace(/escrav\w*/gi, 'trabalhador');
@@ -1046,7 +1075,7 @@ async function processa() {
     if (it.historia) { sessao.historiasContadas.push(resposta.slice(0, 140)); if (sessao.historiasContadas.length > 6) sessao.historiasContadas.shift(); }
     if (it.tipo === 'presente') { sessao.presentes.push(semNomes(resposta)); if (sessao.presentes.length > 10) sessao.presentes.shift(); }
     console.log('Fala enviada:', '[' + (it.evento ? 'cena ' + it.evento : it.tipo === 'presente' ? 'presente ' + (it.valor || 0) : it.vip ? 'comentário 👑' : it.tipo) + ']', it.nome, '|', resposta.slice(0, 60), '| voz:', qual, '| telas abertas:', io.engine.clientsCount);
-    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : '', presenteImg: it.tipo === 'presente' ? (it.giftImg || 'img/coracao.png') : null, resposta, audio, tipo: it.tipo, evento: it.evento || null, prioridade: !!it.evento || it.tipo === 'operador' || it.tipo === 'destaque', resposta2, audio2, audio3, resposta3, audio4, turma: it.evento === 'bairro' ? sessao.turma : undefined , ...extra });
+    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : '', presenteImg: it.tipo === 'presente' ? (it.giftImg || 'img/coracao.png') : null, resposta, audio, tipo: it.tipo, evento: it.evento || null, gift: it.tipo === 'presente' ? (it.gift || '') : undefined, prioridade: !!it.evento || it.tipo === 'operador' || it.tipo === 'destaque', resposta2, audio2, audio3, resposta3, audio4, turma: it.evento === 'bairro' ? sessao.turma : undefined , ...extra });
   } catch (e) { console.log('Erro na fala:', e.message); }
   sessao.ocupado = false;
   processa();
@@ -1153,6 +1182,7 @@ async function conectar(usuario) {
     const nome = nomeDe(d);
     const texto = (d.content ?? d.comment ?? '').trim();
     console.log('Comentário:', nome, '→', texto);
+    if (jogoAtivo() && RE_TORCIDA.test(texto) && Date.now() - (sessao.torcida.get(nome) || 0) > 10e3) { sessao.torcida.set(nome, Date.now()); io.emit('torcida', { nome: limpaNome(nome) }); console.log('  torcida no jogo'); }
     if (sessao.turma.some(p => p.nome === nome) && moradorNoChat(nome, texto) === 'trocar') return; // só troca o boneco, o tio não responde
     if (RE_TROCAR.test(texto) && texto.trim().length < 12) return; // "@trocar" de quem não está na turma: ignora
     if (!comentarioOk(nome, texto)) { console.log('  (ignorado: repetido, link ou só emoji)'); return; }
@@ -1180,7 +1210,7 @@ async function conectar(usuario) {
     const evento = eventoPorNome(giftName);
     if (evento) console.log('  evento no jogo:', evento);
     if (ehRosa(giftName)) { if (gImg && /^rose$/i.test(giftName.trim())) { BAL.imgRosa = '/foto?u=' + encodeURIComponent(gImg); } somaBaloes(qtd, nome); }
-    enfileira({ tipo: 'presente', nome, arroba: d.user?.displayId || d.user?.uniqueId || '', foto: foto(d.user), texto: giftName + (qtd > 1 ? ' x' + qtd : ''), giftImg: gImg ? '/foto?u=' + encodeURIComponent(gImg) : (IMG_EVENTO[evento] || ''), valor, valioso: valor >= 99, qtd, tamanho: evento ? 'pequeno' : tamanho, top, evento }, true);
+    enfileira({ tipo: 'presente', nome, arroba: d.user?.displayId || d.user?.uniqueId || '', foto: foto(d.user), texto: giftName + (qtd > 1 ? ' x' + qtd : ''), gift: giftName, giftImg: gImg ? '/foto?u=' + encodeURIComponent(gImg) : (IMG_EVENTO[evento] || ''), valor, valioso: valor >= 99, qtd, tamanho: evento ? 'pequeno' : tamanho, top, evento }, true);
   });
   live.on(WebcastEvent.FOLLOW, (d) => {
     if (live !== esta || repetido(d, 'follow')) return;
@@ -1260,6 +1290,18 @@ io.on('connection', (s) => {
     } else if (usuario) conectar(usuario.replace(/^@/, '').trim());
   });
   s.on('log', (t) => console.log('Tela do jogo:', String(t).slice(0, 200)));
+  // ---------- modo jogo
+  s.on('jogoEstado', (d) => { if (!d || (telaVoz && s.id !== telaVoz)) return; sessao.jogo = { fase: String(d.fase || 'jornal'), nivel: Number(d.nivel) || 1, feitos: Number(d.feitos) || 0, meta: Number(d.meta) || 20, carregando: !!d.carregando, piloto: !!d.piloto, t: Date.now() }; io.emit('jogoPlacar', sessao.jogo); });
+  s.on('jogoPiloto', (d) => io.emit('jogoPlacar', { ...(sessao.jogo || {}), piloto: !!(d && d.on), pilotoAte: (d && d.ate) || 0 }));
+  s.on('controleEntrar', (senha, cb) => { cb = typeof cb === 'function' ? cb : () => { };
+    if (!PAINEL_SENHA) return cb({ erro: 'O painel está desligado: falta a senha PAINEL_SENHA na Render.' });
+    if (String(senha || '').trim() !== PAINEL_SENHA) return cb({ erro: 'Senha errada.' });
+    s.data.controle = true; cb({ ok: true, placar: sessao.jogo }); });
+  s.on('jogoCtrl', (d) => {
+    if (!s.data.controle || !d) return;
+    const ok = {}; if (['w', 'a', 's', 'd'].includes(d.k)) { ok.k = d.k; ok.v = d.v ? 1 : 0; } if (d.acao) ok.acao = 1; if ('piloto' in d) ok.piloto = !!d.piloto;
+    if (Object.keys(ok).length) io.emit('jogoCtrl', ok);
+  });
   // a tela guarda quantos balões tinha: se o servidor reiniciou e perdeu a conta, recupera dela
   s.on('baloesTela', (d) => { const t = Number(d && d.t) || 0; let n = Math.max(0, Math.min(BAL_MAX - 1, Number(d && d.n) || 0)); if (s.data.teste || BAL.voo || BAL.n || !n || Date.now() - t > 30 * 60e3) return; BAL.n = n; BAL.ultima = t; salvaBaloes(); console.log('Balões recuperados da tela:', n); io.emit('baloes', { ...estadoBaloes(0), inicio: true }); });
   s.on('vooFim', () => { if (telaVoz && s.id !== telaVoz) return; fimVoo('a tela terminou a cena'); });

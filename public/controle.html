@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="icon" href="data:,">
+<title>Controle do Tio Julius</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #101826; color: #fff; font-family: 'Segoe UI', Arial, sans-serif; user-select: none; -webkit-user-select: none; touch-action: manipulation; overflow: hidden; }
+  #login, #ctrl { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 14px; box-sizing: border-box; }
+  #ctrl { display: none; justify-content: space-between; }
+  h1 { margin: 0; font: 900 20px 'Arial Black', Arial; color: #fde68a; text-align: center; }
+  input { font-size: 18px; padding: 10px 14px; border-radius: 12px; border: 2px solid #334; width: 240px; text-align: center; }
+  .bt { font: 900 18px 'Arial Black', Arial; border: 3px solid #000; border-radius: 16px; padding: 12px 18px; background: #fde68a; color: #1b1b1b; box-shadow: 0 5px 0 #000; }
+  .bt:active, .bt.on { transform: translateY(4px); box-shadow: 0 1px 0 #000; }
+  #erro { color: #fca5a5; min-height: 20px; text-align: center; }
+  #topo { width: 100%; text-align: center; }
+  #placar { font: 900 26px 'Arial Black', Arial; margin-top: 4px; }
+  #placar b { color: #fde68a; }
+  #st { font-size: 13px; color: #9fb3c2; margin-top: 2px; }
+  #dica { font-size: 13px; color: #9fb3c2; text-align: center; max-width: 420px; }
+  #pad { display: grid; grid-template-columns: repeat(3, 84px); grid-template-rows: repeat(2, 84px); gap: 8px; }
+  #pad button { font: 900 30px 'Arial Black', Arial; border: 3px solid #000; border-radius: 18px; background: #7dd3fc; color: #10202c; box-shadow: 0 5px 0 #000; -webkit-tap-highlight-color: transparent; }
+  #pad button.on { transform: translateY(4px); box-shadow: 0 1px 0 #000; background: #bae6fd; }
+  #bW { grid-column: 2; } #bA { grid-column: 1; grid-row: 2; } #bS { grid-column: 2; grid-row: 2; } #bD { grid-column: 3; grid-row: 2; }
+  #bEsp { width: 100%; max-width: 420px; height: 90px; font-size: 26px; background: #fbbf24; }
+  #linha { display: flex; gap: 10px; width: 100%; max-width: 420px; }
+  #linha .bt { flex: 1; font-size: 15px; padding: 10px; }
+  #bPiloto.on { background: #86efac; }
+</style>
+</head>
+<body>
+<div id="login">
+  <h1>CONTROLE DO TIO JULIUS</h1>
+  <div style="color:#9fb3c2;font-size:14px">mesma senha do painel</div>
+  <input id="senha" type="password" placeholder="senha" autocomplete="current-password">
+  <button class="bt" id="btEntrar">ENTRAR</button>
+  <div id="erro"></div>
+</div>
+<div id="ctrl">
+  <div id="topo"><h1>CONTROLE DO TIO JULIUS</h1><div id="placar">📰 —</div><div id="st">conectando…</div></div>
+  <div id="dica">No PC: use <b>W A S D</b> e <b>ESPAÇO</b> com esta página aberta e clicada.<br>ESPAÇO pega o pacote na banca, joga no caminhão, ou pula.</div>
+  <div id="pad"><button id="bW">▲</button><button id="bA">◀</button><button id="bS">▼</button><button id="bD">▶</button></div>
+  <button class="bt" id="bEsp">ESPAÇO · PEGAR / JOGAR</button>
+  <div id="linha"><button class="bt" id="bPiloto">🤖 Piloto automático</button></div>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const sock = io();
+  let entrou = false, pilotoOn = false, pilotoAte = 0;
+  const entrar = (senha) => sock.emit('controleEntrar', senha, (r) => {
+    if (!r || r.erro) { $('erro').textContent = (r && r.erro) || 'Não deu certo.'; return; }
+    entrou = true; try { localStorage.setItem('tioControleSenha', senha); } catch { }
+    $('login').style.display = 'none'; $('ctrl').style.display = 'flex'; if (r.placar) placar(r.placar);
+  });
+  $('btEntrar').onclick = () => entrar($('senha').value.trim());
+  $('senha').onkeydown = (e) => { if (e.key === 'Enter') entrar($('senha').value.trim()); };
+  sock.on('connect', () => { $('st').textContent = 'conectado'; let s = ''; try { s = localStorage.getItem('tioControleSenha') || ''; } catch { } if (s) entrar(s); });
+  sock.on('disconnect', () => { $('st').textContent = 'sem conexão… tentando de novo'; });
+  function placar(p) {
+    if (!p) return;
+    if (p.meta) $('placar').innerHTML = `📰 DIA ${p.nivel} <b>${p.feitos}/${p.meta}</b>`;
+    if ('piloto' in p) { pilotoOn = !!p.piloto; if (p.pilotoAte) pilotoAte = p.pilotoAte; if (!pilotoOn) pilotoAte = 0; botaoPiloto(); }
+  }
+  sock.on('jogoPlacar', placar);
+  function botaoPiloto() {
+    $('bPiloto').classList.toggle('on', pilotoOn);
+    const resta = pilotoAte ? Math.max(0, Math.ceil((pilotoAte - Date.now()) / 60000)) : 0;
+    $('bPiloto').textContent = pilotoOn ? `🤖 Piloto ligado${resta ? ' (' + resta + ' min)' : ''} · desligar` : '🤖 Piloto automático (10 min)';
+  }
+  setInterval(botaoPiloto, 15000);
+  // teclas: manda quando aperta e quando solta; enquanto segura, repete de vez em quando (se a conexão piscar, o jogo solta sozinho)
+  const seg = { w: 0, a: 0, s: 0, d: 0 };
+  const manda = (k, v) => { if (!entrou || seg[k] === v) return; seg[k] = v; sock.emit('jogoCtrl', { k, v }); $('b' + k.toUpperCase()).classList.toggle('on', !!v); };
+  setInterval(() => { if (entrou) for (const k in seg) if (seg[k]) sock.emit('jogoCtrl', { k, v: 1 }); }, 1000);
+  const acao = () => { if (!entrou) return; sock.emit('jogoCtrl', { acao: 1 }); if (navigator.vibrate) navigator.vibrate(20); $('bEsp').classList.add('on'); setTimeout(() => $('bEsp').classList.remove('on'), 120); };
+  for (const k of ['w', 'a', 's', 'd']) {
+    const el = $('b' + k.toUpperCase());
+    el.addEventListener('touchstart', (e) => { e.preventDefault(); manda(k, 1); }, { passive: false });
+    el.addEventListener('touchend', (e) => { e.preventDefault(); manda(k, 0); }, { passive: false });
+    el.addEventListener('touchcancel', () => manda(k, 0));
+    el.addEventListener('mousedown', () => manda(k, 1));
+    el.addEventListener('mouseup', () => manda(k, 0)); el.addEventListener('mouseleave', () => manda(k, 0));
+  }
+  $('bEsp').addEventListener('touchstart', (e) => { e.preventDefault(); acao(); }, { passive: false });
+  $('bEsp').addEventListener('mousedown', acao);
+  $('bPiloto').onclick = () => { if (!entrou) return; sock.emit('jogoCtrl', { piloto: !pilotoOn }); };
+  const MAPA = { w: 'w', arrowup: 'w', a: 'a', arrowleft: 'a', s: 's', arrowdown: 's', d: 'd', arrowright: 'd' };
+  addEventListener('keydown', (e) => { if (e.target && e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase(); if (MAPA[k]) { manda(MAPA[k], 1); e.preventDefault(); } else if (k === ' ') { if (!e.repeat) acao(); e.preventDefault(); } });
+  addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); if (MAPA[k]) manda(MAPA[k], 0); });
+  addEventListener('blur', () => { for (const k in seg) manda(k, 0); });
+}
+</script>
+</body>
+</html>

@@ -4,6 +4,7 @@ import { montaBoca } from './boca.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { criaTrabalho } from './trabalho.js';
 import { buildCity, buildCars, nodePos, N, P, STREET, ROAD_HALF, SIDEWALK_OUT, rnd, glowTex } from './cidade.js';
 
 // ---------------- configuração (URL > localStorage)
@@ -14,7 +15,10 @@ const CFG = {
   voz: qs.get('voz') || salvo.voz || '',
   auto: qs.get('auto') === '1',
   demo: qs.get('demo') === '1',
+  jogo: qs.get('jogo') === '1', // modo jogo: o dono controla o tio trabalhando (W A S D + espaço)
 };
+let trabalho = null;
+if (CFG.jogo) document.documentElement.classList.add('modo-jogo');
 
 // ---------------- render
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -146,6 +150,12 @@ new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
   const p0 = tio.walker.pts.shift(); tio.pos.set(p0.x, .16, p0.y);
   const p1 = tio.walker.pts[0]; tio.yaw = Math.atan2(p1.x - p0.x, p1.y - p0.y);
   pronto = true;
+  if (CFG.jogo) try {
+    trabalho = criaTrabalho({ scene, tio, trocar, nodePos, texturaJornal, criaCaminhao, batida, ctxSom, saida: () => saida(), relata, poeira, qs, anima });
+    window.__jogo = trabalho;
+    // carros estacionados na rua do trabalho saem (o caminhão do jornal fica ali)
+    for (const [i, X, Z] of parados) if (Math.abs(X - trabalho.RUA) < 6 && Z > trabalho.AZ0 - 10 && Z < trabalho.AZ1 + 14) cars.set(i, 999, 999, 0);
+  } catch (e) { relata('modo jogo falhou: ' + e.message); }
   { const [cp, cl] = alvoCamera('frente'); camPos.copy(cp); camLook.copy(cl); }
   document.getElementById('carregando').style.display = 'none';
 });
@@ -187,7 +197,7 @@ function trocar(nome, fade = .4) {
 }
 // segurança: andando, só o andar pode estar valendo (nada fica misturado com o passar do tempo)
 setInterval(() => {
-  if (!tio.acts || tio.estado !== 'andar' || tio.falando) return;
+  if (!tio.acts || tio.estado !== 'andar' || tio.falando || CFG.jogo) return; // no modo jogo quem cuida das animações é o trabalho
   for (const [k, a] of Object.entries(tio.acts)) {
     if (k === 'andar' || k === 'andar2') continue;
     if (!a.isRunning() && a.getEffectiveWeight() > 0) a.stop();
@@ -369,7 +379,7 @@ function atualizaNpcs(dt) {
     const dist = Math.hypot(n.pos.x - tio.pos.x, n.pos.z - tio.pos.z);
     if (dist > 55) { spawnNpc(n); const d2 = Math.hypot(n.pos.x - camera.position.x, n.pos.z - camera.position.z); if (d2 < 12) spawnNpc(n); }
     let visivel = dist < 60;
-    if ((tio.caminhao || tio.cenaLivre) && dist < 45) { visivel = false; n.sumiu = true; } // cena do patrão: ninguém passa perto
+    if (((tio.caminhao || tio.cenaLivre) && dist < 45) || (trabalho && trabalho.naArea(n.pos.x, n.pos.z))) { visivel = false; n.sumiu = true; } // cena do patrão: ninguém passa perto
     else if (n.sumiu) { n.sumiu = false; spawnNpc(n); }
     if (visivel && Math.hypot(n.pos.x - camera.position.x, n.pos.z - camera.position.z) < 1.8) visivel = false; // não atravessa a lente
     n.obj.visible = visivel;
@@ -455,6 +465,7 @@ function naRua(v) {
 }
 function alvoCamera(modo) {
   // caminhão do patrão: plano aberto e parado, mostrando o tio e o caminhão juntos
+  if (trabalho && tio.estado !== 'evento') return trabalho.camera(_cp, _cl);
   const pl = tio.planoEvento;
   if (pl && pl.cam && tio.estado === 'evento') { _cp.copy(pl.cam); _cl.copy(pl.olha); return [_cp, _cl]; }
   if (pl && tio.estado === 'evento') {
@@ -630,6 +641,7 @@ async function falarAudio(texto, audioUrl) {
 }
 const falasVistas = new Set(); // a mesma fala nunca toca duas vezes nesta tela
 export function receberFala(f) { if (f.id) { if (falasVistas.has(f.id)) return; falasVistas.add(f.id); if (falasVistas.size > 300) falasVistas.clear(); }
+  if (trabalho && f.tipo === 'presente') try { trabalho.presente(f); } catch (e) { relata('presente no jogo: ' + e.message); } // efeito na hora (a fala vem na vez dela)
   // presente passa na frente das falas que ainda não tocaram: na frente de presentes mais baratos;
   // e se for grande (5 moedas ou mais, ou com evento), na frente também dos comentários — no máximo a fala que já está tocando vem antes
   // cena fura a fila de tudo (no máximo termina a fala que já está tocando); o resto segue a ordem que o servidor mandou
@@ -659,7 +671,8 @@ async function tocarProxima() {
     bPerg.style.display = bPerg.textContent ? 'block' : 'none';
   }
   bResp.textContent = '';
-  if (f.acao) acao(f.acao); else if (f.danca) acao('danca'); // o servidor decide quando (dança no máx. 1x por minuto)
+  if (CFG.jogo) { } // no modo jogo o presente mexe no trabalho (não para pra dançar)
+  else if (f.acao) acao(f.acao); else if (f.danca) acao('danca'); // o servidor decide quando (dança no máx. 1x por minuto)
   const comBalao = f.tipo !== 'monologo' && f.tipo !== 'operador'; // falando sozinho: só a voz, sem balão
   balao.classList.toggle('vip', !!f.vip);
   if (comBalao) { balao.style.display = 'block'; bw = 0; balao.classList.remove('sai'); void balao.offsetWidth; balao.classList.add('entra'); }
@@ -2268,7 +2281,8 @@ function loop() {
   const dt = Math.min(clock.getDelta(), .05), now = performance.now();
   if (pronto) {
     // movimento do tio
-    if (tio.estado === 'andar') {
+    if (tio.estado === 'andar' && trabalho) trabalho.mover(dt);
+    else if (tio.estado === 'andar') {
       const w = tio.walker;
       while (w.pts.length < 4) nextSegment(w);
       const tgt = w.pts[0];
@@ -2333,7 +2347,7 @@ function loop() {
     // câmera
     const modo = 'frente'; // câmera sempre de frente para ele (andando, virando, dançando)
     const [cp, cl] = alvoCamera(modo);
-    const k = 1 - Math.exp(-dt * 1.8);
+    const k = 1 - Math.exp(-dt * (trabalho && tio.estado !== 'evento' ? 5 : 1.8));
     if ((camCorte || (tio.planoEvento && tio.planoEvento.corte)) && tio.planoEvento) { if (tio.planoEvento.corte) tio.planoEvento.corte = false; camCorte = false; camPos.copy(cp); camLook.copy(cl); } // corte direto para o plano do caminhão (antes a câmera ia deslizando e o caminhão aparecia do nada, do lado errado)
     camPos.lerp(cp, k); if (!(tio.planoEvento && tio.planoEvento.ceu)) naRua(camPos); camLook.lerp(cl, 1 - Math.exp(-dt * 4)); // no céu a câmera passa por cima dos prédios
     camera.position.copy(camPos); camera.lookAt(camLook);
@@ -2447,6 +2461,14 @@ function botoesTeste() {
   bt('🔄 Morador @trocar', () => { const n = ultimo(); if (!n) return; moradorTroca(n); moradorFala(n, 'trocou de personagem 🔄'); });
   bt('👏 Tio agradece', () => receberFalaJa({ nome: 'teste_rosa', foto: '', qtd: 3, pergunta: '', presenteImg: 'img/coracao.png', resposta: 'Muito obrigado pela rosa! Vou até tomar um banho pra comemorar, reaproveitando a toalha!', tipo: 'presente', acao: 'danca' }));
   bt('🧹 Limpar turma', () => sincronizaTurma([]));
+  if (CFG.jogo) {
+    bt('📰 Ajuda +1', () => trabalho && trabalho.ajuda(1));
+    bt('📰 Ajuda +10', () => trabalho && trabalho.ajuda(10));
+    bt('😵 Atrapalha', () => trabalho && trabalho.atrapalha());
+    bt('💪 Torcida', () => trabalho && trabalho.torcida({ nome: 'teste' }));
+    bt('🤖 Piloto', () => trabalho && trabalho.piloto(!trabalho.estado.piloto));
+    bt('🔁 Zerar dias', () => trabalho && trabalho.zera());
+  }
   document.getElementById('palco').appendChild(box);
 }
 export function iniciar(cfg) {
@@ -2460,7 +2482,10 @@ export function iniciar(cfg) {
     return;
   }
   const sock = io();
-  sock.on('connect', () => { sock.emit('iniciar', { usuario: CFG.usuario, voz: CFG.voz, teste: CFG.modoTeste, testeAuto: qs.get('testeauto') === '1' }); });
+  sock.on('connect', () => { sock.emit('iniciar', { usuario: CFG.usuario, voz: CFG.voz, teste: CFG.modoTeste, testeAuto: qs.get('testeauto') === '1', jogo: CFG.jogo }); });
+  sock.on('jogoCtrl', (d) => { if (trabalho) trabalho.controleRemoto(d); });
+  sock.on('torcida', (d) => { if (trabalho) trabalho.torcida(d); });
+  if (CFG.jogo) setInterval(() => { if (trabalho && sock.connected) { const J = trabalho.estado; sock.emit('jogoEstado', { fase: 'jornal', nivel: J.nivel, feitos: J.feitos, meta: J.meta, carregando: !!J.carregando, piloto: !!J.piloto }); } }, 5000);
   sock.on('status', (s) => setStatus(s.texto, s.ok));
   sock.on('fala', (f) => { f.onDone = () => sock.emit('tocou', f.id); receberFala(f); });
   sock.on('seguiu', novoSeguidor);
