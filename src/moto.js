@@ -18,7 +18,8 @@ export function criaMoto(C, T) {
   const POR_CAIXA = 5;           // cada caixa de correio = 5 jornais entregues
   const ruaV = (x) => NOS.findIndex(n => Math.abs(x - n) < PISTA);  // está numa rua que corre em Z?
   const ruaH = (z) => NOS.findIndex(n => Math.abs(z - n) < PISTA);  // numa rua que corre em X?
-  const dentro = (v) => v > LO - PISTA && v < HI + PISTA;
+  const FIM = 2.2; // as ruas terminam numa barreira (pista bloqueada) logo depois da última esquina
+  const dentro = (v) => v > LO - FIM && v < HI + FIM;
   const pode = (x, z) => (ruaV(x) >= 0 && dentro(z)) || (ruaH(z) >= 0 && dentro(x));
   const ehEsquina1 = (v) => NOS.some(n => Math.abs(v - n) < 13);
   const M = { ativo: false, pos: new THREE.Vector3(NOS[3], 0, LO + 20), yaw: 0, v: 0, inclina: 0, estado: 'anda', t: 0,
@@ -117,6 +118,7 @@ export function criaMoto(C, T) {
     const lado = Math.random() < .5 ? -1 : 1;
     const f = frente(); g.position.set(M.pos.x + f.x * 16 + f.z * lado * 5, .16, M.pos.z + f.z * 16 - f.x * lado * 5); // sai de um quintal lá na frente e corre atrás da moto
     M.cachorro = { g, mixer, corre, t: 0, lado, latido: 0, vai: false };
+    setTimeout(() => { if (M.cachorro && !M.cachorro.vai && C.grito) C.grito('cachorro'); }, 1800);
     pop('🐕 au au!', '#fcd34d');
     return true;
   }
@@ -124,7 +126,7 @@ export function criaMoto(C, T) {
     const a = ctxSom(); if (!a) return; const t0 = a.currentTime;
     for (let k = 0; k < 2; k++) { const o = a.createOscillator(), g = a.createGain(), f = a.createBiquadFilter(); o.type = 'sawtooth'; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 2;
       o.frequency.setValueAtTime(520, t0 + k * .18); o.frequency.exponentialRampToValueAtTime(300, t0 + k * .18 + .1);
-      g.gain.setValueAtTime(0, t0 + k * .18); g.gain.linearRampToValueAtTime(.18, t0 + k * .18 + .01); g.gain.exponentialRampToValueAtTime(.001, t0 + k * .18 + .12);
+      g.gain.setValueAtTime(0, t0 + k * .18); g.gain.linearRampToValueAtTime(.42, t0 + k * .18 + .01); g.gain.exponentialRampToValueAtTime(.001, t0 + k * .18 + .12);
       o.connect(f); f.connect(g); g.connect(saida()); o.start(t0 + k * .18); o.stop(t0 + k * .18 + .14); }
   }
 
@@ -172,7 +174,25 @@ export function criaMoto(C, T) {
     mira(o1, o2, cot); mira(o2, o3, alvo);
   }
 
-  // ---------------- entra e sai da fase
+
+  // ---------------- barreiras no fim das ruas: "PISTA BLOQUEADA"
+  const barreiras = new THREE.Group(); barreiras.visible = false; scene.add(barreiras);
+  { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
+    for (let i = -2; i < 20; i++) { x.fillStyle = i % 2 ? '#ffffff' : '#d62828'; x.beginPath(); x.moveTo(i * 40, 0); x.lineTo(i * 40 + 40, 0); x.lineTo(i * 40 + 10, 128); x.lineTo(i * 40 - 30, 128); x.fill(); }
+    x.fillStyle = 'rgba(255,214,63,.96)'; x.fillRect(70, 30, 372, 68); x.strokeStyle = '#111'; x.lineWidth = 5; x.strokeRect(70, 30, 372, 68);
+    x.fillStyle = '#111'; x.font = '900 44px Arial Black, Arial'; x.textAlign = 'center'; x.fillText('PISTA BLOQUEADA', 256, 80);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const placaG = new THREE.PlaneGeometry(7.6, 1.2), placaM = new THREE.MeshStandardMaterial({ map: tex, roughness: .6, side: THREE.DoubleSide });
+    const posteG = new THREE.BoxGeometry(.12, 1.7, .12), posteM = mat(0x333333, .6);
+    const coneG = new THREE.ConeGeometry(.28, .7, 12), coneM = mat(0xff6a00, .5);
+    const poe = (x, z, rot) => {
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; barreiras.add(g);
+      const pl = new THREE.Mesh(placaG, placaM); pl.position.y = 1.15; g.add(pl);
+      for (const s of [-1, 1]) { const p = new THREE.Mesh(posteG, posteM); p.position.set(s * 3.5, .85, 0); g.add(p); }
+      for (const s of [-2.6, -.9, .9, 2.6]) { const co = new THREE.Mesh(coneG, coneM); co.position.set(s, .35, .8); g.add(co); }
+    };
+    for (const n of NOS) { poe(n, LO - FIM - .6, 0); poe(n, HI + FIM + .6, Math.PI); poe(LO - FIM - .6, n, Math.PI / 2); poe(HI + FIM + .6, n, -Math.PI / 2); }
+  }
 
   // ---------------- entra e sai da fase
   function entra() {
@@ -182,10 +202,10 @@ export function criaMoto(C, T) {
     M.ultObst.copy(M.pos); M.rota = []; M.rotaAlvo = null;
     tio.pos.copy(M.pos); tio.yaw = 0; tio.yawAlvo = 0;
     anim('pose_sentado_homem', .01, 1);
-    seta.visible = true; ligaMotor(); placar();
+    seta.visible = true; barreiras.visible = true; ligaMotor(); placar();
   }
   function sai() {
-    M.ativo = false; moto.visible = false; seta.visible = false; desligaMotor(); tio.cenaLivre = false;
+    M.ativo = false; moto.visible = false; seta.visible = false; barreiras.visible = false; desligaMotor(); tio.cenaLivre = false;
     for (const a of M.alvos) tiraAlvo(a); M.alvos = []; for (const o of M.obst) scene.remove(o.o); M.obst = [];
     for (const j of M.jornais) scene.remove(j.o); M.jornais = [];
     if (M.cachorro) { scene.remove(M.cachorro.g); M.cachorro = null; }
@@ -237,12 +257,14 @@ export function criaMoto(C, T) {
     if (M.estado !== 'anda') return;
     M.estado = 'queda'; M.t = 0; M.vQueda = Math.max(3, M.v); M.v = 0; M.motoQueda = true;
     batida(); anim('caindo_de_cara', .08, 1.35);
+    if (C.grito) setTimeout(() => C.grito(motivo === 'cachorro' ? 'mordida' : 'queda'), 500);
     pop(motivo === 'cachorro' ? '🐕 mordeu!' : motivo === 'lata' ? '🗑️ pou!' : motivo === 'parede' ? '💥 bateu!' : '🕳️ buraco!', '#fca5a5');
   }
 
 
   // ---------------- piloto automático: vai pelas ruas (em L) até a caixa mais perto e joga o jornal
-  function rotaAte(a) {
+  function rotaAte(a) { M.rota = caminho(a); M.rotaAlvo = a; }
+  function caminho(a) {
     // ponto no asfalto em frente da caixa
     const fim = a.rua.tipo === 'v' ? new THREE.Vector3(NOS[a.rua.i] + Math.sign(a.x - NOS[a.rua.i]) * 2, 0, a.z) : new THREE.Vector3(a.x, 0, NOS[a.rua.i] + Math.sign(a.z - NOS[a.rua.i]) * 2);
     const pts = [];
@@ -265,7 +287,7 @@ export function criaMoto(C, T) {
         pts.push(fim);
       }
     }
-    M.rota = pts; M.rotaAlvo = a;
+    return pts;
   }
   function pilotoMoto() {
     const out = { acel: 1, freia: 0, vira: 0 };
@@ -351,8 +373,8 @@ export function criaMoto(C, T) {
       if (ehEsquina1(ao)) continue;
       const x = tipo === 'v' ? NOS[i] + lado * CALC : ao, z = tipo === 'v' ? ao : NOS[i] + lado * CALC;
       const d = Math.hypot(x - M.pos.x, z - M.pos.z);
-      if (d < 22 || d > (k < 15 ? 70 : 110)) continue;
-      if (M.alvos.some(a => Math.hypot(a.x - x, a.z - z) < 14)) continue;
+      if (d < 14 || d > (k < 15 ? 55 : 100)) continue;
+      if (M.alvos.some(a => Math.hypot(a.x - x, a.z - z) < 10)) continue;
       const rot = tipo === 'v' ? (lado > 0 ? 0 : Math.PI) : (lado > 0 ? -Math.PI / 2 : Math.PI / 2);
       return novoAlvo(x, z, rot, { tipo, i });
     }
@@ -360,7 +382,7 @@ export function criaMoto(C, T) {
   }
   function criaCoisas() {
     const ativos = M.alvos.filter(a => !a.feito).length;
-    if (ativos < 3 && J.entregas < J.metaE) sorteiaCaixa();
+    if (ativos < 6 && J.entregas < J.metaE) sorteiaCaixa();
     for (let i = M.alvos.length - 1; i >= 0; i--) { const a = M.alvos[i]; if ((a.feito && a.t > 2.5) || Math.hypot(a.x - M.pos.x, a.z - M.pos.z) > 160) { if (M.rotaAlvo === a) M.rotaAlvo = null; tiraAlvo(a); M.alvos.splice(i, 1); } }
     // obstáculos na frente, no asfalto
     if (M.v > 3 && M.pos.distanceTo(M.ultObst) > 22 + Math.random() * 12) {
@@ -415,7 +437,11 @@ export function criaMoto(C, T) {
     // seta apontando a caixa mais perto
     const a = maisPerto();
     seta.visible = !!a && montado;
-    if (a) { seta.position.set(M.pos.x, 2.75, M.pos.z); seta.rotation.y = Math.atan2(a.x - M.pos.x, a.z - M.pos.z); const s = 1.3 + Math.sin(M.t * 6) * .08; seta.scale.setScalar(s); }
+    if (a) {
+      if ((M.gpsT = (M.gpsT || 0) - dt) <= 0 || M.gpsA !== a) { M.gpsT = .6; M.gpsA = a; M.gps = caminho(a); }
+      let p = null; for (const q of (M.gps || [])) if (Math.hypot(q.x - M.pos.x, q.z - M.pos.z) > 4) { p = q; break; }
+      if (!p) p = a;
+      seta.position.set(M.pos.x, 2.75, M.pos.z); seta.rotation.y = Math.atan2(p.x - M.pos.x, p.z - M.pos.z); const s = 1.3 + Math.sin(M.t * 6) * .08; seta.scale.setScalar(s); }
     // jornais voando
     for (let i = M.jornais.length - 1; i >= 0; i--) {
       const j = M.jornais[i]; j.t += dt;

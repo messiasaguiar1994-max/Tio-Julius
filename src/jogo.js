@@ -151,7 +151,7 @@ new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
   const p1 = tio.walker.pts[0]; tio.yaw = Math.atan2(p1.x - p0.x, p1.y - p0.y);
   pronto = true;
   if (CFG.jogo) try {
-    trabalho = criaTrabalho({ scene, tio, trocar, nodePos, texturaJornal, criaCaminhao, batida, ctxSom, saida: () => saida(), relata, poeira, qs, anima });
+    trabalho = criaTrabalho({ grito: gritoJogo, scene, tio, trocar, nodePos, texturaJornal, criaCaminhao, batida, ctxSom, saida: () => saida(), relata, poeira, qs, anima });
     window.__jogo = trabalho;
     // carros estacionados na rua do trabalho saem (o caminhão do jornal fica ali)
     for (const [i, X, Z] of parados) if (Math.abs(X - trabalho.RUA) < 6 && Z > trabalho.AZ0 - 10 && Z < trabalho.AZ1 + 14) cars.set(i, 999, 999, 0);
@@ -2525,3 +2525,10 @@ window.__careca = () => sujaCareca();
 window.__baloes = (n) => mostraBaloes(n, true);
 window.__tempoJogo = () => { let t = 0; anima((dt) => { t += dt; window.__tj = t; }); };
 window.__receberFala = (f) => receberFala(f);
+// gritos do tio no modo jogo (cachorro, tombo): voz guardada no servidor, só na tela que fala
+let gritoAte = 0;
+function gritoJogo(tipo) {
+  if (!temVoz || tio.falando || performance.now() < gritoAte || !window.__sock) return;
+  gritoAte = performance.now() + 4000;
+  window.__sock.emit('jogoGrito', tipo, (r) => { if (r && r.url && !tio.falando) { const a = new Audio(r.url); a.volume = 1; a.play().catch(() => { }); } });
+}

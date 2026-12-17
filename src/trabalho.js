@@ -376,7 +376,7 @@ export function criaTrabalho(C) {
       // anda normal; segurando SHIFT, corre (o piloto automático corre)
       const corre = tecla.shift || remoto.shift || (J.piloto && !manual);
       const vel = (J.carregando ? (corre ? 2.7 : 1.7) : (corre ? 3.6 : 1.9)) * (agora < J.boost ? 1.3 : 1);
-      tio.pos.x = clampX(tio.pos.x + ix * vel * dt); tio.pos.z = clampZ(tio.pos.z + iz * vel * dt); tiraDoCaminhao(tio.pos); tio.pos.y = Math.abs(tio.pos.x - RUA) < 4 ? .02 : .16; // no asfalto ou na calçada
+      tio.pos.x = clampX(tio.pos.x + ix * vel * dt); tio.pos.z = clampZ(tio.pos.z + iz * vel * dt); tiraDoCaminhao(tio.pos); tio.pos.y = Math.abs(tio.pos.x - RUA) < 3.65 ? .02 : .16; // no asfalto ou na calçada (o meio-fio começa antes dos 4 m)
       tio.yawAlvo = Math.atan2(ix, iz);
       if (J.estado === 'livre') {
         if (J.carregando) anim('correndo_com_caixa', .2, vel / 2.7);

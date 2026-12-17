@@ -625,6 +625,12 @@ function semNomeDePresente(t, nomePresente) {
 const GRITOS = ['Aaaaaaahhhh! Ooowww!', 'Aaaaahhhhh! Aiii, ooowww!', 'Uaaaaahhh! Ooooww, minha coluna!'];
 const GEMIDOS = ['Aiii... minhas costas... ai, ai, ai...', 'Ooowww... quebrei tudo... ai, minha coluna...', 'Aiai... meu Deus... acho que entortei a farda...']; // depois da queda do touro
 const gritoCache = new Map();
+// modo jogo: o tio xingando o cachorro e reclamando do tombo (voz guardada; cada frase só é gerada uma vez)
+const GRITOS_JOGO = {
+  cachorro: ['Sai pra lá, cachorro! Essa calça é a única que eu tenho!', 'Xô! Vai morder o patrão, que ele tem plano de saúde!', 'Cachorro, eu não tenho nem pra mim, imagina pra você!', 'Sai daqui, totó! Essa canela já tá toda remendada!', 'Vai pra casa, cachorro! Eu não tenho dinheiro pra vacina!', 'Para de correr atrás de mim! Gasolina tá cara!'],
+  mordida: ['Ai! Mordeu minha canela! Cachorro sem vergonha!', 'Ai, ai! Essa calça era nova! Comprei em mil novecentos e oitenta!', 'Ai! Agora vou ter que pagar vacina! Cachorro miserável!'],
+  queda: ['Ai, minha coluna! Remédio tá caro!', 'Ai! Quem botou isso no meio da rua?!', 'Ooow... a farda! Agora vou ter que costurar!', 'Ai, ai... ainda bem que o chão é de graça...', 'Ai! Minha mobilete! Peça não dá em árvore!'],
+};
 async function gritoAudio(lista = GRITOS) {
   const t = lista[Math.floor(Math.random() * lista.length)], chave = sessao.voz + '|' + t;
   let id = gritoCache.get(chave);
@@ -1313,6 +1319,9 @@ io.on('connection', (s) => {
   // ---------- modo jogo
   s.on('jogoEstado', (d) => { if (!d || (telaVoz && s.id !== telaVoz)) return; sessao.jogo = { fase: d.fase === 'moto' ? 'moto' : 'jornal', nivel: Number(d.nivel) || 1, feitos: Number(d.feitos) || 0, meta: Number(d.meta) || 20, entregas: Number(d.entregas) || 0, metaE: Number(d.metaE) || 15, carregando: !!d.carregando, piloto: !!d.piloto, t: Date.now() }; io.emit('jogoPlacar', sessao.jogo); });
   s.on('jogoPiloto', (d) => io.emit('jogoPlacar', { ...(sessao.jogo || {}), piloto: !!(d && d.on), pilotoAte: (d && d.ate) || 0 }));
+  s.on('jogoGrito', async (tipo, cb) => { cb = typeof cb === 'function' ? cb : () => { };
+    const L = GRITOS_JOGO[tipo]; if (!L || Date.now() - (s.data.grito || 0) < 3000) return cb({});
+    s.data.grito = Date.now(); try { cb({ url: await gritoAudio(L) }); } catch { cb({}); } });
   s.on('controleEntrar', (senha, cb) => { cb = typeof cb === 'function' ? cb : () => { };
     if (!PAINEL_SENHA) return cb({ erro: 'O painel está desligado: falta a senha PAINEL_SENHA na Render.' });
     if (String(senha || '').trim() !== PAINEL_SENHA) return cb({ erro: 'Senha errada.' });
