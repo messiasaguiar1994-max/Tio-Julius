@@ -201,7 +201,10 @@ async function respostaIA(nome, texto, tipo, it = {}) {
   if (tipo === 'comentario' && RE_CUIDADO.test(texto || '')) return /com(er|endo|ida)|fome/i.test(texto) ? `${limpaNome(nome)}, comer vem antes de qualquer economia, viu? Ninguém deve ficar sem comer. Se estiver difícil, conversa com alguém de confiança ou liga pro CVV, no 188. É de graça, a qualquer hora. Se cuida.` : `${limpaNome(nome)}, fala com alguém de confiança agora, tá? E liga pro CVV, no 188. É de graça, a qualquer hora, e tem gente pronta pra te ouvir. Você importa. Se cuida.`;
   if (jogoAtivo() && (tipo === 'comentario' || tipo === 'chegada') && Math.random() < .35) {
     const j = sessao.jogo;
-    pedido += `\n(Agora você está TRABALHANDO: correndo na calçada pra levar pacotes de jornal da banca até o caminhão do jornal, enquanto conversa com o chat. Já colocou ${j.feitos} de ${j.meta} pacotes no caminhão hoje${j.carregando ? ' e está com um pacote nos braços agora' : ''}. Responda o comentário normalmente e, SÓ se combinar com o assunto, emende uma frase bem curta do trabalho (o peso do pacote, o caminhão, a pressa, o patrão), do seu jeito pão-duro. Nunca fale de presente nem peça ajuda.)`;
+    const oQue = j.fase === 'moto'
+      ? `pilotando sua mobilete velha (que solta fumaça preta) pela rua do bairro, jogando jornal nas caixas de correio das casas. Já entregou ${j.entregas} de ${j.metaE} jornais hoje`
+      : `correndo na calçada pra levar pacotes de jornal da banca até o caminhão do jornal. Já colocou ${j.feitos} de ${j.meta} pacotes no caminhão hoje${j.carregando ? ' e está com um pacote nos braços agora' : ''}`;
+    pedido += `\n(Agora você está TRABALHANDO: ${oQue}, enquanto conversa com o chat. Responda o comentário normalmente e, SÓ se combinar com o assunto, emende uma frase bem curta do trabalho (${j.fase === 'moto' ? 'a mobilete, os buracos, o cachorro, a gasolina cara' : 'o peso do pacote, o caminhão, a pressa, o patrão'}), do seu jeito pão-duro. Nunca fale de presente nem peça ajuda.)`;
   }
   const fe = tipo === 'comentario' && RE_FE.test(texto || '');
   if (fe) pedido += `\n(Esse comentário fala de Deus/fé: responda com MUITO respeito e sinceridade, sem piada, sem ironia e sem falar de dinheiro ou economia.)`;
@@ -353,6 +356,20 @@ const MONOLOGOS_JOGO = [
   'Já pensei em levar um carrinho de mão, mas o pneu custa caro. Braço não fura.',
   'A banca tá cheia, o caminhão tá vazio e eu tô no meio, que nem o recheio do pão sem recheio.',
 ];
+const MONOLOGOS_MOTO = [
+  'Essa mobilete é de mil novecentos e setenta e nove. Fumaça preta é o perfume dela.',
+  'Gasolina tá cara, então eu desço as ladeiras em ponto morto e subo empurrando com fé.',
+  'Capacete? O meu é o boné. Se cair, pelo menos o boné eu compro outro barato.',
+  'Jornal na caixa de correio é arte. Jornal na vidraça é prejuízo, e prejuízo eu não pago.',
+  'Essa buraqueira do bairro já engoliu dois parafusos da minha moto. Guardei os outros na gaveta.',
+  'Cachorro correndo atrás de moto é a única academia que eu não pago mensalidade.',
+  'Freio a gente usa pouco, que a lona gasta. Eu freio com o pé e com oração.',
+  'Entregar jornal de mobilete é luxo. Antigamente era a pé e com o jornal na cabeça.',
+  'Se a moto falhar, eu dou um tapinha no tanque. Mecânico cobra, tapinha é de graça.',
+  'O vento no rosto é de graça. Por isso eu ando de boca aberta, pra aproveitar bem.',
+  'Pneu careca roda igual. Só não pode passar em poça, que aí vira patinação artística.',
+  'Cada casa que recebe o jornal é uma moedinha a mais no fim do mês. Moedinha, eu disse. Não sonha alto.',
+];
 let baralhoJogo = [];
 // reclamações dos balões amarrados nas costas (fala sozinho). Nunca fala de rosa nem de presente
 const BAL_RECLAMA = [ // ele sabe o que é, mas NUNCA diz o nome (nem balão, nem bexiga)
@@ -386,7 +403,10 @@ function reclamaBaloes() {
 }
 function proximoMonologo() {
   if (Math.random() < .4) { const r = reclamaBaloes(); if (r) return r; }
-  if (jogoAtivo() && Math.random() < .65) { if (!baralhoJogo.length) baralhoJogo = [...MONOLOGOS_JOGO].sort(() => Math.random() - .5); return baralhoJogo.pop(); }
+  if (jogoAtivo() && Math.random() < .65) {
+    if (sessao.jogo.fase === 'moto') return MONOLOGOS_MOTO[Math.floor(Math.random() * MONOLOGOS_MOTO.length)];
+    if (!baralhoJogo.length) baralhoJogo = [...MONOLOGOS_JOGO].sort(() => Math.random() - .5); return baralhoJogo.pop();
+  }
   if (!baralho.length) { baralho = [...MONOLOGOS]; for (let i = baralho.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [baralho[i], baralho[k]] = [baralho[k], baralho[i]]; } }
   const f = baralho.pop(), i = MONOLOGOS.indexOf(f);
   // lamento fixo por frase (assim o áudio guardado continua valendo)
@@ -1291,7 +1311,7 @@ io.on('connection', (s) => {
   });
   s.on('log', (t) => console.log('Tela do jogo:', String(t).slice(0, 200)));
   // ---------- modo jogo
-  s.on('jogoEstado', (d) => { if (!d || (telaVoz && s.id !== telaVoz)) return; sessao.jogo = { fase: String(d.fase || 'jornal'), nivel: Number(d.nivel) || 1, feitos: Number(d.feitos) || 0, meta: Number(d.meta) || 20, carregando: !!d.carregando, piloto: !!d.piloto, t: Date.now() }; io.emit('jogoPlacar', sessao.jogo); });
+  s.on('jogoEstado', (d) => { if (!d || (telaVoz && s.id !== telaVoz)) return; sessao.jogo = { fase: d.fase === 'moto' ? 'moto' : 'jornal', nivel: Number(d.nivel) || 1, feitos: Number(d.feitos) || 0, meta: Number(d.meta) || 20, entregas: Number(d.entregas) || 0, metaE: Number(d.metaE) || 15, carregando: !!d.carregando, piloto: !!d.piloto, t: Date.now() }; io.emit('jogoPlacar', sessao.jogo); });
   s.on('jogoPiloto', (d) => io.emit('jogoPlacar', { ...(sessao.jogo || {}), piloto: !!(d && d.on), pilotoAte: (d && d.ate) || 0 }));
   s.on('controleEntrar', (senha, cb) => { cb = typeof cb === 'function' ? cb : () => { };
     if (!PAINEL_SENHA) return cb({ erro: 'O painel está desligado: falta a senha PAINEL_SENHA na Render.' });
@@ -1299,7 +1319,7 @@ io.on('connection', (s) => {
     s.data.controle = true; cb({ ok: true, placar: sessao.jogo }); });
   s.on('jogoCtrl', (d) => {
     if (!s.data.controle || !d) return;
-    const ok = {}; if (['w', 'a', 's', 'd'].includes(d.k)) { ok.k = d.k; ok.v = d.v ? 1 : 0; } if (d.acao) ok.acao = 1; if ('piloto' in d) ok.piloto = !!d.piloto;
+    const ok = {}; if (['w', 'a', 's', 'd'].includes(d.k)) { ok.k = d.k; ok.v = d.v ? 1 : 0; } if (d.acao) ok.acao = 1; if ('piloto' in d) ok.piloto = !!d.piloto; if (d.fase === 'moto' || d.fase === 'jornal') ok.fase = d.fase;
     if (Object.keys(ok).length) io.emit('jogoCtrl', ok);
   });
   // a tela guarda quantos balões tinha: se o servidor reiniciou e perdeu a conta, recupera dela

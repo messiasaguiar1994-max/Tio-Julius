@@ -2161,7 +2161,7 @@ function atualizaTurma(dt) {
     const lx = p.dz, lz = -p.dx; // perpendicular ao caminho
     const tx = p.x + lx * lateral, tz = p.z + lz * lateral;
     const dx = tx - mo.pos.x, dz = tz - mo.pos.z, dist = Math.hypot(dx, dz);
-    let v = parado && dist < .6 ? 0 : Math.min(mo.vel * (dist > 2 ? 1.6 : 1), dist / Math.max(dt, 1e-3) * .9);
+    let v = (parado && dist < .6) || (trabalho && trabalho.estado.fase === 'moto') ? 0 : Math.min(mo.vel * (dist > 2 ? 1.6 : 1), dist / Math.max(dt, 1e-3) * .9);
     if (mo.estado === 'acao') {
       v = 0;
       if ((mo.resto -= dt) <= 0) { mo.estado = 'andar'; const cur = mo.acts[mo.acaoAtual === 'danca' ? 'danca1' : mo.acaoAtual]; cur && cur.fadeOut(.45); mo.act.reset().setEffectiveWeight(1).fadeIn(.45).play(); setTimeout(() => { mo.caixote.visible = false; }, 450); }
@@ -2468,6 +2468,9 @@ function botoesTeste() {
     bt('💪 Torcida', () => trabalho && trabalho.torcida({ nome: 'teste' }));
     bt('🤖 Piloto', () => trabalho && trabalho.piloto(!trabalho.estado.piloto));
     bt('🔁 Zerar dias', () => trabalho && trabalho.zera());
+    bt('🛵 Fase moto', () => trabalho && trabalho.irPara('moto'));
+    bt('📰 Fase jornal', () => trabalho && trabalho.irPara('jornal'));
+    bt('🐕 Cachorro', () => trabalho && trabalho.moto().soltaCachorro());
   }
   document.getElementById('palco').appendChild(box);
 }
@@ -2485,7 +2488,7 @@ export function iniciar(cfg) {
   sock.on('connect', () => { sock.emit('iniciar', { usuario: CFG.usuario, voz: CFG.voz, teste: CFG.modoTeste, testeAuto: qs.get('testeauto') === '1', jogo: CFG.jogo }); });
   sock.on('jogoCtrl', (d) => { if (trabalho) trabalho.controleRemoto(d); });
   sock.on('torcida', (d) => { if (trabalho) trabalho.torcida(d); });
-  if (CFG.jogo) setInterval(() => { if (trabalho && sock.connected) { const J = trabalho.estado; sock.emit('jogoEstado', { fase: 'jornal', nivel: J.nivel, feitos: J.feitos, meta: J.meta, carregando: !!J.carregando, piloto: !!J.piloto }); } }, 5000);
+  if (CFG.jogo) setInterval(() => { if (trabalho && sock.connected) { const J = trabalho.estado; sock.emit('jogoEstado', { fase: J.fase, nivel: J.nivel, feitos: J.feitos, meta: J.meta, entregas: J.entregas, metaE: J.metaE, carregando: !!J.carregando, piloto: !!J.piloto }); } }, 5000);
   sock.on('status', (s) => setStatus(s.texto, s.ok));
   sock.on('fala', (f) => { f.onDone = () => sock.emit('tocou', f.id); receberFala(f); });
   sock.on('seguiu', novoSeguidor);

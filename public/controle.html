@@ -9,6 +9,7 @@
   html, body { margin: 0; height: 100%; background: #101826; color: #fff; font-family: 'Segoe UI', Arial, sans-serif; user-select: none; -webkit-user-select: none; touch-action: manipulation; overflow: hidden; }
   #login, #ctrl { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 14px; box-sizing: border-box; }
   #ctrl { display: none; justify-content: space-between; }
+  #linha + #linha { margin-top: -4px; }
   h1 { margin: 0; font: 900 20px 'Arial Black', Arial; color: #fde68a; text-align: center; }
   input { font-size: 18px; padding: 10px 14px; border-radius: 12px; border: 2px solid #334; width: 240px; text-align: center; }
   .bt { font: 900 18px 'Arial Black', Arial; border: 3px solid #000; border-radius: 16px; padding: 12px 18px; background: #fde68a; color: #1b1b1b; box-shadow: 0 5px 0 #000; }
@@ -39,9 +40,10 @@
 </div>
 <div id="ctrl">
   <div id="topo"><h1>CONTROLE DO TIO JULIUS</h1><div id="placar">📰 —</div><div id="st">conectando…</div></div>
-  <div id="dica">No PC: use <b>W A S D</b> e <b>ESPAÇO</b> com esta página aberta e clicada.<br>ESPAÇO pega o pacote na banca, joga no caminhão, ou pula.</div>
+  <div id="dica">No PC: use <b>W A S D</b> e <b>ESPAÇO</b> com esta página aberta e clicada.<br><b>📰 Jornal:</b> ESPAÇO pega na banca e joga no caminhão.<br><b>🛵 Moto:</b> W acelera, S freia, A/D desvia, ESPAÇO joga o jornal.</div>
   <div id="pad"><button id="bW">▲</button><button id="bA">◀</button><button id="bS">▼</button><button id="bD">▶</button></div>
   <button class="bt" id="bEsp">ESPAÇO · PEGAR / JOGAR</button>
+  <div id="linha"><button class="bt" id="bJornal">📰 Fase jornal</button><button class="bt" id="bMoto">🛵 Fase moto</button></div>
   <div id="linha"><button class="bt" id="bPiloto">🤖 Piloto automático</button></div>
 </div>
 <script src="/socket.io/socket.io.js"></script>
@@ -61,7 +63,7 @@
   sock.on('disconnect', () => { $('st').textContent = 'sem conexão… tentando de novo'; });
   function placar(p) {
     if (!p) return;
-    if (p.meta) $('placar').innerHTML = `📰 DIA ${p.nivel} <b>${p.feitos}/${p.meta}</b>`;
+    if (p.meta) $('placar').innerHTML = p.fase === 'moto' ? `🛵 DIA ${p.nivel} <b>${p.entregas}/${p.metaE}</b>` : `📰 DIA ${p.nivel} <b>${p.feitos}/${p.meta}</b>`;
     if ('piloto' in p) { pilotoOn = !!p.piloto; if (p.pilotoAte) pilotoAte = p.pilotoAte; if (!pilotoOn) pilotoAte = 0; botaoPiloto(); }
   }
   sock.on('jogoPlacar', placar);
@@ -86,6 +88,8 @@
   }
   $('bEsp').addEventListener('touchstart', (e) => { e.preventDefault(); acao(); }, { passive: false });
   $('bEsp').addEventListener('mousedown', acao);
+  $('bJornal').onclick = () => { if (entrou) sock.emit('jogoCtrl', { fase: 'jornal' }); };
+  $('bMoto').onclick = () => { if (entrou) sock.emit('jogoCtrl', { fase: 'moto' }); };
   $('bPiloto').onclick = () => { if (!entrou) return; sock.emit('jogoCtrl', { piloto: !pilotoOn }); };
   const MAPA = { w: 'w', arrowup: 'w', a: 'a', arrowleft: 'a', s: 's', arrowdown: 's', d: 'd', arrowright: 'd' };
   addEventListener('keydown', (e) => { if (e.target && e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase(); if (MAPA[k]) { manda(MAPA[k], 1); e.preventDefault(); } else if (k === ' ') { if (!e.repeat) acao(); e.preventDefault(); } });

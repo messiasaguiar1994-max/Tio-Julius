@@ -6,10 +6,12 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { criaMoto } from './moto.js';
 
 // animações da biblioteca (Mixamo) que o tio usa no trabalho
-const ANIMS = ['correndo', 'correndo_com_caixa', 'carregando_caixa', 'parado', 'pegando_objeto', 'arremessando', 'pulo', 'tropecando', 'comemorando'];
-const UMA_VEZ = new Set(['pegando_objeto', 'arremessando', 'pulo', 'tropecando', 'comemorando']);
+const ANIMS = ['correndo', 'correndo_com_caixa', 'carregando_caixa', 'parado', 'pegando_objeto', 'arremessando', 'pulo', 'tropecando', 'comemorando',
+  'pose_sentado_homem', 'caindo_de_cara', 'levantando_do_chao', 'sentado_vitoria'];
+const UMA_VEZ = new Set(['pegando_objeto', 'arremessando', 'pulo', 'tropecando', 'comemorando', 'caindo_de_cara', 'levantando_do_chao', 'sentado_vitoria']);
 
 export function criaTrabalho(C) {
   const { scene, tio, trocar, nodePos, texturaJornal, criaCaminhao, batida, ctxSom, saida, relata, poeira, qs } = C;
@@ -34,8 +36,11 @@ export function criaTrabalho(C) {
     piloto: 0, boost: 0, prontoAnim: false,
   };
   const metaDo = (n) => Math.min(40, 20 + (n - 1) * 5);
+  const metaEDo = (n) => Math.min(30, 15 + (n - 1) * 3); // entregas de moto
   J.meta = metaDo(J.nivel); if (J.feitos >= J.meta) J.feitos = 0;
-  const guarda = () => { try { localStorage.setItem('tioTrabalho', JSON.stringify({ nivel: J.nivel, feitos: J.feitos })); } catch { } };
+  J.fase = salvoJ.fase === 'moto' ? 'moto' : 'jornal'; J.metaE = metaEDo(J.nivel); J.entregas = Math.min(J.metaE - 1, Math.max(0, salvoJ.entregas | 0));
+  const guarda = () => { try { localStorage.setItem('tioTrabalho', JSON.stringify({ nivel: J.nivel, feitos: J.feitos, fase: J.fase, entregas: J.entregas })); } catch { } };
+  let moto = null;
 
   // ---------------- animações: converte do esqueleto da biblioteca para o do tio
   const K = .548 / 104.3; // altura do quadril do tio no esqueleto dele / na biblioteca (cm)
@@ -148,7 +153,10 @@ export function criaTrabalho(C) {
 
   // ---------------- tela: placar, avisos e "+1"
   const placa = document.getElementById('placa'), banner = document.getElementById('jogo-banner'), pops = document.getElementById('jogo-pops');
-  function placar() { if (placa) placa.innerHTML = `📰 DIA ${J.nivel} <b>${J.feitos}/${J.meta}</b>`; }
+  function placar() { if (placa) placa.innerHTML = J.fase === 'moto' ? `🛵 DIA ${J.nivel} · ENTREGAS <b>${J.entregas}/${J.metaE}</b>` : `📰 DIA ${J.nivel} <b>${J.feitos}/${J.meta}</b>`; }
+  // tela preta rapidinha pra trocar de fase
+  const fade = document.getElementById('jogo-fade');
+  function escurece(fn) { if (!fade) return fn(); fade.classList.add('mostra'); setTimeout(() => { try { fn(); } finally { setTimeout(() => fade.classList.remove('mostra'), 250); } }, 550); }
   function pop(txt, cor) {
     if (!pops) return; const d = document.createElement('div'); d.className = 'pop'; d.textContent = txt; if (cor) d.style.color = cor;
     d.style.left = (30 + Math.random() * 40) + '%'; pops.appendChild(d); setTimeout(() => d.remove(), 2600);
@@ -172,6 +180,7 @@ export function criaTrabalho(C) {
     if (d.k && d.k in remoto) { remoto[d.k] = d.v ? 1 : 0; ultimoManual = performance.now(); if (d.v) remoto.t = performance.now(); }
     if (d.acao) { pedeAcao = true; ultimoManual = performance.now(); }
     if ('piloto' in d) piloto(!!d.piloto);
+    if (d.fase === 'moto' || d.fase === 'jornal') irPara(d.fase);
   }
   // segurança: se o controle remoto cair com uma tecla apertada, ela solta sozinha
   setInterval(() => { if (remoto.t && performance.now() - remoto.t > 4000 && (remoto.w || remoto.a || remoto.s || remoto.d)) remoto.w = remoto.a = remoto.s = remoto.d = 0; }, 1000);
@@ -258,7 +267,34 @@ export function criaTrabalho(C) {
       t += dt;
       const k = Math.min(1, t / 1.2); portas.forEach((p, i) => { p.rotation.y = (i ? 1 : -1) * 1.95 * (1 - k); });
       if (t > 2.2) { const tt = t - 2.2; caminhao.position.z = z0 - 2.4 * tt * tt; for (const r of caminhao.userData.rodas) r.rotation.x += dt * tt * 6; }
-      if (t > 8) { novoDia(); return false; }
+      if (t > 8) { vaiPraEntregas(); return false; }
+    });
+  }
+  // depois de carregar o caminhão: hora das entregas na mobilete
+  function vaiPraEntregas() {
+    escurece(() => {
+      for (const c of J.chao) tiraPacote(c); J.chao = [];
+      J.fase = 'moto'; J.entregas = 0; J.metaE = metaEDo(J.nivel); J.fim = false; J.estado = 'livre';
+      caminhao.position.copy(CAMINHAO); caminhao.visible = true;
+      moto.entra(); guarda(); placar();
+      setTimeout(() => aviso(`🛵 HORA DAS ENTREGAS!<small>meta: ${J.metaE} jornais nas caixas de correio</small>`, 4000), 600);
+    });
+  }
+  // terminou as entregas: comemora na moto e começa o dia seguinte (carregar o caminhão de novo)
+  function fimEntregas() {
+    J.fim = true; guarda();
+    anim('sentado_vitoria', .2, 1); somFanfarra();
+    aviso(`🎉 DIA ${J.nivel} CONCLUÍDO!<small>${J.metaE} jornais entregues</small>`, 5500);
+    setTimeout(() => escurece(() => { moto.sai(); J.fase = 'jornal'; tio.pos.set((AX0 + AX1) / 2, .16, PEGA.z - 2); tio.yaw = 0; tio.yawAlvo = 0; J.estado = 'livre'; novoDia(); }), 4500);
+  }
+  // escolher a fase pela página de controle
+  function irPara(fase) {
+    if (fase === J.fase || !moto) return;
+    escurece(() => {
+      J.fim = false; J.estado = 'livre';
+      if (fase === 'moto') { if (J.carregando) { tiraPacote(J.carregando); J.carregando = null; } for (const c of J.chao) tiraPacote(c); J.chao = []; J.fase = 'moto'; J.metaE = metaEDo(J.nivel); if (J.entregas >= J.metaE) J.entregas = 0; moto.entra(); }
+      else { moto.sai(); J.fase = 'jornal'; caminhao.position.copy(CAMINHAO); caminhao.userData.portas.forEach((p, i) => { p.rotation.y = (i ? 1 : -1) * 1.95; }); tio.pos.set((AX0 + AX1) / 2, .16, PEGA.z - 2); tio.yaw = 0; tio.yawAlvo = 0; desenhaPilha(); desenhaCarga(); }
+      guarda(); placar();
     });
   }
   function novoDia() {
@@ -281,6 +317,16 @@ export function criaTrabalho(C) {
   // ---------------- movimento do tio (chamado em cada quadro quando ele está livre)
   function mover(dt) {
     if (!J.prontoAnim) { anim('parado'); return; }
+    if (J.fase === 'moto' && moto) {
+      if (!moto.M.ativo) moto.entra();
+      const agora = performance.now();
+      if (J.piloto && agora > J.piloto) piloto(false);
+      const manual = tecla.w || tecla.a || tecla.s || tecla.d || remoto.w || remoto.a || remoto.s || remoto.d;
+      const ent = { w: tecla.w || remoto.w, a: tecla.a || remoto.a, s: tecla.s || remoto.s, d: tecla.d || remoto.d, acao: pedeAcao, piloto: !!J.piloto && !manual && agora - ultimoManual > 1500 };
+      pedeAcao = false;
+      if (!J.fim) moto.mover(dt, ent); else { tio.pos.copy(moto.M.pos); moto.M.v = Math.max(0, moto.M.v - 8 * dt); }
+      return;
+    }
     J.t += dt;
     // volta pra área do trabalho se uma cena levou ele pra longe
     if (tio.pos.x < AX0 - .3 || tio.pos.x > AX1 + .3 || tio.pos.z < AZ0 - .3 || tio.pos.z > AZ1 + .3) { tio.pos.x = clampX(tio.pos.x); tio.pos.z = clampZ(tio.pos.z); tio.pos.y = .16; }
@@ -355,7 +401,9 @@ export function criaTrabalho(C) {
 
   // ---------------- presentes e chat
   function presente(f) {
-    if (!f || f.tipo !== 'presente' || f.evento) return; // as cenas (garça, patrão, touro, peruca, voo) continuam do jeito delas
+    if (!f || f.tipo !== 'presente') return;
+    if (J.fase === 'moto' && moto && moto.presente(f)) return;
+    if (f.evento) return; // as cenas (garça, patrão, touro, peruca, voo) continuam do jeito delas
     const nome = (f.nome || '').slice(0, 16), g = String(f.gift || '');
     if (/^gg$/i.test(g.trim())) { // atrapalha: um pacote sai do caminhão (ou ele tropeça)
       if (J.carregando || Math.random() < .5) tropecar(nome); else pacoteVolta(nome);
@@ -375,20 +423,23 @@ export function criaTrabalho(C) {
 
   // ---------------- câmera do jogo: alta, de frente pra rua (a banca no fundo, o caminhão perto)
   function camera(cp, cl) {
+    if (J.fase === 'moto' && moto && moto.M.ativo) return moto.camera(cp, cl);
     const cx = CAM_X + (tio.pos.x - CAM_X) * .3; // quase parada de lado: mostra a banca, a calçada e o caminhão
     cp.set(cx, tio.pos.y + 5.4, tio.pos.z + 8.6);
     cl.set(cx - .3, .9, tio.pos.z - 3.4);
     return [cp, cl];
   }
   // dentro da área do jogo não passam pedestres (eles atravessariam o tio)
-  const naArea = (x, z) => x > RUA + 3 && x < RUA + 10.5 && z > AZ0 - 8 && z < AZ1 + 4;
+  const naArea = (x, z) => J.fase === 'jornal' && x > RUA + 3 && x < RUA + 10.5 && z > AZ0 - 8 && z < AZ1 + 4;
 
   // ---------------- começa
   montaCaminhao(); desenhaPilha(); placar();
+  moto = criaMoto(C, { J, anim, pop, aviso, placar, ruido, guarda, fimEntregas: () => fimEntregas() });
   tio.pos.set((AX0 + AX1) / 2, .16, PEGA.z - 2); tio.yaw = 0; tio.yawAlvo = 0;
   setTimeout(() => aviso(`📰 DIA ${J.nivel}<small>carregar o caminhão do jornal</small>`, 4000), 1500);
   if (qs.get('piloto') === '1') setTimeout(() => piloto(true), 2500);
   const api = { mover, camera, presente, torcida, controleRemoto, piloto, naArea, estado: J, RUA, AZ0, AZ1, AX0, AX1,
+    irPara, moto: () => moto,
     tropecar: () => tropecar('teste'), ajuda: (n) => presente({ tipo: 'presente', nome: 'teste', valor: n, gift: 'Rose' }), atrapalha: () => presente({ tipo: 'presente', nome: 'teste', gift: 'GG' }), zera: () => { J.nivel = 1; J.feitos = 0; J.meta = metaDo(1); guarda(); desenhaCarga(); desenhaPilha(); placar(); } };
   return api;
 }

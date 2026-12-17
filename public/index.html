@@ -70,6 +70,8 @@
     background: linear-gradient(135deg, #fde68a, #f59e0b); color: #3b1d00; border: calc(var(--u) * .55) solid #fff; border-radius: calc(var(--u) * 2.4); padding: calc(var(--u) * 1.6) calc(var(--u) * 4); font: 900 calc(var(--u) * 5.2) 'Arial Black', Arial, sans-serif; text-align: center; white-space: nowrap; box-shadow: 0 calc(var(--u) * .8) calc(var(--u) * 3) rgba(0,0,0,.5); }
   #jogo-banner small { display: block; font: 800 calc(var(--u) * 2.8) 'Segoe UI', Arial, sans-serif; margin-top: calc(var(--u) * .5); }
   #jogo-banner.mostra { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  #jogo-fade { position: absolute; inset: 0; z-index: 480; background: #000; opacity: 0; pointer-events: none; transition: opacity .5s; }
+  #jogo-fade.mostra { opacity: 1; }
   #jogo-pops { position: absolute; left: 0; right: 0; top: calc(var(--u) * 44); height: 0; z-index: 465; pointer-events: none; }
   #jogo-pops .pop { position: absolute; transform: translateX(-50%); font: 900 calc(var(--u) * 4.2) 'Arial Black', Arial, sans-serif; color: #fde68a; text-shadow: 0 0 calc(var(--u) * .6) #000, 0 calc(var(--u) * .4) 0 #000; white-space: nowrap; animation: sobePop 2.6s ease-out forwards; }
   @keyframes sobePop { 0% { opacity: 0; transform: translate(-50%, 0) scale(.6); } 12% { opacity: 1; transform: translate(-50%, calc(var(--u) * -2)) scale(1.1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, calc(var(--u) * -16)) scale(1); } }
@@ -98,7 +100,7 @@
 <div id="grao"></div>
 <div id="placa">BAIRRO DO TIO JULIUS</div>
 <div id="recado"><b>📢 Recado do dono da live</b><span id="recado-txt"></span></div><div id="cardapio"><div class="item"><img src="img/coracao.png" alt=""><span>garça</span></div><div class="item"><img src="img/dino.png" alt=""><span>patrão</span></div><div class="item"><img src="img/caracol.png" alt=""><span>peruca e vestido</span></div><div class="item"><img src="img/capivara.png" alt=""><span>touro raivoso</span></div><div class="item"><img src="img/rosa.png" alt=""><span>costas<em id="cont-baloes">🎈 0/50</em><i class="linha-barra"><i class="barra"><i id="barra-baloes"></i></i><i class="voo">(voo)</i></i></span></div></div>
-<div id="jogo-banner"></div><div id="jogo-pops"></div>
+<div id="jogo-banner"></div><div id="jogo-fade"></div><div id="jogo-pops"></div>
 <div id="balao"><div class="b-topo"><img id="b-foto" alt=""><span id="b-nome"></span></div><div id="b-perg"></div><div id="b-resp"></div></div>
 <div id="seguiu"><img alt=""><div><span></span><small>agora é vizinho do bairro ⭐</small></div></div>
 
