@@ -1,6 +1,6 @@
 // =====================================================================
-// FASE 2 do modo jogo: o Tio entrega jornal de casa em casa na mobilete velha.
-// W acelera · S freia · A/D desvia · ESPAÇO joga o jornal na caixa de correio marcada.
+// FASE 2 do modo jogo: o Tio entrega jornal pela cidade inteira na mobilete velha (estilo GTA).
+// W acelera · S freia/ré · A/D vira · ESPAÇO joga o jornal na caixa de correio mais perto.
 // =====================================================================
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -10,16 +10,21 @@ export function criaMoto(C, T) {
   const { scene, tio, nodePos, ctxSom, saida, batida } = C;
   const { J, anim, pop, aviso, placar, ruido, guarda } = T;
 
-  // ---------------- a rua das entregas (corre no eixo Z, atravessa o bairro inteiro)
-  const RX = nodePos(3);
-  const RZ0 = nodePos(0) + 6, RZ1 = nodePos(4) - 6;
-  const FAIXA = 2.1;                 // até onde a moto vai pros lados (os carros estacionados ficam fora)
-  const XCAIXA = 4.9;                // caixas de correio na beira da calçada, dos dois lados
-  const VMAX = 9, VTURBO = 12;
-  const ehEsquina = (z) => { for (let i = 0; i <= 4; i++) if (Math.abs(z - nodePos(i)) < 13) return true; return false; };
-
-  const M = { ativo: false, pos: new THREE.Vector3(RX + 1.2, 0, RZ0 + 10), dir: 1, v: 0, x: 0, inclina: 0, estado: 'anda', t: 0,
-    volta: 0, alvos: [], obst: [], jornais: [], fumaca: [], ultObst: 0, ultAlvo: 0, cdJogo: 0, joga: null, derrapa: 0, cachorro: null, desceu: false };
+  // ---------------- o bairro: ruas em grade (5 no sentido X, 5 no sentido Z). A moto anda só no asfalto.
+  const NOS = [0, 1, 2, 3, 4].map(nodePos), LO = NOS[0], HI = NOS[4];
+  const PISTA = 3.5;             // meia largura do asfalto onde a moto pode andar
+  const CALC = 4.9;              // caixas de correio na beira da calçada
+  const VMAX = 10, VTURBO = 13, VRE = -3;
+  const POR_CAIXA = 5;           // cada caixa de correio = 5 jornais entregues
+  const ruaV = (x) => NOS.findIndex(n => Math.abs(x - n) < PISTA);  // está numa rua que corre em Z?
+  const ruaH = (z) => NOS.findIndex(n => Math.abs(z - n) < PISTA);  // numa rua que corre em X?
+  const dentro = (v) => v > LO - PISTA && v < HI + PISTA;
+  const pode = (x, z) => (ruaV(x) >= 0 && dentro(z)) || (ruaH(z) >= 0 && dentro(x));
+  const ehEsquina1 = (v) => NOS.some(n => Math.abs(v - n) < 13);
+  const M = { ativo: false, pos: new THREE.Vector3(NOS[3], 0, LO + 20), yaw: 0, v: 0, inclina: 0, estado: 'anda', t: 0,
+    alvos: [], obst: [], jornais: [], fumaca: [], ultObst: new THREE.Vector3(), cdJogo: 0, joga: null, derrapa: 0, cachorro: null, desceu: false, rota: [], rotaAlvo: null };
+  const frente = () => _fr.set(Math.sin(M.yaw), 0, Math.cos(M.yaw));
+  const _fr = new THREE.Vector3();
 
   // ---------------- a mobilete (montada aqui: frente = +z, chão = 0)
   const moto = new THREE.Group(); moto.visible = false; scene.add(moto);
@@ -72,15 +77,15 @@ export function criaMoto(C, T) {
   const geoPoste = new THREE.BoxGeometry(.08, 1.0, .08), geoCx = new THREE.BoxGeometry(.32, .26, .46), geoBand = new THREE.BoxGeometry(.03, .16, .1);
   const matCx = mat(0x2f4f7f, .45, .4), matBand = mat(0xd62828, .5), matPoste = mat(0x6b4a2b, .9);
   const geoAnel = new THREE.RingGeometry(1.05, 1.35, 32);
-  function novoAlvo(z, lado) {
-    const g = new THREE.Group(); g.position.set(RX + lado * XCAIXA, .16, z); g.scale.setScalar(1.35); scene.add(g);
+  function novoAlvo(x, z, rotY, rua) {
+    const g = new THREE.Group(); g.position.set(x, .16, z); g.rotation.y = rotY; g.scale.setScalar(1.35); scene.add(g); const lado = 1;
     const p = new THREE.Mesh(geoPoste, matPoste); p.position.y = .5; g.add(p);
     const cx = new THREE.Mesh(geoCx, matCx); cx.position.y = 1.08; g.add(cx);
     const b = new THREE.Mesh(geoBand, matBand); b.position.set(lado * -.18, 1.2, .1); g.add(b);
     const anel = new THREE.Mesh(geoAnel, new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false }));
     anel.rotation.x = -Math.PI / 2; anel.position.y = .03; g.add(anel);
     const seta = new THREE.Mesh(new THREE.ConeGeometry(.32, .65, 4), new THREE.MeshBasicMaterial({ color: 0xffd23f })); seta.rotation.x = Math.PI; seta.position.y = 2.3; g.add(seta);
-    const a = { g, z, lado, x: RX + lado * XCAIXA, anel, seta, band: b, feito: false, t: 0 };
+    const a = { g, z, x, rua, anel, seta, band: b, feito: false, t: 0 };
     M.alvos.push(a); return a;
   }
   function tiraAlvo(a) { scene.remove(a.g); a.g.traverse(o => { if (o.material && o.material !== matCx && o.material !== matBand && o.material !== matPoste) o.material.dispose && o.material.dispose(); }); }
@@ -110,7 +115,7 @@ export function criaMoto(C, T) {
     const clip = (n) => cachorroClips.find(c => c.name === n) || cachorroClips[0];
     const corre = mixer.clipAction(clip('galopando')); corre.play();
     const lado = Math.random() < .5 ? -1 : 1;
-    g.position.set(RX + lado * 6.5, .16, M.pos.z + M.dir * 16); // sai do quintal lá na frente e corre atrás da moto
+    const f = frente(); g.position.set(M.pos.x + f.x * 16 + f.z * lado * 5, .16, M.pos.z + f.z * 16 - f.x * lado * 5); // sai de um quintal lá na frente e corre atrás da moto
     M.cachorro = { g, mixer, corre, t: 0, lado, latido: 0, vai: false };
     pop('🐕 au au!', '#fcd34d');
     return true;
@@ -134,10 +139,10 @@ export function criaMoto(C, T) {
   }
   function desligaMotor() { if (!motor) return; try { motor.vol.gain.setTargetAtTime(0, motor.a.currentTime, .05); const m = motor; setTimeout(() => { try { m.o.stop(); m.lfo.stop(); } catch { } }, 300); } catch { } motor = null; }
   function somMotor() {
-    if (!motor) return; const a = motor.a, k = M.v / VMAX;
+    if (!motor) return; const a = motor.a, k = Math.abs(M.v) / VMAX;
     motor.o.frequency.setTargetAtTime(48 + k * 70, a.currentTime, .08);
     motor.lfo.frequency.setTargetAtTime(7 + k * 14, a.currentTime, .08);
-    motor.vol.gain.setTargetAtTime(M.estado === 'anda' || M.estado === 'volta' ? .045 + k * .035 : 0, a.currentTime, .1);
+    motor.vol.gain.setTargetAtTime(M.estado === 'anda' ? .045 + Math.abs(k) * .035 : 0, a.currentTime, .1);
   }
   function somVidro() {
     ruido(.5, 6000, 3000, .45, .6);
@@ -168,60 +173,63 @@ export function criaMoto(C, T) {
   }
 
   // ---------------- entra e sai da fase
+
+  // ---------------- entra e sai da fase
   function entra() {
     M.ativo = true; moto.visible = true;
-    M.dir = 1; M.v = 0; M.x = 1.0; M.pos.set(RX + 1.0, 0, RZ0 + 14); M.estado = 'anda'; M.t = 0; M.desceu = false;
+    M.v = 0; M.yaw = 0; M.pos.set(NOS[3] + 1.2, 0, LO + 22); M.estado = 'anda'; M.t = 0; M.desceu = false;
     for (const a of M.alvos) tiraAlvo(a); M.alvos = []; for (const o of M.obst) scene.remove(o.o); M.obst = [];
-    M.ultObst = M.pos.z; M.ultAlvo = M.pos.z;
+    M.ultObst.copy(M.pos); M.rota = []; M.rotaAlvo = null;
     tio.pos.copy(M.pos); tio.yaw = 0; tio.yawAlvo = 0;
     anim('pose_sentado_homem', .01, 1);
-    ligaMotor(); placar();
+    seta.visible = true; ligaMotor(); placar();
   }
   function sai() {
-    M.ativo = false; moto.visible = false; desligaMotor(); tio.cenaLivre = false;
+    M.ativo = false; moto.visible = false; seta.visible = false; desligaMotor(); tio.cenaLivre = false;
     for (const a of M.alvos) tiraAlvo(a); M.alvos = []; for (const o of M.obst) scene.remove(o.o); M.obst = [];
     for (const j of M.jornais) scene.remove(j.o); M.jornais = [];
     if (M.cachorro) { scene.remove(M.cachorro.g); M.cachorro = null; }
     tio.obj.rotation.z = 0;
   }
 
-  // ---------------- arremesso do jornal
-  const G = 9.8, TV = .78; // tempo de voo
+  // ---------------- seta amarela em cima da moto apontando a caixa de correio mais perto
+  const seta = new THREE.Group(); seta.visible = false; scene.add(seta);
+  { const forma = new THREE.Shape(); forma.moveTo(0, .55); forma.lineTo(.38, 0); forma.lineTo(.14, 0); forma.lineTo(.14, -.45); forma.lineTo(-.14, -.45); forma.lineTo(-.14, 0); forma.lineTo(-.38, 0); forma.closePath();
+    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(forma, { depth: .08, bevelEnabled: false }), new THREE.MeshBasicMaterial({ color: 0xffd23f }));
+    m.rotation.x = Math.PI / 2 - .45; m.position.y = 0; seta.add(m);
+    const borda = new THREE.Mesh(new THREE.ExtrudeGeometry(forma, { depth: .05, bevelEnabled: false }), new THREE.MeshBasicMaterial({ color: 0x3b2a00 })); borda.rotation.x = Math.PI / 2 - .45; borda.scale.setScalar(1.18); borda.position.set(0, -.03, -.02); seta.add(borda); seta.scale.setScalar(1.3); }
+  const maisPerto = () => { let m = null, md = 1e9; for (const a of M.alvos) { if (a.feito || a.extra) continue; const d = Math.hypot(a.x - M.pos.x, a.z - M.pos.z); if (d < md) { md = d; m = a; } } return m; };
+
+  // ---------------- arremesso do jornal: vai na caixa mais perto (até 11 m); longe disso cai no chão
+  const G = 9.8;
   function jogaJornal(alvoForcado, auto) {
     if (M.estado !== 'anda' || (!auto && M.cdJogo > 0)) return;
-    M.cdJogo = .55;
-    // escolhe a caixa: a mais perto na frente (onde o jornal vai cair andando junto com a moto)
+    M.cdJogo = .5;
     let alvo = alvoForcado || null;
-    if (!alvo) { let melhor = 1e9; for (const a of M.alvos) { if (a.feito) continue; const dz = (a.z - M.pos.z) * M.dir; if (dz > -3 && dz < 22 && dz < melhor) { melhor = dz; alvo = a; } } }
-    const lado = alvo ? alvo.lado : (Math.random() < .5 ? 1 : -1);
-    const de = new THREE.Vector3(M.pos.x + lado * .35, 1.35, M.pos.z);
-    // sem caixa por perto: o jornal vai direto na janela de alguém
-    const xFim = alvo ? alvo.x : RX + lado * 9.85, yFim = alvo ? .3 : 1.9;
-    const t = TV, vx = (xFim - de.x) / t, vz = auto && alvo ? (alvo.z - de.z) / t : M.v * M.dir, vy = (yFim - de.y + .5 * G * t * t) / t;
+    if (!alvo) { const a = maisPerto(); if (a && Math.hypot(a.x - M.pos.x, a.z - M.pos.z) < 11) alvo = a; }
+    const f = frente(), dir = _a.set(f.z, 0, -f.x); // direita do tio
+    let px, pz, lado;
+    if (alvo) { px = alvo.x; pz = alvo.z; lado = ((alvo.x - M.pos.x) * dir.x + (alvo.z - M.pos.z) * dir.z) > 0 ? 1 : -1; }
+    else { lado = 1; px = M.pos.x + dir.x * 5 + f.x * M.v * .7; pz = M.pos.z + dir.z * 5 + f.z * M.v * .7; }
+    const de = new THREE.Vector3(M.pos.x + dir.x * lado * .35, 1.35, M.pos.z + dir.z * lado * .35), t = .7;
     const o = new THREE.Mesh(geoRolo, matRolo); o.position.copy(de); scene.add(o);
-    M.jornais.push({ o, v: new THREE.Vector3(vx, vy, vz), t: 0, dur: t, alvo, janela: !alvo, lado, auto });
-    M.joga = { t: 0, lado }; // o braço faz o movimento
+    M.jornais.push({ o, v: new THREE.Vector3((px - de.x) / t, (.3 - de.y + .5 * G * t * t) / t, (pz - de.z) / t), t: 0, dur: t, alvo, auto: true, quem: null });
+    M.joga = { t: 0, lado };
     ruido(.25, 600, 1800, .3, 1.2);
-    const r = rolosCaixote[(J.entregas + M.jornais.length) % rolosCaixote.length]; if (r) { r.visible = false; setTimeout(() => { r.visible = true; }, 900); }
+    const r = rolosCaixote[(M.jornais.length + Math.floor(M.t)) % rolosCaixote.length]; if (r) { r.visible = false; setTimeout(() => { r.visible = true; }, 900); }
   }
   function caiuJornal(j) {
-    const p = j.o.position;
-    if (j.janela) {
-      somVidro(); pop('💥 vidraça!', '#fca5a5'); M.vidros = (M.vidros || 0) + 1;
-      setTimeout(() => scene.remove(j.o), 600); return;
-    }
-    // acertou a caixa de correio?
-    if (j.alvo && (j.auto || j.quem != null)) { if (!j.alvo.feito) entregou(j.alvo, j.quem); scene.remove(j.o); return; } // presente e piloto: vai certinho
-    let acertou = null;
-    for (const a of M.alvos) if (!a.feito && Math.abs(a.z - p.z) < 2.3 && Math.abs(a.x - p.x) < 1.8) { acertou = a; break; }
-    if (acertou) { entregou(acertou, j.quem); scene.remove(j.o); }
-    else { pop('😬 errou', '#e5e7eb'); setTimeout(() => scene.remove(j.o), 2500); }
+    if (j.alvo) { if (!j.alvo.feito) entregou(j.alvo, j.quem, j.n); else if (j.n) { somaJornais(j.n, j.quem); } scene.remove(j.o); return; }
+    pop('😬 errou', '#e5e7eb'); setTimeout(() => scene.remove(j.o), 2500);
   }
-  function entregou(a, quem) {
-    a.feito = true; a.t = 0; a.band.rotation.x = Math.PI / 2; a.band.position.y = 1.1;
-    J.entregas++; somAcerto(); placar(); guarda();
-    pop('📰 ' + (quem ? '+1 ' + quem : 'entregue!'), '#fde68a');
+  function somaJornais(n, quem) {
+    J.entregas = Math.min(J.metaE, J.entregas + n); placar(); guarda();
     if (J.entregas >= J.metaE && !J.fim) T.fimEntregas();
+  }
+  function entregou(a, quem, n) {
+    a.feito = true; a.t = 0; a.band.rotation.x = Math.PI / 2; a.band.position.y = 1.1;
+    somAcerto(); somaJornais(n || POR_CAIXA, quem);
+    if (!quem) pop('📰 +' + (n || POR_CAIXA), '#fde68a');
   }
 
   // ---------------- queda (buraco, lata, cachorro): o tio voa da moto, cai de cara e levanta
@@ -229,19 +237,51 @@ export function criaMoto(C, T) {
     if (M.estado !== 'anda') return;
     M.estado = 'queda'; M.t = 0; M.vQueda = Math.max(3, M.v); M.v = 0; M.motoQueda = true;
     batida(); anim('caindo_de_cara', .08, 1.35);
-    pop(motivo === 'cachorro' ? '🐕 mordeu!' : motivo === 'lata' ? '🗑️ pou!' : '🕳️ buraco!', '#fca5a5');
+    pop(motivo === 'cachorro' ? '🐕 mordeu!' : motivo === 'lata' ? '🗑️ pou!' : motivo === 'parede' ? '💥 bateu!' : '🕳️ buraco!', '#fca5a5');
   }
 
-  // ---------------- piloto automático da moto
+
+  // ---------------- piloto automático: vai pelas ruas (em L) até a caixa mais perto e joga o jornal
+  function rotaAte(a) {
+    // ponto no asfalto em frente da caixa
+    const fim = a.rua.tipo === 'v' ? new THREE.Vector3(NOS[a.rua.i] + Math.sign(a.x - NOS[a.rua.i]) * 2, 0, a.z) : new THREE.Vector3(a.x, 0, NOS[a.rua.i] + Math.sign(a.z - NOS[a.rua.i]) * 2);
+    const pts = [];
+    const iv = ruaV(M.pos.x), ih = ruaH(M.pos.z);
+    const noMais = (v) => { let b = 0; for (let k = 1; k < 5; k++) if (Math.abs(v - NOS[k]) < Math.abs(v - NOS[b])) b = k; return b; };
+    if (a.rua.tipo === 'v') {
+      if (iv === a.rua.i) { pts.push(fim); }
+      else {
+        const j = ih >= 0 ? ih : noMais(M.pos.z);
+        if (ih < 0) pts.push(new THREE.Vector3(M.pos.x, 0, NOS[j]));  // vai até a esquina
+        pts.push(new THREE.Vector3(NOS[a.rua.i], 0, NOS[j]));          // anda na rua de lado
+        pts.push(fim);
+      }
+    } else {
+      if (ih === a.rua.i) { pts.push(fim); }
+      else {
+        const i = iv >= 0 ? iv : noMais(M.pos.x);
+        if (iv < 0) pts.push(new THREE.Vector3(NOS[i], 0, M.pos.z));
+        pts.push(new THREE.Vector3(NOS[i], 0, NOS[a.rua.i]));
+        pts.push(fim);
+      }
+    }
+    M.rota = pts; M.rotaAlvo = a;
+  }
   function pilotoMoto() {
-    const out = { acel: 1, freia: 0, lat: 0, joga: null };
-    // desvia dos obstáculos na faixa
-    let alvoX = 0;
-    for (const o of M.obst) { const dz = (o.z - M.pos.z) * M.dir; if (dz > 0 && dz < 14 && Math.abs(o.x - M.pos.x) < o.raio + .9 && o.tipo !== 'poca') { alvoX = o.x - RX > 0 ? -1.6 : 1.6; break; } }
-    const dx = (RX + alvoX) - M.pos.x; out.lat = Math.abs(dx) > .2 ? Math.sign(dx) : 0;
-    // jornal na hora certa
-    for (const a of M.alvos) { if (a.feito || a.mirado) continue; const dz = (a.z - M.pos.z) * M.dir; if (dz > 0 && Math.abs(dz - M.v * TV) < 1.2) { a.mirado = true; out.joga = a; break; } }
-    if (M.cachorro && !M.cachorro.vai) out.acel = 1;
+    const out = { acel: 1, freia: 0, vira: 0 };
+    const a = maisPerto(); if (!a) return { acel: 0, freia: 1, vira: 0 };
+    if (M.rotaAlvo !== a || !M.rota.length) rotaAte(a);
+    if (Math.hypot(a.x - M.pos.x, a.z - M.pos.z) < 8.5 && !a.mirado) { a.mirado = true; jogaJornal(a, true); }
+    let p = M.rota[0];
+    if (p && Math.hypot(p.x - M.pos.x, p.z - M.pos.z) < 2.8) { M.rota.shift(); p = M.rota[0]; }
+    if (!p) { out.acel = 0; out.freia = 1; return out; }
+    // desvia de obstáculo na frente
+    const f = frente(); let alvoX = p.x, alvoZ = p.z;
+    for (const o of M.obst) { if (o.tipo === 'poca') continue; const dx = o.x - M.pos.x, dz = o.z - M.pos.z, ad = dx * f.x + dz * f.z, la = dx * f.z - dz * f.x; if (ad > 0 && ad < 11 && Math.abs(la) < o.raio + 1) { alvoX = M.pos.x + f.x * 8 - f.z * (la > 0 ? 1.8 : -1.8) * -1; alvoZ = M.pos.z + f.z * 8 + f.x * (la > 0 ? 1.8 : -1.8) * -1; break; } }
+    const quer = Math.atan2(alvoX - M.pos.x, alvoZ - M.pos.z); let d = quer - M.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    out.vira = Math.max(-1, Math.min(1, d * 2.2));
+    if (Math.abs(d) > .9 && M.v > 4) { out.acel = 0; out.freia = 1; }
+    else if (Math.abs(d) > .5) out.acel = M.v < 4.5 ? 1 : 0;
     return out;
   }
 
@@ -251,120 +291,118 @@ export function criaMoto(C, T) {
     if (!M.ativo) return;
     M.t += dt; M.cdJogo -= dt; tio.cenaLivre = true;
     const agora = performance.now();
-    // presente de cena (garça, patrão...): ele encosta a moto e desce pra cena acontecer
-    if (M.esperaCena) {
-      M.v = Math.max(0, M.v - 12 * dt);
-      if (M.v === 0 && !M.desceu) desce();
-    }
-    if (M.desceu) { // a pé, do lado da moto parada
-      anim('parado', .25, 1);
-      if (!M.esperaCena && M.t > 1) sobe();
-      return;
-    }
-    let acel = 0, freia = 0, lat = 0;
-    if (ent.piloto) { const p = pilotoMoto(); acel = p.acel; lat = p.lat; if (p.joga) jogaJornal(p.joga, true); }
-    else { acel = ent.w; freia = ent.s; lat = ent.a - ent.d; } // A vai pra esquerda da tela
+    if (M.esperaCena) { M.v = Math.max(0, M.v - 12 * dt); if (M.v === 0 && !M.desceu) desce(); }
+    if (M.desceu) { anim('parado', .25, 1); if (!M.esperaCena && M.t > 1) sobe(); return; }
+    let acel = 0, freia = 0, vira = 0;
+    if (ent.piloto) { const p = pilotoMoto(); acel = p.acel; freia = p.freia; vira = p.vira; }
+    else { acel = ent.w; freia = ent.s; vira = ent.a - ent.d; } // A vira pra esquerda
     if (ent.acao) jogaJornal(null, false);
     if (M.estado === 'anda') {
       const vmax = agora < J.boost ? VTURBO : VMAX;
-      if (freia) M.v = Math.max(0, M.v - 11 * dt);
-      else if (acel) M.v = Math.min(vmax, M.v + (agora < J.boost ? 8 : 4.5) * dt);
-      else M.v = Math.max(0, M.v - 2.2 * dt);
+      if (acel) M.v = Math.min(vmax, M.v + (M.v < 0 ? 9 : agora < J.boost ? 8 : 5) * dt);
+      else if (freia) M.v = M.v > 0 ? Math.max(0, M.v - 12 * dt) : Math.max(VRE, M.v - 3 * dt);
+      else M.v = M.v > 0 ? Math.max(0, M.v - 2.4 * dt) : Math.min(0, M.v + 3 * dt);
       if (M.v > vmax) M.v = Math.max(vmax, M.v - 6 * dt);
-      if (M.derrapa > 0) { M.derrapa -= dt; lat += Math.sin(M.t * 18) * .9; }
-      // a esquerda da tela depende do sentido: indo pra +z, a esquerda é +x
-      M.x = Math.max(-FAIXA, Math.min(FAIXA, M.x + lat * M.dir * 3.6 * dt * Math.min(1, .35 + M.v / 6)));
-      M.pos.z += M.dir * M.v * dt; M.pos.x = RX + M.x;
-      M.inclina += ((-lat * .28 * Math.min(1, M.v / 5)) - M.inclina) * Math.min(1, dt * 6);
-      // fim da rua: faz a volta
-      if ((M.dir > 0 && M.pos.z > RZ1) || (M.dir < 0 && M.pos.z < RZ0)) { M.estado = 'volta'; M.t = 0; M.yaw0 = M.dir > 0 ? 0 : Math.PI; }
+      if (M.derrapa > 0) { M.derrapa -= dt; vira += Math.sin(M.t * 18) * .9; }
+      // vira (mais devagar quando está quase parado) e ajuda a ficar reto na rua
+      const giro = 2.0 * Math.min(1, .3 + Math.abs(M.v) / 5) * Math.sign(M.v || 1);
+      M.yaw += vira * giro * dt;
+      if (!vira && Math.abs(M.v) > 2) { const reto = Math.round(M.yaw / (Math.PI / 2)) * (Math.PI / 2); const d = reto - M.yaw; if (Math.abs(d) < .45) M.yaw += d * Math.min(1, dt * 3); }
+      // anda: só no asfalto (encostou na calçada, raspa e perde velocidade)
+      const f = frente(), nx = M.pos.x + f.x * M.v * dt, nz = M.pos.z + f.z * M.v * dt;
+      if (pode(nx, nz)) { M.pos.x = nx; M.pos.z = nz; }
+      else {
+        if (M.v > 7.5 && !pode(nx, M.pos.z) && !pode(M.pos.x, nz)) cai('parede');
+        else if (pode(nx, M.pos.z)) { M.pos.x = nx; M.v *= Math.pow(.25, dt); }
+        else if (pode(M.pos.x, nz)) { M.pos.z = nz; M.v *= Math.pow(.25, dt); }
+        else M.v = 0;
+      }
+      M.inclina += ((-vira * .3 * Math.min(1, Math.abs(M.v) / 5)) - M.inclina) * Math.min(1, dt * 6);
       // obstáculos
       for (const o of M.obst) {
         if (o.bateu) continue;
-        const dz = Math.abs(o.z - M.pos.z), dx = Math.abs(o.x - M.pos.x);
-        if (dz < o.raio + .55 && dx < o.raio + .3) {
+        if (Math.hypot(o.x - M.pos.x, o.z - M.pos.z) < o.raio + .55) {
           o.bateu = true;
           if (o.tipo === 'poca') { M.derrapa = 1.1; M.v *= .65; ruido(.4, 900, 400, .35, .7); pop('💦 escorregou', '#93c5fd'); }
           else if (o.tipo === 'buraco') { if (M.v > 3.5) cai('buraco'); else { M.v *= .4; batida(); } }
-          else { o.voa = { v: new THREE.Vector3((Math.random() - .5) * 3, 4, M.dir * M.v * .8), r: 0 }; if (M.v > 2.5) cai('lata'); else batida(); }
+          else { o.voa = { v: new THREE.Vector3(f.x * M.v * .8 + (Math.random() - .5) * 3, 4, f.z * M.v * .8), r: 0 }; if (M.v > 2.5) cai('lata'); else batida(); }
         }
       }
-      // fumaça
-      if ((tFum -= dt) <= 0) { tFum = agora < J.boost ? .05 : M.v > .5 ? .11 : .35; soltaFumaca(agora < J.boost); }
-    } else if (M.estado === 'volta') { // dá a volta no fim da rua
-      const k = Math.min(1, M.t / 1.4); M.v = 0;
-      tio.yaw = M.yaw0 + Math.PI * k; tio.yawAlvo = tio.yaw;
-      if (k >= 1) { M.dir *= -1; M.estado = 'anda'; M.t = 0; M.pos.z = Math.max(RZ0 + .5, Math.min(RZ1 - .5, M.pos.z)); }
+      if ((tFum -= dt) <= 0) { tFum = agora < J.boost ? .05 : Math.abs(M.v) > .5 ? .11 : .35; soltaFumaca(agora < J.boost); }
     } else if (M.estado === 'queda') {
-      if (M.t < .7) { M.pos.z += M.dir * M.vQueda * .55 * dt; }
+      const f = frente();
+      if (M.t < .7) { const nx = M.pos.x + f.x * M.vQueda * .55 * dt, nz = M.pos.z + f.z * M.vQueda * .55 * dt; if (pode(nx, nz)) { M.pos.x = nx; M.pos.z = nz; } }
       if (M.t > 1.7 && M.passo !== 2) { M.passo = 2; anim('levantando_do_chao', .2, 2.5); }
       if (M.t > 5.1) { M.estado = 'anda'; M.passo = 0; M.t = 0; anim('pose_sentado_homem', .25, 1); }
     }
-    if (M.estado === 'anda') { anim('pose_sentado_homem', .25, 1); tio.yaw = M.dir > 0 ? -M.inclina * .4 : Math.PI - M.inclina * .4; }
+    if (M.estado === 'anda') { anim('pose_sentado_homem', .25, 1); tio.yaw = M.yaw - M.inclina * .3; tio.yawAlvo = tio.yaw; }
     tio.pos.copy(M.pos);
     criaCoisas();
     somMotor();
   }
-  function desce() { M.desceu = true; M.t = 0; desligaMotor(); tio.pos.set(RX + (M.dir > 0 ? -1 : 1) * 4.6, .16, M.pos.z); tio.yaw = M.dir > 0 ? 0 : Math.PI; }
+  function desce() { M.desceu = true; M.t = 0; desligaMotor(); const f = frente(); let x = M.pos.x + f.z * 4.6, z = M.pos.z - f.x * 4.6; tio.pos.set(x, .16, z); tio.yaw = M.yaw; }
   function sobe() { M.desceu = false; M.estado = 'anda'; M.t = 0; M.v = 0; tio.pos.copy(M.pos); ligaMotor(); anim('pose_sentado_homem', .2, 1); }
 
-  // cria caixas de correio e obstáculos na frente (e tira os que ficaram pra trás)
-  function criaCoisas() {
-    const z = M.pos.z, d = M.dir;
-    const naRua = (zz) => zz > RZ0 + 4 && zz < RZ1 - 4;
-    const ativos = M.alvos.filter(a => !a.feito && (a.z - z) * d > -4).length;
-    if (ativos < 3 && (J.entregas + ativos) < J.metaE + 2) {
-      let zz = Math.max((M.ultAlvo - z) * d, 8) + 8 + Math.random() * 12; zz = z + d * zz;
-      for (let k = 0; k < 6 && ehEsquina(zz); k++) zz += d * 6;
-      if (naRua(zz) && !ehEsquina(zz)) { novoAlvo(zz, Math.random() < .5 ? -1 : 1); M.ultAlvo = zz; }
-      else if (!naRua(zz)) M.ultAlvo = z; // perto do fim da rua: espera a volta
+  // caixas de correio espalhadas pela cidade (sempre 3 esperando) e obstáculos na frente
+  function sorteiaCaixa() {
+    for (let k = 0; k < 30; k++) {
+      const tipo = Math.random() < .5 ? 'v' : 'h', i = Math.floor(Math.random() * 5), lado = Math.random() < .5 ? -1 : 1;
+      const ao = LO + 8 + Math.random() * (HI - LO - 16);
+      if (ehEsquina1(ao)) continue;
+      const x = tipo === 'v' ? NOS[i] + lado * CALC : ao, z = tipo === 'v' ? ao : NOS[i] + lado * CALC;
+      const d = Math.hypot(x - M.pos.x, z - M.pos.z);
+      if (d < 22 || d > (k < 15 ? 70 : 110)) continue;
+      if (M.alvos.some(a => Math.hypot(a.x - x, a.z - z) < 14)) continue;
+      const rot = tipo === 'v' ? (lado > 0 ? 0 : Math.PI) : (lado > 0 ? -Math.PI / 2 : Math.PI / 2);
+      return novoAlvo(x, z, rot, { tipo, i });
     }
-    if ((z - M.ultObst) * d > 17 + Math.random() * 10) {
-      const zz = z + d * (26 + Math.random() * 10);
-      if (naRua(zz)) {
+    return null;
+  }
+  function criaCoisas() {
+    const ativos = M.alvos.filter(a => !a.feito).length;
+    if (ativos < 3 && J.entregas < J.metaE) sorteiaCaixa();
+    for (let i = M.alvos.length - 1; i >= 0; i--) { const a = M.alvos[i]; if ((a.feito && a.t > 2.5) || Math.hypot(a.x - M.pos.x, a.z - M.pos.z) > 160) { if (M.rotaAlvo === a) M.rotaAlvo = null; tiraAlvo(a); M.alvos.splice(i, 1); } }
+    // obstáculos na frente, no asfalto
+    if (M.v > 3 && M.pos.distanceTo(M.ultObst) > 22 + Math.random() * 12) {
+      M.ultObst.copy(M.pos);
+      const f = frente(), d = 26 + Math.random() * 10, x = M.pos.x + f.x * d, z = M.pos.z + f.z * d;
+      if (pode(x, z)) {
         const r = Math.random(), tipo = r < .42 ? 'buraco' : r < .72 ? 'poca' : 'lata';
-        const x = RX + (Math.random() * 2 - 1) * (FAIXA - .3);
-        novoObst(tipo, zz, x);
+        const la = (Math.random() * 2 - 1) * 2.2, ox = x + f.z * la, oz = z - f.x * la;
+        if (pode(ox, oz)) novoObst(tipo, oz, ox);
         if (Math.random() < .12 && !M.cachorro) soltaCachorro();
       }
-      M.ultObst = z;
     }
-    // limpa o que ficou pra trás
-    for (let i = M.alvos.length - 1; i >= 0; i--) { const a = M.alvos[i]; if ((a.z - z) * d < -18 || (a.feito && a.t > 2.5)) { tiraAlvo(a); M.alvos.splice(i, 1); } }
-    for (let i = M.obst.length - 1; i >= 0; i--) { const o = M.obst[i]; if ((o.z - z) * d < -20 || Math.abs(o.z - z) > 70) { scene.remove(o.o); M.obst.splice(i, 1); } }
+    for (let i = M.obst.length - 1; i >= 0; i--) { const o = M.obst[i]; if (Math.hypot(o.x - M.pos.x, o.z - M.pos.z) > 60) { scene.remove(o.o); M.obst.splice(i, 1); } }
   }
 
-  // ---------------- todo quadro, depois do esqueleto: moto, tio sentado, braços, jornais voando, fumaça, cachorro
+  // ---------------- todo quadro, depois do esqueleto: moto, tio sentado, braços, jornais, fumaça, cachorro, seta
   C.anima((dt) => {
     if (!M.ativo) return true;
-    const agora = performance.now();
-    // a moto
     const montado = tio.estado === 'andar' && !M.desceu && M.estado !== 'queda';
     if (M.estado === 'queda') {
-      const k = Math.min(1, M.t / .45); moto.rotation.set(0, M.dir > 0 ? 0 : Math.PI, (M.dir > 0 ? 1 : -1) * 1.35 * k);
-      if (M.t < 1.2) moto.position.z += M.dir * Math.max(0, 1 - M.t / 1.2) * M.vQueda * .6 * dt;
-      if (M.motoQueda) { M.motoQueda = false; moto.position.set(M.pos.x, 0, M.pos.z - M.dir * .2); }
+      const k = Math.min(1, M.t / .45); moto.rotation.set(0, M.yaw, 1.35 * k);
+      if (M.motoQueda) { M.motoQueda = false; moto.position.set(M.pos.x, 0, M.pos.z); }
+      if (M.t < 1.2) { const f = frente(), s = Math.max(0, 1 - M.t / 1.2) * M.vQueda * .6 * dt; if (pode(moto.position.x + f.x * s, moto.position.z + f.z * s)) moto.position.addScaledVector(f, s); }
     } else if (M.desceu || tio.estado !== 'andar') {
-      moto.position.set(M.pos.x, 0, M.pos.z); moto.rotation.set(0, M.dir > 0 ? 0 : Math.PI, .12);
+      moto.position.set(M.pos.x, 0, M.pos.z); moto.rotation.set(0, M.yaw, .12);
     } else {
-      moto.position.set(M.pos.x, 0, M.pos.z); moto.rotation.set(0, tio.yaw, M.inclina);
+      moto.position.set(M.pos.x, 0, M.pos.z); moto.rotation.set(0, M.yaw, M.inclina);
     }
     for (const r of rodas) r.rotation.x += M.v * dt / .3;
-    // o tio sentado no banco (quadril em cima do banco)
     if (montado) {
       moto.updateMatrixWorld(true);
-      tio.obj.position.set(M.pos.x, 0, M.pos.z).addScaledVector(_f.set(Math.sin(tio.yaw), 0, Math.cos(tio.yaw)), -.1);
-      tio.obj.rotation.set(0, tio.yaw, 0); tio.obj.rotateZ(M.inclina * .9);
+      tio.obj.position.set(M.pos.x, 0, M.pos.z).addScaledVector(_f.set(Math.sin(M.yaw), 0, Math.cos(M.yaw)), -.1);
+      tio.obj.rotation.set(0, M.yaw, 0); tio.obj.rotateZ(M.inclina * .9);
       tio.obj.updateMatrixWorld(true);
       if (os.Hips) { const hy = os.Hips.getWorldPosition(_a).y; tio.obj.position.y += .80 - hy; tio.obj.updateMatrixWorld(true); }
-      // mãos no guidão (e a do lado do arremesso faz o movimento)
-      const cab = _c; // guidão no mundo
-      for (const [i, lado] of [[0, 'Right'], [1, 'Left']]) { // GUIDAO[0] = -x local = direita do tio
+      for (const [i, lado] of [[0, 'Right'], [1, 'Left']]) { // GUIDAO[0] (-x da moto) = mão direita
         const alvo = moto.localToWorld(GUIDAO[i].clone());
-        if (M.joga && ((M.joga.lado < 0) === (M.dir > 0 ? lado === 'Right' : lado === 'Left'))) {
+        if (M.joga && ((M.joga.lado > 0) === (lado === 'Right'))) {
           const k = M.joga.t; const sh = os[lado + 'Arm'] ? os[lado + 'Arm'].getWorldPosition(new THREE.Vector3()) : alvo;
-          const fora = new THREE.Vector3(M.joga.lado * .7, .15, .1 * M.dir).add(sh);
-          const tras = new THREE.Vector3(M.joga.lado * .25, .45, -.25 * M.dir).add(sh);
+          const f = frente(), dr = new THREE.Vector3(f.z, 0, -f.x).multiplyScalar(M.joga.lado);
+          const fora = sh.clone().addScaledVector(dr, .7).add(new THREE.Vector3(0, .15, 0)).addScaledVector(f, .1);
+          const tras = sh.clone().addScaledVector(dr, .25).add(new THREE.Vector3(0, .45, 0)).addScaledVector(f, -.25);
           if (k < .14) alvo.lerp(tras, k / .14); else if (k < .32) alvo.copy(tras).lerp(fora, (k - .14) / .18); else alvo.copy(fora).lerp(alvo, Math.min(1, (k - .32) / .3));
         }
         const polo = moto.localToWorld(new THREE.Vector3(i === 0 ? -.7 : .7, .5, -.3));
@@ -372,84 +410,79 @@ export function criaMoto(C, T) {
       }
       if (M.joga && (M.joga.t += dt) > .7) M.joga = null;
     } else if (M.estado === 'queda' && tio.estado === 'andar') {
-      tio.obj.position.set(tio.pos.x, 0, tio.pos.z); tio.obj.rotation.set(0, tio.yaw, 0);
+      tio.obj.position.set(tio.pos.x, 0, tio.pos.z); tio.obj.rotation.set(0, M.yaw, 0);
     }
+    // seta apontando a caixa mais perto
+    const a = maisPerto();
+    seta.visible = !!a && montado;
+    if (a) { seta.position.set(M.pos.x, 2.75, M.pos.z); seta.rotation.y = Math.atan2(a.x - M.pos.x, a.z - M.pos.z); const s = 1.3 + Math.sin(M.t * 6) * .08; seta.scale.setScalar(s); }
     // jornais voando
     for (let i = M.jornais.length - 1; i >= 0; i--) {
       const j = M.jornais[i]; j.t += dt;
       if (j.t >= j.dur) { M.jornais.splice(i, 1); caiuJornal(j); continue; }
       j.o.position.addScaledVector(j.v, dt); j.v.y -= G * dt; j.o.rotation.x += dt * 12; j.o.rotation.y += dt * 3;
     }
-    // caixas de correio: anel pisca, seta balança
-    for (const a of M.alvos) { a.t += dt; if (!a.feito) { a.anel.material.opacity = .45 + .4 * Math.sin(a.t * 6); a.seta.position.y = 2.3 + Math.sin(a.t * 4) * .15; a.seta.rotation.y += dt * 2; } else { a.seta.visible = false; a.anel.material.color.set(0x4ade80); a.anel.material.opacity = Math.max(0, .8 - a.t * .4); } }
-    // latas voando
-    for (const o of M.obst) if (o.voa) { o.o.position.addScaledVector(o.voa.v, dt); o.voa.v.y -= G * dt; o.o.rotation.x += dt * 8; if (o.o.position.y < 0) { o.o.position.y = 0; o.voa.v.set(0, 0, 0); o.voa = null; o.o.rotation.set(Math.PI / 2, 0, 0); o.o.position.y = .3; } }
-    // fumaça
-    for (const f of M.fumaca) { if (f.t > 8) continue; f.t += dt; const k = f.t / f.vida; if (k >= 1) { f.m.visible = false; f.t = 9; continue; } f.m.position.y += dt * .5; f.m.position.z -= M.dir * dt * .4; f.m.scale.setScalar((f.forte ? 1.3 : .8) + k * 2.2); f.m.material.opacity = (f.forte ? .65 : .45) * (1 - k); }
-    // cachorro correndo atrás
+    for (const al of M.alvos) { al.t += dt; if (!al.feito) { al.anel.material.opacity = .45 + .4 * Math.sin(al.t * 6); al.seta.position.y = 2.3 + Math.sin(al.t * 4) * .15; al.seta.rotation.y += dt * 2; } else { al.seta.visible = false; al.anel.material.color.set(0x4ade80); al.anel.material.opacity = Math.max(0, .8 - al.t * .4); } }
+    for (const o of M.obst) if (o.voa) { o.o.position.addScaledVector(o.voa.v, dt); o.voa.v.y -= G * dt; o.o.rotation.x += dt * 8; if (o.o.position.y < 0) { o.voa = null; o.o.rotation.set(Math.PI / 2, 0, 0); o.o.position.y = .3; } }
+    for (const fu of M.fumaca) { if (fu.t > 8) continue; fu.t += dt; const k = fu.t / fu.vida; if (k >= 1) { fu.m.visible = false; fu.t = 9; continue; } fu.m.position.y += dt * .5; fu.m.scale.setScalar((fu.forte ? 1.3 : .8) + k * 2.2); fu.m.material.opacity = (fu.forte ? .65 : .45) * (1 - k); }
     const cc = M.cachorro;
     if (cc) {
       cc.t += dt; cc.mixer.update(dt);
-      const alvo = cc.vai ? _b.set(RX + cc.lado * 9, 0, cc.g.position.z + M.dir * 4) : _b.set(M.pos.x + cc.lado * .5, 0, M.pos.z - M.dir * .9);
+      const f = frente();
+      const alvo = cc.vai ? _b.set(cc.g.position.x + Math.sin(cc.g.rotation.y) * 4, 0, cc.g.position.z + Math.cos(cc.g.rotation.y) * 4) : _b.set(M.pos.x - f.x * .9, 0, M.pos.z - f.z * .9);
       const dx = alvo.x - cc.g.position.x, dz = alvo.z - cc.g.position.z, d = Math.hypot(dx, dz);
-      const vel = cc.vai ? 7 : Math.min(9.5, Math.max(6.5, M.v + 1.5));
+      const vel = cc.vai ? 7 : Math.min(10.5, Math.max(6.5, M.v + 1.5));
       if (d > .1) { cc.g.position.x += dx / d * Math.min(d, vel * dt); cc.g.position.z += dz / d * Math.min(d, vel * dt); cc.g.rotation.y = Math.atan2(dx, dz); }
       if ((cc.latido -= dt) <= 0) { cc.latido = .7 + Math.random() * .6; if (!cc.vai) latido(); }
       if (!cc.vai && d < 1.0 && M.v < 5 && M.estado === 'anda' && montado) { cai('cachorro'); cc.vai = true; cc.t = 0; }
-      if (!cc.vai && cc.t > 8) { cc.vai = true; cc.t = 0; pop('🐕 desistiu', '#e5e7eb'); }
+      if (!cc.vai && cc.t > 9) { cc.vai = true; cc.t = 0; pop('🐕 desistiu', '#e5e7eb'); }
       if (cc.vai && cc.t > 3) { scene.remove(cc.g); M.cachorro = null; }
     }
     return true;
   });
 
-  // ---------------- presentes nessa fase
-  function presente(f) {
+  // ---------------- presentes nessa fase: o tio agradece e entrega mais jornais (vários voam pras caixas)
+  function presente(f, n) {
     if (!M.ativo) return false;
-    if (f.evento) { M.esperaCena = performance.now(); return true; } // encosta a moto e desce
-    const nome = (f.nome || '').slice(0, 16), g = String(f.gift || '');
-    if (/^gg$/i.test(g.trim())) { // atrapalha: buraco na frente ou cachorro
-      if (!soltaCachorro()) { novoObst('buraco', M.pos.z + M.dir * 12, M.pos.x); pop('🕳️ ' + nome, '#fca5a5'); }
-      return true;
-    }
+    if (f.evento) { M.esperaCena = performance.now(); return true; }
     if (J.fim) return true;
-    const faltam = Math.max(0, J.metaE - J.entregas); if (!faltam) return true;
-    const n = Math.max(1, Math.min(faltam, Number(f.valor) || Number(f.qtd) || 1));
-    // o jornal sai voando sozinho da moto e cai certinho na caixa (cria caixas na frente se precisar)
-    let feitos = 0;
-    for (let i = 0; i < Math.min(n, 6); i++) {
+    n = Math.max(1, Math.min(J.metaE - J.entregas, n)); if (!(n > 0)) return true;
+    const nome = (f.nome || '').slice(0, 16);
+    const vis = Math.min(6, Math.ceil(n / POR_CAIXA)); let resto = n;
+    pop('🎁 ' + nome + ' +' + n + ' 📰', '#fde68a');
+    // uma caixa só pra esse presente: a mais perto livre, ou uma extra do lado da rua
+    let a = M.alvos.filter(x => !x.feito && !x.mirado && !x.extra).sort((p, q) => Math.hypot(p.x - M.pos.x, p.z - M.pos.z) - Math.hypot(q.x - M.pos.x, q.z - M.pos.z))[0];
+    if (!a || Math.hypot(a.x - M.pos.x, a.z - M.pos.z) > 40) { const fr = frente(); const x = M.pos.x + fr.x * 9 + fr.z * 4.9, z = M.pos.z + fr.z * 9 - fr.x * 4.9; a = novoAlvo(x, z, M.yaw, { tipo: 'x', i: 0 }); a.extra = true; }
+    a.mirado = true;
+    for (let i = 0; i < vis; i++) {
+      const parte = i === vis - 1 ? resto : Math.floor(n / vis); resto -= parte;
       setTimeout(() => {
-        if (!M.ativo) return;
-        let a = M.alvos.find(x => !x.feito && !x.mirado && (x.z - M.pos.z) * M.dir > 2);
-        if (!a) { let zz = M.pos.z + M.dir * (10 + i * 3); if (ehEsquina(zz)) zz += M.dir * 14; a = novoAlvo(zz, i % 2 ? 1 : -1); }
-        a.mirado = true;
+        if (!M.ativo) { somaJornais(parte, nome); return; }
         const de = new THREE.Vector3(M.pos.x, 1.4, M.pos.z), t = 1.1;
         const o = new THREE.Mesh(geoRolo, matRolo); o.position.copy(de); scene.add(o);
-        M.jornais.push({ o, v: new THREE.Vector3((a.x - de.x) / t, (.3 - de.y + .5 * G * t * t) / t, (a.z - de.z) / t), t: 0, dur: t, alvo: a, janela: false, quem: nome || '' });
-      }, i * 250);
-      feitos++;
+        M.jornais.push({ o, v: new THREE.Vector3((a.x - de.x) / t, (.3 - de.y + .5 * G * t * t) / t, (a.z - de.z) / t), t: 0, dur: t, alvo: a, quem: nome, n: parte });
+      }, i * 260);
     }
-    if (n > feitos) setTimeout(() => { for (let k = feitos; k < n && J.entregas < J.metaE; k++) { J.entregas++; } placar(); guarda(); if (J.entregas >= J.metaE && !J.fim) T.fimEntregas(); }, feitos * 250 + 1300);
     return true;
   }
-  // quando a cena acabar, ele volta pra moto
   let viuEvento = false;
   setInterval(() => {
     if (!M.ativo || !M.esperaCena) return;
-    if (!viuEvento && performance.now() - M.esperaCena > 40e3) { M.esperaCena = false; return; } // a cena não veio
+    if (!viuEvento && performance.now() - M.esperaCena > 40e3) { M.esperaCena = false; return; }
     if (tio.estado === 'evento') viuEvento = true;
     else if (viuEvento && tio.estado === 'andar') { viuEvento = false; M.esperaCena = false; M.t = 0; }
   }, 300);
 
+  // câmera atrás da moto (estilo GTA)
   function camera(cp, cl) {
-    const d = M.dir, sobre = M.estado === 'volta' ? 0 : 1;
-    if (M.desceu) { cp.set(tio.pos.x - d * 1.5, 2.4, tio.pos.z + d * 5.5); cl.set(tio.pos.x, 1.2, tio.pos.z); return [cp, cl]; }
-    if (M.estado === 'queda') { // vira pra frente e mostra o tombo
-      cp.set(M.pos.x - d * 2.2, 2.6, M.pos.z + d * 5.5); cl.set(M.pos.x, .6, M.pos.z); return [cp, cl];
-    }
-    cp.set(M.pos.x + d * .8 * sobre, 4.6, M.pos.z - d * 7.4);
-    cl.set(M.pos.x + d * .2, .9, M.pos.z + d * 9);
+    const f = frente();
+    if (M.desceu) { cp.set(tio.pos.x + f.x * 5, 2.4, tio.pos.z + f.z * 5); cl.set(tio.pos.x, 1.2, tio.pos.z); return [cp, cl]; }
+    if (M.estado === 'queda') { cp.set(M.pos.x + f.x * 6 + f.z * 2, 2.6, M.pos.z + f.z * 6 - f.x * 2); cl.set(M.pos.x + f.x * 2, .6, M.pos.z + f.z * 2); return [cp, cl]; }
+    const tras = M.v < -.5 ? -5 : 7.2;
+    cp.set(M.pos.x - f.x * tras, 4.3, M.pos.z - f.z * tras);
+    cl.set(M.pos.x + f.x * 8, 1.0, M.pos.z + f.z * 8);
     return [cp, cl];
   }
 
-  return { M, entra, sai, mover, camera, presente, soltaCachorro, jogaJornal: () => jogaJornal(null, false), RX };
+  return { M, entra, sai, mover, camera, presente, soltaCachorro, jogaJornal: () => jogaJornal(null, false), POR_CAIXA };
 }

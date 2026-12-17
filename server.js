@@ -397,7 +397,7 @@ const BAL_QUASE = [ // quando o cacho já está grande e ele já caiu antes
   'Chat, vamos com calma aí. Da última vez eu perdi o bingo e ainda paguei a pomada.',
 ];
 function reclamaBaloes() {
-  if (BAL.voo || BAL.n < 5) return null;
+  if (BAL.voo || BAL.n < 5 || jogoAtivo()) return null;
   if (BAL.voos > 0 && BAL.n >= BAL_MAX * .45 && Math.random() < .6) return daPilha('balQuase', BAL_QUASE);
   return daPilha('balReclama', BAL_RECLAMA);
 }
@@ -1095,7 +1095,7 @@ async function processa() {
     if (it.historia) { sessao.historiasContadas.push(resposta.slice(0, 140)); if (sessao.historiasContadas.length > 6) sessao.historiasContadas.shift(); }
     if (it.tipo === 'presente') { sessao.presentes.push(semNomes(resposta)); if (sessao.presentes.length > 10) sessao.presentes.shift(); }
     console.log('Fala enviada:', '[' + (it.evento ? 'cena ' + it.evento : it.tipo === 'presente' ? 'presente ' + (it.valor || 0) : it.vip ? 'comentário 👑' : it.tipo) + ']', it.nome, '|', resposta.slice(0, 60), '| voz:', qual, '| telas abertas:', io.engine.clientsCount);
-    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : '', presenteImg: it.tipo === 'presente' ? (it.giftImg || 'img/coracao.png') : null, resposta, audio, tipo: it.tipo, evento: it.evento || null, gift: it.tipo === 'presente' ? (it.gift || '') : undefined, prioridade: !!it.evento || it.tipo === 'operador' || it.tipo === 'destaque', resposta2, audio2, audio3, resposta3, audio4, turma: it.evento === 'bairro' ? sessao.turma : undefined , ...extra });
+    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : '', presenteImg: it.tipo === 'presente' ? (it.giftImg || 'img/coracao.png') : null, resposta, audio, tipo: it.tipo, evento: it.evento || null, gift: it.tipo === 'presente' ? (it.gift || '') : undefined, moedas: it.tipo === 'presente' ? (it.moedas || 1) : undefined, prioridade: !!it.evento || it.tipo === 'operador' || it.tipo === 'destaque', resposta2, audio2, audio3, resposta3, audio4, turma: it.evento === 'bairro' ? sessao.turma : undefined , ...extra });
   } catch (e) { console.log('Erro na fala:', e.message); }
   sessao.ocupado = false;
   processa();
@@ -1227,10 +1227,10 @@ async function conectar(usuario) {
     const top = total >= 30 && [...sessao.totalPorPessoa.values()].every(v => v <= total);
     console.log('  quantidade:', qtd, '| moedas cada:', moedas, '| tamanho:', tamanho, top ? '| maior presenteador' : '');
     // evento pelo valor TOTAL (12 rosas de uma vez = 12 moedas = patrão). Presentes soltos da mesma pessoa somam por 20 s
-    const evento = eventoPorNome(giftName);
+    const evento = jogoAtivo() ? null : eventoPorNome(giftName); // no modo jogo não tem cena: todo presente vira jornal
     if (evento) console.log('  evento no jogo:', evento);
-    if (ehRosa(giftName)) { if (gImg && /^rose$/i.test(giftName.trim())) { BAL.imgRosa = '/foto?u=' + encodeURIComponent(gImg); } somaBaloes(qtd, nome); }
-    enfileira({ tipo: 'presente', nome, arroba: d.user?.displayId || d.user?.uniqueId || '', foto: foto(d.user), texto: giftName + (qtd > 1 ? ' x' + qtd : ''), gift: giftName, giftImg: gImg ? '/foto?u=' + encodeURIComponent(gImg) : (IMG_EVENTO[evento] || ''), valor, valioso: valor >= 99, qtd, tamanho: evento ? 'pequeno' : tamanho, top, evento }, true);
+    if (ehRosa(giftName) && !jogoAtivo()) { if (gImg && /^rose$/i.test(giftName.trim())) { BAL.imgRosa = '/foto?u=' + encodeURIComponent(gImg); } somaBaloes(qtd, nome); }
+    enfileira({ tipo: 'presente', nome, arroba: d.user?.displayId || d.user?.uniqueId || '', foto: foto(d.user), texto: giftName + (qtd > 1 ? ' x' + qtd : ''), gift: giftName, moedas: moedas || 1, giftImg: gImg ? '/foto?u=' + encodeURIComponent(gImg) : (IMG_EVENTO[evento] || ''), valor, valioso: valor >= 99, qtd, tamanho: evento ? 'pequeno' : tamanho, top, evento }, true);
   });
   live.on(WebcastEvent.FOLLOW, (d) => {
     if (live !== esta || repetido(d, 'follow')) return;

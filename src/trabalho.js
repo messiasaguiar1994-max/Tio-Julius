@@ -35,9 +35,15 @@ export function criaTrabalho(C) {
     carregando: null, estado: 'livre', t: 0, chao: [], voos: [], fim: false,
     piloto: 0, boost: 0, prontoAnim: false,
   };
-  const metaDo = (n) => Math.min(40, 20 + (n - 1) * 5);
-  const metaEDo = (n) => Math.min(30, 15 + (n - 1) * 3); // entregas de moto
+  // ao todo: 1000 jornais pra carregar no caminhão e 1000 pra entregar de moto. Cada pacote que o tio leva = 5 jornais.
+  const PACOTE = 5;
+  const metaDo = () => 1000;
+  const metaEDo = () => 1000;
+  // quanto cada presente vale em jornais (por unidade): 1 moeda = 5, até 5 = 10, até 10 = 20, até 30 = 30, acima = 1 por moeda
+  const jornaisPorUnidade = (m) => m <= 1 ? 5 : m <= 5 ? 10 : m <= 10 ? 20 : m <= 30 ? 30 : Math.round(m);
+  const jornaisDoPresente = (f) => { const q = Math.max(1, Number(f.qtd) || 1); const m = Number(f.moedas) || Math.max(1, Math.round((Number(f.valor) || q) / q)); return jornaisPorUnidade(m) * q; };
   J.meta = metaDo(J.nivel); if (J.feitos >= J.meta) J.feitos = 0;
+  J.voando = 0; // jornais voando pro caminhão agora
   J.fase = salvoJ.fase === 'moto' ? 'moto' : 'jornal'; J.metaE = metaEDo(J.nivel); J.entregas = Math.min(J.metaE - 1, Math.max(0, salvoJ.entregas | 0));
   const guarda = () => { try { localStorage.setItem('tioTrabalho', JSON.stringify({ nivel: J.nivel, feitos: J.feitos, fase: J.fase, entregas: J.entregas })); } catch { } };
   let moto = null;
@@ -101,9 +107,9 @@ export function criaTrabalho(C) {
   const pilha = new THREE.InstancedMesh(geoPac, matPac, MAX_PILHA); pilha.position.copy(PILHA); scene.add(pilha);
   const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _qq = new THREE.Quaternion(), _e = new THREE.Euler();
   function slotPilha(i) { const camada = Math.floor(i / 4), k = i % 4; return _p.set((k % 2 ? .27 : -.27), .29 + camada * .27, (k < 2 ? -.2 : .2)); }
-  const restam = () => Math.max(0, J.meta - J.feitos - (J.carregando ? 1 : 0) - J.chao.length - J.voos.filter(v => v.paraCaminhao).length);
+  const restam = () => Math.max(0, J.meta - J.feitos - (J.carregando ? PACOTE : 0) - J.chao.length * PACOTE - J.voando);
   function desenhaPilha() {
-    const n = Math.min(MAX_PILHA, restam());
+    const n = Math.min(MAX_PILHA, Math.ceil(restam() / PACOTE));
     for (let i = 0; i < n; i++) { _e.set(0, ((i * 37) % 7 - 3) * .03, 0); _qq.setFromEuler(_e); _m.compose(slotPilha(i), _qq, _s); pilha.setMatrixAt(i, _m); }
     pilha.count = n; pilha.instanceMatrix.needsUpdate = true;
   }
@@ -127,7 +133,7 @@ export function criaTrabalho(C) {
   }
   function slotCarga(i) { const camada = Math.floor(i / 16), r = i % 16, fila = Math.floor(r / 4), col = r % 4; return _p.set(-.8 + col * .53, .78 + camada * .27, .95 - fila * .52); } // do fundo do baú pra porta
   function desenhaCarga() {
-    if (!carga) return; const n = Math.min(64, J.feitos);
+    if (!carga) return; const n = Math.min(64, Math.round(J.feitos / J.meta * 64));
     for (let i = 0; i < n; i++) { _e.set(0, ((i * 53) % 5 - 2) * .05, 0); _qq.setFromEuler(_e); _m.compose(slotCarga(i), _qq, _s); carga.setMatrixAt(i, _m); }
     carga.count = n; carga.instanceMatrix.needsUpdate = true;
   }
@@ -153,24 +159,7 @@ export function criaTrabalho(C) {
 
   // ---------------- tela: placar, avisos e "+1"
   const placa = document.getElementById('placa'), banner = document.getElementById('jogo-banner'), pops = document.getElementById('jogo-pops');
-  function placar() { try { legenda(); } catch { } if (placa) placa.innerHTML = J.fase === 'moto' ? `🛵 DIA ${J.nivel} · ENTREGAS <b>${J.entregas}/${J.metaE}</b>` : `📰 DIA ${J.nivel} <b>${J.feitos}/${J.meta}</b>`; }
-  // legenda dos presentes (estilo "Desejos dos espectadores"): mostra o que cada coisa faz no trabalho
-  const card = document.getElementById('cardapio');
-  let legGG = null, legChat = null, legRosa = null;
-  function legenda() {
-    if (!card) return;
-    if (!legGG) {
-      legRosa = card.querySelector('#cont-baloes') && card.querySelector('#cont-baloes').parentElement;
-      legGG = document.createElement('div'); legGG.className = 'item'; legGG.innerHTML = '<i class="ic">GG</i><span></span>';
-      legChat = document.createElement('div'); legChat.className = 'item'; legChat.innerHTML = '<i class="ic chat">💬</i><span></span>';
-      if (legRosa) legRosa.parentElement.after(legGG); else card.appendChild(legGG);
-      legGG.after(legChat);
-    }
-    const moto = J.fase === 'moto';
-    if (legRosa && legRosa.firstChild && legRosa.firstChild.nodeType === 3) legRosa.firstChild.nodeValue = moto ? '+1 entrega · costas' : '+1 pacote · costas';
-    legGG.querySelector('span').textContent = moto ? 'buraco ou cachorro' : 'tio tropeça';
-    legChat.querySelector('span').innerHTML = 'comente <b style="display:inline;font-size:inherit">"força"</b> = turbo';
-  }
+  function placar() { if (placa) placa.innerHTML = J.fase === 'moto' ? `🛵 ENTREGAS <b>${J.entregas}/${J.metaE}</b>` : `📰 CAMINHÃO <b>${J.feitos}/${J.meta}</b>`; }
   // tela preta rapidinha pra trocar de fase
   const fade = document.getElementById('jogo-fade');
   function escurece(fn) { if (!fade) return fn(); fade.classList.add('mostra'); setTimeout(() => { try { fn(); } finally { setTimeout(() => fade.classList.remove('mostra'), 250); } }, 550); }
@@ -252,13 +241,13 @@ export function criaTrabalho(C) {
   const clampX = (x) => Math.max(AX0, Math.min(AX1, x)), clampZ = (z) => Math.max(AZ0, Math.min(AZ1, z));
 
   // um pacote voa sozinho da pilha para o caminhão (ajuda do chat)
-  function pacoteVoando(atraso = 0, onChega) {
-    const o = novoPacote(); o.visible = false;
+  function pacoteVoando(atraso = 0, n = PACOTE) {
+    const o = novoPacote(); o.visible = false; J.voando += n;
     const de = PILHA.clone().add(_a.set((Math.random() - .5) * .5, 1.1, 0)), para = bocaMundo(new THREE.Vector3()).add(_a.set((Math.random() - .5) * .8, 0, -.5));
-    J.voos.push({ obj: o, de, para, t: -atraso, dur: 1.4, h: 4.5, gira: true, paraCaminhao: true, fim: (ob) => { tiraPacote(ob); chegouNoCaminhao(); if (onChega) onChega(); } });
+    J.voos.push({ obj: o, de, para, t: -atraso, dur: 1.4, h: 4.5, gira: true, fim: (ob) => { tiraPacote(ob); J.voando -= n; chegouNoCaminhao(n); } });
   }
-  function chegouNoCaminhao() {
-    J.feitos++; batida(); desenhaCarga(); placar(); guarda();
+  function chegouNoCaminhao(n = PACOTE) {
+    J.feitos = Math.min(J.meta, J.feitos + n); batida(); desenhaCarga(); placar(); guarda();
     if (J.feitos >= J.meta && !J.fim) fimDoDia();
   }
   // pacote sai do caminhão e volta pra pilha (o chat atrapalhou)
@@ -276,7 +265,7 @@ export function criaTrabalho(C) {
     setTimeout(() => {
       if (J.carregando) soltar();
       J.estado = 'comemora'; J.t = 0; anim('comemorando', .2, 1); somFanfarra();
-      aviso(`🎉 DIA ${J.nivel} CONCLUÍDO!<small>${J.meta} pacotes no caminhão</small>`, 6000);
+      aviso(`🎉 CAMINHÃO CHEIO!<small>${J.meta} jornais carregados</small>`, 6000);
     }, 600);
     // fecha as portas e o caminhão sai
     let t = 0; const portas = caminhao.userData.portas, z0 = caminhao.position.z;
@@ -294,7 +283,7 @@ export function criaTrabalho(C) {
       J.fase = 'moto'; J.entregas = 0; J.metaE = metaEDo(J.nivel); J.fim = false; J.estado = 'livre';
       caminhao.position.copy(CAMINHAO); caminhao.visible = true;
       moto.entra(); guarda(); placar();
-      setTimeout(() => aviso(`🛵 HORA DAS ENTREGAS!<small>meta: ${J.metaE} jornais nas caixas de correio</small>`, 4000), 600);
+      setTimeout(() => aviso(`🛵 HORA DAS ENTREGAS!<small>${J.metaE} jornais pela cidade</small>`, 4000), 600);
     });
   }
   // terminou as entregas: comemora na moto e começa o dia seguinte (carregar o caminhão de novo)
@@ -327,7 +316,7 @@ export function criaTrabalho(C) {
       t += dt; const k = Math.min(1, t / 6), e = 1 - Math.pow(1 - k, 3);
       if (k < .95 && (bip -= dt) <= 0) { bip = .55; somBip(); }
       caminhao.position.z = zIni + (CAMINHAO.z - zIni) * e; for (const r of caminhao.userData.rodas) r.rotation.x -= dt * (1 - e) * 10;
-      if (k >= 1) { aviso(`📰 DIA ${J.nivel}<small>meta: ${J.meta} pacotes</small>`, 3500); return false; }
+      if (k >= 1) { aviso(`📰 DIA ${J.nivel}<small>${J.meta} jornais pra carregar</small>`, 3500); return false; }
     });
   }
 
@@ -383,8 +372,8 @@ export function criaTrabalho(C) {
       if (J.t > 1.05) { J.estado = 'livre'; J.doChao = null; }
     } else if (J.estado === 'jogar') {
       if (J.t > .62 && J.carregando) {
-        const c = J.carregando; J.carregando = null; somJogar();
-        J.voos.push({ obj: c, de: c.position.clone(), para: bocaMundo(new THREE.Vector3()).add(_a.set((Math.random() - .5) * .6, 0, -.4)), t: 0, dur: .6, h: 1.2, gira: true, paraCaminhao: true, fim: (o) => { tiraPacote(o); chegouNoCaminhao(); } });
+        const c = J.carregando; J.carregando = null; somJogar(); J.voando += PACOTE;
+        J.voos.push({ obj: c, de: c.position.clone(), para: bocaMundo(new THREE.Vector3()).add(_a.set((Math.random() - .5) * .6, 0, -.4)), t: 0, dur: .6, h: 1.2, gira: true, fim: (o) => { tiraPacote(o); J.voando -= PACOTE; chegouNoCaminhao(PACOTE); pop('📰 +' + PACOTE, '#fde68a'); } });
       }
       if (J.t > 1.15) J.estado = 'livre';
     } else if (J.estado === 'pular') { if (J.t > .85) J.estado = 'livre'; }
@@ -417,22 +406,18 @@ export function criaTrabalho(C) {
   });
 
   // ---------------- presentes e chat
+  // presente: o tio agradece (a fala dele começa) e logo depois os jornais voam pro caminhão / pras caixas
   function presente(f) {
     if (!f || f.tipo !== 'presente') return;
-    if (J.fase === 'moto' && moto && moto.presente(f)) return;
-    if (f.evento) return; // as cenas (garça, patrão, touro, peruca, voo) continuam do jeito delas
-    const nome = (f.nome || '').slice(0, 16), g = String(f.gift || '');
-    if (/^gg$/i.test(g.trim())) { // atrapalha: um pacote sai do caminhão (ou ele tropeça)
-      if (J.carregando || Math.random() < .5) tropecar(nome); else pacoteVolta(nome);
-      return;
-    }
-    if (J.fim) return;
-    const n = Math.max(1, Math.min(restam(), Number(f.valor) || Number(f.qtd) || 1));
-    if (!restam()) return;
-    const vis = Math.min(n, 8); // no máximo 8 voando; o resto conta junto
-    let extra = n - vis;
-    for (let i = 0; i < vis; i++) pacoteVoando(i * .18, i === vis - 1 && extra > 0 ? () => { for (; extra > 0; extra--) chegouNoCaminhao(); } : null);
-    somPlim(); pop('📰 +' + n + ' ' + nome, '#fde68a');
+    const n = jornaisDoPresente(f);
+    setTimeout(() => {
+      if (J.fase === 'moto' && moto && moto.presente(f, n)) return;
+      if (f.evento || J.fim) return;
+      const m = Math.min(n, restam()); if (m <= 0) return;
+      const vis = Math.min(8, Math.ceil(m / PACOTE)); let resto = m;
+      for (let i = 0; i < vis; i++) { const parte = i === vis - 1 ? resto : Math.floor(m / vis); resto -= parte; pacoteVoando(i * .2, parte); }
+      somPlim(); pop('🎁 ' + (f.nome || '').slice(0, 16) + ' +' + m + ' 📰', '#fde68a');
+    }, 1600);
   }
   function torcida(d) {
     J.boost = performance.now() + 4500; pop('💪 ' + ((d && d.nome) || '').slice(0, 16), '#86efac');

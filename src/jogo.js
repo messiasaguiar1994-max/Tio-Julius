@@ -641,7 +641,6 @@ async function falarAudio(texto, audioUrl) {
 }
 const falasVistas = new Set(); // a mesma fala nunca toca duas vezes nesta tela
 export function receberFala(f) { if (f.id) { if (falasVistas.has(f.id)) return; falasVistas.add(f.id); if (falasVistas.size > 300) falasVistas.clear(); }
-  if (trabalho && f.tipo === 'presente') try { trabalho.presente(f); } catch (e) { relata('presente no jogo: ' + e.message); } // efeito na hora (a fala vem na vez dela)
   // presente passa na frente das falas que ainda não tocaram: na frente de presentes mais baratos;
   // e se for grande (5 moedas ou mais, ou com evento), na frente também dos comentários — no máximo a fala que já está tocando vem antes
   // cena fura a fila de tudo (no máximo termina a fala que já está tocando); o resto segue a ordem que o servidor mandou
@@ -679,6 +678,7 @@ async function tocarProxima() {
   tio.falando = true; camForce = tio.estado === 'acao' ? null : 'frente';
   somDaFala = temVoz || !!f.forcaSom;
   aplaudindo = f.tipo === 'presente';
+  if (trabalho && f.tipo === 'presente') try { trabalho.presente(f); } catch (e) { relata('presente no jogo: ' + e.message); } // o tio agradece e logo depois os jornais voam
   if (f.turma) sincronizaTurma(f.turma);
   try {
     if (f.evento === 'garca') { balao.style.display = 'none'; const L = f.garcaLugares || [], n = Math.max(1, Math.min(3, L.length || f.qtd || 1)); for (let i = 0; i < n; i++) await eventoGarca(i, L[i]); acao('bravo'); balao.style.display = 'block'; bw = 0; await espera(.3); }
@@ -1554,6 +1554,7 @@ function atualizaContador(n) {
 const _ancora = new THREE.Vector3(), _ancAnt = new THREE.Vector3(), _velA = new THREE.Vector3(), _fw = new THREE.Vector3(), _esq = new THREE.Vector3(), _alvo = new THREE.Vector3(), _bx = new THREE.Vector3(), _mB = new THREE.Matrix4(), _qB = new THREE.Quaternion(), _sB = new THREE.Vector3(), _eB = new THREE.Euler();
 let _temAnt = false;
 function atualizaBaloes(dt) {
+  if (CFG.jogo) { if (bal.malha) bal.malha.visible = false; if (bal.linhas) bal.linhas.visible = false; return; } // no modo jogo não tem balão nas costas
   const n = bal.lista.length;
   const vis = n > 0 && tio.obj && tio.obj.visible && (bal.voo || tio.estado !== 'evento');
   bal.malha.visible = vis; bal.linhas.visible = vis;
@@ -2523,3 +2524,4 @@ if (CFG.auto) { const u = (qs.get('user') || '').replace(/^@/, ''); const teste 
 window.__careca = () => sujaCareca();
 window.__baloes = (n) => mostraBaloes(n, true);
 window.__tempoJogo = () => { let t = 0; anima((dt) => { t += dt; window.__tj = t; }); };
+window.__receberFala = (f) => receberFala(f);
