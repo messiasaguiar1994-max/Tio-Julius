@@ -678,7 +678,7 @@ async function tocarProxima() {
   tio.falando = true; camForce = tio.estado === 'acao' ? null : 'frente';
   somDaFala = temVoz || !!f.forcaSom;
   aplaudindo = f.tipo === 'presente';
-  if (trabalho && f.tipo === 'presente') try { trabalho.presente(f); } catch (e) { relata('presente no jogo: ' + e.message); } // o tio agradece e logo depois os jornais voam
+  if (trabalho && f.tipo === 'presente' && !f.jornaisJa) try { trabalho.presente(f); } catch (e) { relata('presente no jogo: ' + e.message); } // o tio agradece e logo depois os jornais voam
   if (f.turma) sincronizaTurma(f.turma);
   try {
     if (f.evento === 'garca') { balao.style.display = 'none'; const L = f.garcaLugares || [], n = Math.max(1, Math.min(3, L.length || f.qtd || 1)); for (let i = 0; i < n; i++) await eventoGarca(i, L[i]); acao('bravo'); balao.style.display = 'block'; bw = 0; await espera(.3); }
@@ -1948,7 +1948,7 @@ setInterval(() => {
   const deveTocar = pronto && temVoz; // toca também no teste (só na tela que tem a voz)
   if (deveTocar && !trilha.tocando) trilhaToca();
   if (!trilha.el) return;
-  const alvo = !deveTocar || divaAtiva || tio.musicaCena ? 0 : tio.falando ? trilhaVol * .4 : trilhaVol; // a fala do tio é o mais importante
+  const alvo = !deveTocar || divaAtiva || tio.musicaCena ? 0 : (tio.falando || window.__gritando > performance.now()) ? trilhaVol * (CFG.jogo ? .2 : .4) : trilhaVol; // a fala do tio é o mais importante (no jogo a música abaixa mais)
   trilha.vol += (alvo - trilha.vol) * .25; trilha.el.volume = Math.max(0, Math.min(1, trilha.vol));
   // músicas das cenas: patrão (continua de onde parou a cada Dino) e tensão (touro, sempre do começo)
   if (tio.musicaCena && tio.estado !== 'evento') { if ((trilha.foraCena = (trilha.foraCena || 0) + 1) > 30) { tio.musicaCena = null; trilha.foraCena = 0; } } else trilha.foraCena = 0; // segurança: cena acabou e a música ficou
@@ -2491,6 +2491,7 @@ export function iniciar(cfg) {
   sock.on('connect', () => { sock.emit('iniciar', { usuario: CFG.usuario, voz: CFG.voz, teste: CFG.modoTeste, testeAuto: qs.get('testeauto') === '1', jogo: CFG.jogo }); });
   sock.on('jogoCtrl', (d) => { if (trabalho) trabalho.controleRemoto(d); });
   sock.on('torcida', (d) => { if (trabalho) trabalho.torcida(d); });
+  sock.on('jogoPresente', (f) => { if (trabalho) try { trabalho.presente(f); } catch (e) { relata('presente no jogo: ' + e.message); } }); // jornais voam na hora
   if (CFG.jogo) setInterval(() => { if (trabalho && sock.connected) { const J = trabalho.estado; sock.emit('jogoEstado', { fase: J.fase, nivel: J.nivel, feitos: J.feitos, meta: J.meta, entregas: J.entregas, metaE: J.metaE, carregando: !!J.carregando, piloto: !!J.piloto }); } }, 5000);
   sock.on('status', (s) => setStatus(s.texto, s.ok));
   sock.on('fala', (f) => { f.onDone = () => sock.emit('tocou', f.id); receberFala(f); });
@@ -2532,5 +2533,5 @@ let gritoAte = 0;
 function gritoJogo(tipo) {
   if (!temVoz || tio.falando || performance.now() < gritoAte || !window.__sock) return;
   gritoAte = performance.now() + 4000;
-  window.__sock.emit('jogoGrito', tipo, (r) => { if (r && r.url && !tio.falando) { const a = new Audio(r.url); a.volume = 1; a.play().catch(() => { }); } });
+  window.__sock.emit('jogoGrito', tipo, (r) => { if (r && r.url && !tio.falando) { const a = new Audio(r.url); a.volume = 1; window.__gritando = performance.now() + 2500; a.onplaying = () => { window.__gritando = performance.now() + Math.max(1500, (a.duration || 2) * 1000 + 300); }; a.play().catch(() => { }); } });
 }

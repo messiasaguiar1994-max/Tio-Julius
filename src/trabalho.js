@@ -440,7 +440,7 @@ export function criaTrabalho(C) {
       const vis = Math.min(8, Math.ceil(m / PACOTE)); let resto = m;
       for (let i = 0; i < vis; i++) { const parte = i === vis - 1 ? resto : Math.floor(m / vis); resto -= parte; pacoteVoando(i * .2, parte); }
       somPlim(); pop('🎁 ' + (f.nome || '').slice(0, 16) + ' +' + m + ' 📰', '#fde68a');
-    }, 1600);
+    }, 250);
   }
   function torcida(d) {
     J.boost = performance.now() + 4500; pop('💪 ' + ((d && d.nome) || '').slice(0, 16), '#86efac');

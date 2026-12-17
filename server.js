@@ -371,6 +371,52 @@ const MONOLOGOS_MOTO = [
   'Cada casa que recebe o jornal é uma moedinha a mais no fim do mês. Moedinha, eu disse. Não sonha alto.',
 ];
 let baralhoJogo = [];
+// modo jogo: o agradecimento é pela ajuda com os jornais (os jornais já voaram na hora do presente)
+const AGRADECE_JORNAL = [
+  (n) => `Muito obrigado pela força, ${n}! Já aliviou minhas costas, você é demais!`,
+  (n) => `${n}, valeu! Esses pacotes aí me pouparam umas três viagens!`,
+  (n) => `Obrigado, ${n}! Com essa ajuda eu chego em casa antes do jantar... que é pão com ovo, mas é jantar.`,
+  (n) => `${n}, você salvou minha coluna hoje! Obrigado mesmo!`,
+  (n) => `Valeu, ${n}! O caminhão encheu um pouquinho e eu nem suei. Suei, mas menos.`,
+  (n) => `${n}, obrigado! Se todo mundo carregasse assim, eu tirava até um cochilo de cinco minutos.`,
+  (n) => `Muito obrigado, ${n}! Minhas pernas mandaram um abraço pra você.`,
+  (n) => `${n}, você é dos meus! Ajuda sem eu nem precisar pedir. Obrigado!`,
+  (n) => `Obrigado, ${n}! Esses jornais aí eu ia carregar um por um, pra não gastar o braço de uma vez.`,
+  (n) => `${n}, valeu pela mão! O patrão nem vai perceber que eu tive ajuda.`,
+  (n) => `Ô ${n}, obrigado! Agora sobrou fôlego até pra reclamar do calor.`,
+  (n) => `${n}, muito obrigado! Isso aí foi melhor que joelheira.`,
+  (n) => `Valeu, ${n}! Minha lombar agradece de joelhos... quer dizer, de pé, que ajoelhar dói.`,
+  (n) => `Obrigado pela força, ${n}! Esse caminhão não vai se encher sozinho, mas com você ajuda bastante.`,
+  (n) => `${n}, você é um anjo! Um anjo que carrega jornal. Obrigado!`,
+  (n) => `Muito obrigado, ${n}! Tá vendo? Trabalho em equipe: você ajuda e eu fico com o salário.`,
+  (n) => `${n}, valeu! Hoje eu durmo sem compressa de água morna nas costas.`,
+  (n) => `Obrigado, ${n}! Cada pacote desses é um passo a menos que o meu sapato gasta.`,
+  (n) => `${n}, muito obrigado! Assim eu economizo a sola do sapato, que já tá fininha.`,
+  (n) => `Valeu demais, ${n}! Você carregou e eu nem precisei fingir que tava cansado.`,
+  (n) => `${n}, obrigado pela ajuda! Quando eu ficar rico, eu te pago um cafezinho. Fraco, mas pago.`,
+  (n) => `Obrigado, ${n}! Esse reforço chegou na hora certa, meu braço já tava pedindo arrego.`,
+  (n) => `${n}, você é demais! Já dá pra ver o fundo do caminhão sumindo.`,
+  (n) => `Muito obrigado, ${n}! O caminhão agradece e as minhas costas mais ainda.`,
+];
+const AGRADECE_JORNAL_GRANDE = [
+  (n) => `${n}! Olha a quantidade de jornal que você mandou! Minhas costas vão te mandar cartão de Natal!`,
+  (n) => `Meu Deus, ${n}! Isso é jornal que não acaba mais! Muito obrigado, você é demais!`,
+  (n) => `${n}, você carregou mais que eu o dia inteiro! Obrigado, de coração!`,
+  (n) => `Ô ${n}, com essa ajuda o caminhão quase fecha a porta sozinho! Muito obrigado!`,
+  (n) => `${n}! Eu vou contar pro bairro inteiro que você carregou esse monte de jornal comigo. Obrigado!`,
+];
+const AGRADECE_ENTREGA = [
+  (n) => `Valeu, ${n}! Menos umas caixas de correio pra eu rodar a cidade!`,
+  (n) => `${n}, obrigado! Esse jornal aí chegou mais rápido que eu de mobilete.`,
+  (n) => `Muito obrigado, ${n}! Economizei gasolina nessa entrega.`,
+  (n) => `${n}, você é demais! Entregou sem nem levar mordida de cachorro.`,
+  (n) => `Obrigado pela força, ${n}! A mobilete agradece, ela já tá no limite.`,
+  (n) => `${n}, valeu! Assim eu termino as entregas antes de acabar a gasolina.`,
+  (n) => `Ô ${n}, obrigado! Uma entrega a menos é uma ladeira a menos.`,
+  (n) => `${n}, muito obrigado! O leitor recebeu o jornal e eu nem saí do lugar.`,
+  (n) => `Valeu, ${n}! Isso aí me poupou uma volta no quarteirão inteiro.`,
+  (n) => `Obrigado, ${n}! Com essa ajuda eu chego em casa antes do jornal virar notícia velha.`,
+];
 const RECLAMA_CAO = [
   (n) => `${n}, você soltou cachorro atrás de mim?! Eu tô trabalhando!`,
   (n) => `${n}! Pra que cachorro? Eu não tenho nem ração pra mim!`,
@@ -1039,13 +1085,14 @@ async function processa() {
     }
     // modo jogo, fase da moto: rosa solta cachorro atrás do tio — ele reclama com quem mandou (em vez de agradecer)
     if (it.tipo === 'presente' && jogoAtivo() && sessao.jogo.fase === 'moto' && ehRosa(it.gift || '')) it.reclamaCao = true;
-    if (it.tipo === 'presente' && !it.evento && Date.now() - sessao.ultimaHistoria > INTERVALO_HISTORIA
+    if (it.tipo === 'presente' && jogoAtivo() && !it.reclamaCao) it.agradeceJornal = true;
+    if (it.tipo === 'presente' && !it.agradeceJornal && !it.reclamaCao && !it.evento && Date.now() - sessao.ultimaHistoria > INTERVALO_HISTORIA
       && !sessao.fila.some(i => i.tipo === 'presente') && Math.random() < CHANCE_HISTORIA) {
       it.historia = Math.random() < 0.25 ? 'improviso' : proximaHistoria();
       sessao.ultimaHistoria = Date.now();
       console.log('História no presente:', it.historia === 'improviso' ? 'improvisada' : it.historia.n + ' - ' + it.historia.titulo);
     }
-    if (it.tipo === 'presente' && !it.historia && !it.evento) {
+    if (it.tipo === 'presente' && !it.historia && !it.evento && !it.agradeceJornal && !it.reclamaCao) {
       sessao.presentesDesdePinqui++;
       if (sessao.presentesDesdePinqui >= 4 && Math.random() < 0.25) { it.pinqui = sorteia(PINQUI_PRESENTE); sessao.presentesDesdePinqui = 0; console.log('Presente com Pinqui'); }
     }
@@ -1062,7 +1109,7 @@ async function processa() {
       if (chave) it.acao = chave[0]; else it.podeAcao = true;
     }
     if (jogoAtivo()) { it.acao = null; it.podeAcao = false; it.danca = false; }
-    let resposta = (it.reclamaCao ? daPilha('cao', RECLAMA_CAO)(limpaNome(it.nome), it.qtd || 1) : it.pedidoSalve ? recusaSalve(it.nome) : (it.frase && !it.historia) ? montaAgradece(it) : await respostaIA(it.nome, it.texto, it.tipo, it)).replace(/\s+/g, ' ');
+    let resposta = (it.reclamaCao ? daPilha('cao', RECLAMA_CAO)(limpaNome(it.nome), it.qtd || 1) : it.agradeceJornal ? (sessao.jogo.fase === 'moto' ? daPilha('entrega', AGRADECE_ENTREGA) : (it.valor || 0) >= 30 ? daPilha('jornalG', AGRADECE_JORNAL_GRANDE) : daPilha('jornal', AGRADECE_JORNAL))(limpaNome(it.nome)) : it.pedidoSalve ? recusaSalve(it.nome) : (it.frase && !it.historia) ? montaAgradece(it) : await respostaIA(it.nome, it.texto, it.tipo, it)).replace(/\s+/g, ' ');
     if (it.tipo === 'presente') resposta = semNomeDePresente(resposta, it.texto);
     resposta = resposta.replace(/(feito|como|igual a?(um)?|que nem)\s+(um\s+)?escravos?/gi, 'pesado').replace(/escrav\w*/gi, 'trabalhador');
     if (it.evento === 'bairro') { const n1 = limpaNome(it.nome); if (!new RegExp(n1.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(resposta)) resposta = n1 + ', ' + resposta.replace(/^\s*[A-ZÀ-Ú][\wÀ-ú]*,\s*/, ''); }
@@ -1115,7 +1162,7 @@ async function processa() {
     if (it.historia) { sessao.historiasContadas.push(resposta.slice(0, 140)); if (sessao.historiasContadas.length > 6) sessao.historiasContadas.shift(); }
     if (it.tipo === 'presente') { sessao.presentes.push(semNomes(resposta)); if (sessao.presentes.length > 10) sessao.presentes.shift(); }
     console.log('Fala enviada:', '[' + (it.evento ? 'cena ' + it.evento : it.tipo === 'presente' ? 'presente ' + (it.valor || 0) : it.vip ? 'comentário 👑' : it.tipo) + ']', it.nome, '|', resposta.slice(0, 60), '| voz:', qual, '| telas abertas:', io.engine.clientsCount);
-    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : '', presenteImg: it.tipo === 'presente' ? (it.giftImg || 'img/coracao.png') : null, resposta, audio, tipo: it.tipo, evento: it.evento || null, gift: it.tipo === 'presente' ? (it.gift || '') : undefined, moedas: it.tipo === 'presente' ? (it.moedas || 1) : undefined, prioridade: !!it.evento || it.tipo === 'operador' || it.tipo === 'destaque', resposta2, audio2, audio3, resposta3, audio4, turma: it.evento === 'bairro' ? sessao.turma : undefined , ...extra });
+    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : '', presenteImg: it.tipo === 'presente' ? (it.giftImg || 'img/coracao.png') : null, resposta, audio, tipo: it.tipo, evento: it.evento || null, gift: it.tipo === 'presente' ? (it.gift || '') : undefined, moedas: it.tipo === 'presente' ? (it.moedas || 1) : undefined, jornaisJa: !!it.jornaisJa, prioridade: !!it.evento || it.tipo === 'operador' || it.tipo === 'destaque', resposta2, audio2, audio3, resposta3, audio4, turma: it.evento === 'bairro' ? sessao.turma : undefined , ...extra });
   } catch (e) { console.log('Erro na fala:', e.message); }
   sessao.ocupado = false;
   processa();
@@ -1250,7 +1297,9 @@ async function conectar(usuario) {
     const evento = jogoAtivo() ? null : eventoPorNome(giftName); // no modo jogo não tem cena: todo presente vira jornal
     if (evento) console.log('  evento no jogo:', evento);
     if (ehRosa(giftName) && !jogoAtivo()) { if (gImg && /^rose$/i.test(giftName.trim())) { BAL.imgRosa = '/foto?u=' + encodeURIComponent(gImg); } somaBaloes(qtd, nome); }
-    enfileira({ tipo: 'presente', nome, arroba: d.user?.displayId || d.user?.uniqueId || '', foto: foto(d.user), texto: giftName + (qtd > 1 ? ' x' + qtd : ''), gift: giftName, moedas: moedas || 1, giftImg: gImg ? '/foto?u=' + encodeURIComponent(gImg) : (IMG_EVENTO[evento] || ''), valor, valioso: valor >= 99, qtd, tamanho: evento ? 'pequeno' : tamanho, top, evento }, true);
+    const jaJogo = jogoAtivo(); // no modo jogo os jornais (ou cachorros) vão pra tela na hora; o agradecimento vem na vez dele
+    if (jaJogo) io.emit('jogoPresente', { tipo: 'presente', nome: limpaNome(nome), gift: giftName, moedas: moedas || 1, qtd });
+    enfileira({ tipo: 'presente', nome, arroba: d.user?.displayId || d.user?.uniqueId || '', foto: foto(d.user), texto: giftName + (qtd > 1 ? ' x' + qtd : ''), gift: giftName, moedas: moedas || 1, giftImg: gImg ? '/foto?u=' + encodeURIComponent(gImg) : (IMG_EVENTO[evento] || ''), valor, valioso: valor >= 99, qtd, tamanho: evento ? 'pequeno' : tamanho, top, evento, jornaisJa: jaJogo }, true);
   });
   live.on(WebcastEvent.FOLLOW, (d) => {
     if (live !== esta || repetido(d, 'follow')) return;
@@ -1325,7 +1374,7 @@ io.on('connection', (s) => {
       s.emit('status', { texto: 'Modo teste (versão 06/12 15h25): clique uma vez na tela e depois nos botões', ok: true });
     } else if (teste) {
       clearInterval(testeTimer);
-      const tick = () => { const [n, t] = TESTE[testeK++ % TESTE.length]; enfileira(itemComentario(n, '', t)); if (testeK % 3 === 0) io.emit('seguiu', { nome: n, foto: '' }); if (testeK % 3 === 0) { const ev = [null, 'garca', 'patrao', 'touro'][(testeK / 3) % 4]; enfileira({ tipo: 'presente', nome: n, foto: '', texto: ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : ev === 'touro' ? 'Capybara' : 'Rose', qtd: 1, tamanho: 'pequeno', evento: ev }, true); } };
+      const tick = () => { const [n, t] = TESTE[testeK++ % TESTE.length]; enfileira(itemComentario(n, '', t)); if (testeK % 3 === 0) io.emit('seguiu', { nome: n, foto: '' }); if (testeK % 3 === 0) { const ev = [null, 'garca', 'patrao', 'touro'][(testeK / 3) % 4]; const gn = ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : ev === 'touro' ? 'Capybara' : 'Rose'; const jj = jogoAtivo(); if (jj) io.emit('jogoPresente', { tipo: 'presente', nome: limpaNome(n), gift: gn, moedas: 1, qtd: 1 }); enfileira({ tipo: 'presente', nome: n, foto: '', texto: gn, gift: gn, moedas: 1, qtd: 1, tamanho: 'pequeno', evento: jj ? null : ev, jornaisJa: jj }, true); } };
       setTimeout(tick, 2000); testeTimer = setInterval(tick, 15000);
     } else if (usuario) conectar(usuario.replace(/^@/, '').trim());
   });

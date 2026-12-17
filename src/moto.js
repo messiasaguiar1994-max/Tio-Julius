@@ -128,11 +128,13 @@ export function criaMoto(C, T) {
     pop('🐕 ' + (quem ? quem : 'au au!'), '#fcd34d');
     return true;
   }
+  // quando o tio fala (ou grita), motor e latidos abaixam pra voz ficar bem por cima
+  const baixa = () => (tio.falando || window.__gritando > performance.now()) ? .3 : 1;
   function latido() {
     const a = ctxSom(); if (!a) return; const t0 = a.currentTime;
     for (let k = 0; k < 2; k++) { const o = a.createOscillator(), g = a.createGain(), f = a.createBiquadFilter(); o.type = 'sawtooth'; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 2;
       o.frequency.setValueAtTime(520, t0 + k * .18); o.frequency.exponentialRampToValueAtTime(300, t0 + k * .18 + .1);
-      g.gain.setValueAtTime(0, t0 + k * .18); g.gain.linearRampToValueAtTime(.42, t0 + k * .18 + .01); g.gain.exponentialRampToValueAtTime(.001, t0 + k * .18 + .12);
+      g.gain.setValueAtTime(0, t0 + k * .18); g.gain.linearRampToValueAtTime(.42 * baixa(), t0 + k * .18 + .01); g.gain.exponentialRampToValueAtTime(.001, t0 + k * .18 + .12);
       o.connect(f); f.connect(g); g.connect(saida()); o.start(t0 + k * .18); o.stop(t0 + k * .18 + .14); }
   }
 
@@ -150,7 +152,7 @@ export function criaMoto(C, T) {
     if (!motor) return; const a = motor.a, k = Math.abs(M.v) / VMAX;
     motor.o.frequency.setTargetAtTime(48 + k * 70, a.currentTime, .08);
     motor.lfo.frequency.setTargetAtTime(7 + k * 14, a.currentTime, .08);
-    motor.vol.gain.setTargetAtTime(M.estado === 'anda' ? .045 + Math.abs(k) * .035 : 0, a.currentTime, .1);
+    motor.vol.gain.setTargetAtTime(M.estado === 'anda' ? (.045 + Math.abs(k) * .035) * baixa() : 0, a.currentTime, .1);
   }
   function somVidro() {
     ruido(.5, 6000, 3000, .45, .6);
