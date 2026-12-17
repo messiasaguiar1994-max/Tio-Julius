@@ -2365,6 +2365,7 @@ function loop() {
     tio.boca.uni.uAbre.value = tio.bocaK * .033;
   }
   renderer.render(scene, camera);
+  if (trabalho) trabalho.depoisRender(renderer); // modo jogo: bolinha com o tio de frente na moto
   posicionaBalao();
   // resolução automática: se o PC não aguentar 50 fps, desenha em resolução menor
   perf.n++; perf.t += dt;

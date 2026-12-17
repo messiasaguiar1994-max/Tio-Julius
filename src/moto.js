@@ -154,7 +154,7 @@ export function criaMoto(C, T) {
 
   // ---------------- braços no guidão (IK de dois ossos)
   const os = {};
-  const QUERO = ['Hips', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand'];
+  const QUERO = ['Head', 'Hips', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand'];
   tio.obj.traverse(o => { if (!o.isBone) return; const n = o.name.replace(/^mixamorig:?/, ''); if (QUERO.includes(n) && !os[n]) os[n] = o; });
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
   function mira(osso, filho, alvo) { // gira o osso pra o filho apontar pro alvo
@@ -427,8 +427,18 @@ export function criaMoto(C, T) {
           const tras = sh.clone().addScaledVector(dr, .25).add(new THREE.Vector3(0, .45, 0)).addScaledVector(f, -.25);
           if (k < .14) alvo.lerp(tras, k / .14); else if (k < .32) alvo.copy(tras).lerp(fora, (k - .14) / .18); else alvo.copy(fora).lerp(alvo, Math.min(1, (k - .32) / .3));
         }
+        // conversando com o chat: a mão direita sai do guidão e gesticula (só quando ele está falando)
+        if (lado === 'Right' && !M.joga && tio.falando && M.estado === 'anda') {
+          const k = M.fala = Math.min(1, (M.fala || 0) + dt * 4), sh = os.RightArm ? os.RightArm.getWorldPosition(new THREE.Vector3()) : alvo;
+          const f = frente(), dr = new THREE.Vector3(f.z, 0, -f.x), tt = M.t;
+          const gesto = sh.clone().addScaledVector(f, .34 + .06 * Math.sin(tt * 3.7)).addScaledVector(dr, .2 + .07 * Math.sin(tt * 2.9)).add(new THREE.Vector3(0, -.12 + .13 * Math.abs(Math.sin(tt * 4.6)), 0));
+          alvo.lerp(gesto, k);
+        } else if (lado === 'Right') M.fala = Math.max(0, (M.fala || 0) - dt * 4);
         const polo = moto.localToWorld(new THREE.Vector3(i === 0 ? -.7 : .7, .5, -.3));
         braco(lado, alvo, polo);
+      }
+      if (tio.falando && os.Head && M.estado === 'anda') { // balança a cabeça enquanto fala
+        const tt = M.t; _q1.setFromEuler(new THREE.Euler(.1 * Math.sin(tt * 5.3), .16 * Math.sin(tt * 2.2), .05 * Math.sin(tt * 3.1))); os.Head.quaternion.multiply(_q1); os.Head.updateMatrixWorld(true);
       }
       if (M.joga && (M.joga.t += dt) > .7) M.joga = null;
     } else if (M.estado === 'queda' && tio.estado === 'andar') {
@@ -499,6 +509,31 @@ export function criaMoto(C, T) {
     else if (viuEvento && tio.estado === 'andar') { viuEvento = false; M.esperaCena = false; M.t = 0; }
   }, 300);
 
+  // ---------------- bolinha com o tio de frente (pra quem chega na live ver a cara dele e como ele reage)
+  const rtPip = new THREE.WebGLRenderTarget(320, 320);
+  const camPip = new THREE.PerspectiveCamera(30, 1, .1, 300);
+  const hud = new THREE.Scene(), camHud = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1);
+  const disco = new THREE.Mesh(new THREE.CircleGeometry(.5, 48), new THREE.MeshBasicMaterial({ map: rtPip.texture, toneMapped: false }));
+  const anel = new THREE.Mesh(new THREE.RingGeometry(.5, .545, 48), new THREE.MeshBasicMaterial({ color: 0xffd23f, toneMapped: false }));
+  anel.position.z = .1; hud.add(disco, anel);
+  const nomePip = document.getElementById('pip-nome');
+  let pipVez = 0; const _tam = new THREE.Vector2();
+  function pip(renderer) {
+    const on = M.ativo && !M.desceu && tio.estado === 'andar';
+    if (nomePip) nomePip.style.display = on ? 'block' : 'none';
+    if (!on) return;
+    renderer.getSize(_tam); const w = _tam.x, h = _tam.y, D = w * .3;
+    camHud.right = w; camHud.top = h; camHud.updateProjectionMatrix();
+    const cx = w * .03 + D / 2, cy = h - w * .42 - D / 2;
+    disco.scale.set(D, D, 1); disco.position.set(cx, cy, 0); anel.scale.set(D, D, 1); anel.position.set(cx, cy, .1);
+    if ((pipVez = (pipVez + 1) % 2) === 0 && tio.cabeca) { // a câmera da bolinha desenha um quadro sim, outro não (mais leve)
+      const c = tio.cabeca.getWorldPosition(_d), f = frente();
+      camPip.position.set(c.x + f.x * 1.3 - f.z * .18, c.y + .02, c.z + f.z * 1.3 + f.x * .18); camPip.lookAt(c.x, c.y - .1, c.z);
+      renderer.setRenderTarget(rtPip); renderer.render(scene, camPip); renderer.setRenderTarget(null);
+    }
+    const ac = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(hud, camHud); renderer.autoClear = ac;
+  }
+
   // câmera atrás da moto (estilo GTA)
   function camera(cp, cl) {
     const f = frente();
@@ -510,5 +545,5 @@ export function criaMoto(C, T) {
     return [cp, cl];
   }
 
-  return { M, entra, sai, mover, camera, presente, soltaCachorro, jogaJornal: () => jogaJornal(null, false), POR_CAIXA };
+  return { M, pip, entra, sai, mover, camera, presente, soltaCachorro, jogaJornal: () => jogaJornal(null, false), POR_CAIXA };
 }

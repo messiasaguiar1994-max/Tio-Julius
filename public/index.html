@@ -28,6 +28,8 @@
   /* placa do bairro */
   #converse { display: none; position: absolute; top: calc(var(--u) * 10.2); left: 50%; transform: translateX(-50%); z-index: 2; white-space: nowrap; color: #fff; font: 900 calc(var(--u) * 2.9) 'Arial Black', Arial, sans-serif; letter-spacing: .5px; background: rgba(0,0,0,.45); border-radius: 99px; padding: calc(var(--u) * .55) calc(var(--u) * 2.4); text-shadow: 0 1px 2px #000; animation: converse 2.4s ease-in-out infinite; }
   .modo-jogo #converse { display: block; }
+  #pip-nome { display: none; position: absolute; left: calc(var(--u) * 3); width: calc(var(--u) * 30); top: calc(var(--u) * 71.2); z-index: 3; text-align: center; color: #3b1d00; font: 900 calc(var(--u) * 2.6) 'Arial Black', Arial, sans-serif; }
+  #pip-nome { background: #ffd23f; border-radius: 99px; padding: calc(var(--u) * .3) 0; box-shadow: 0 2px 4px rgba(0,0,0,.45); }
   /* no modo jogo o placar e o aviso descem: o alto da tela fica coberto pelos botões do próprio TikTok no celular */
   .modo-jogo #placa { top: calc(var(--u) * 25); }
   .modo-jogo #converse { top: calc(var(--u) * 32.6); }
@@ -112,7 +114,7 @@
 <div id="grao"></div>
 <div id="placa">BAIRRO DO TIO JULIUS</div><div id="converse">💬 CONVERSE COM ELE</div>
 <div id="recado"><b>📢 Recado do dono da live</b><span id="recado-txt"></span></div><div id="cardapio"><div class="item"><img src="img/coracao.png" alt=""><span>garça</span></div><div class="item"><img src="img/dino.png" alt=""><span>patrão</span></div><div class="item"><img src="img/caracol.png" alt=""><span>peruca e vestido</span></div><div class="item"><img src="img/capivara.png" alt=""><span>touro raivoso</span></div><div class="item"><img src="img/rosa.png" alt=""><span>costas<em id="cont-baloes">🎈 0/50</em><i class="linha-barra"><i class="barra"><i id="barra-baloes"></i></i><i class="voo">(voo)</i></i></span></div></div>
-<div id="jogo-banner"></div><div id="jogo-fade"></div><div id="jogo-pops"></div>
+<div id="pip-nome">TIO JULIUS</div><div id="jogo-banner"></div><div id="jogo-fade"></div><div id="jogo-pops"></div>
 <div id="balao"><div class="b-topo"><img id="b-foto" alt=""><span id="b-nome"></span></div><div id="b-perg"></div><div id="b-resp"></div></div>
 <div id="seguiu"><img alt=""><div><span></span><small>agora é vizinho do bairro ⭐</small></div></div>
 
