@@ -74,8 +74,8 @@
   }
   setInterval(botaoPiloto, 15000);
   // teclas: manda quando aperta e quando solta; enquanto segura, repete de vez em quando (se a conexão piscar, o jogo solta sozinho)
-  const seg = { w: 0, a: 0, s: 0, d: 0 };
-  const manda = (k, v) => { if (!entrou || seg[k] === v) return; seg[k] = v; sock.emit('jogoCtrl', { k, v }); $('b' + k.toUpperCase()).classList.toggle('on', !!v); };
+  const seg = { w: 0, a: 0, s: 0, d: 0, shift: 0 };
+  const manda = (k, v) => { if (!entrou || seg[k] === v) return; seg[k] = v; sock.emit('jogoCtrl', { k, v }); const el = $('b' + k.toUpperCase()); if (el) el.classList.toggle('on', !!v); };
   setInterval(() => { if (entrou) for (const k in seg) if (seg[k]) sock.emit('jogoCtrl', { k, v: 1 }); }, 1000);
   const acao = () => { if (!entrou) return; sock.emit('jogoCtrl', { acao: 1 }); if (navigator.vibrate) navigator.vibrate(20); $('bEsp').classList.add('on'); setTimeout(() => $('bEsp').classList.remove('on'), 120); };
   for (const k of ['w', 'a', 's', 'd']) {
@@ -91,7 +91,7 @@
   $('bJornal').onclick = () => { if (entrou) sock.emit('jogoCtrl', { fase: 'jornal' }); };
   $('bMoto').onclick = () => { if (entrou) sock.emit('jogoCtrl', { fase: 'moto' }); };
   $('bPiloto').onclick = () => { if (!entrou) return; sock.emit('jogoCtrl', { piloto: !pilotoOn }); };
-  const MAPA = { w: 'w', arrowup: 'w', a: 'a', arrowleft: 'a', s: 's', arrowdown: 's', d: 'd', arrowright: 'd' };
+  const MAPA = { w: 'w', arrowup: 'w', a: 'a', arrowleft: 'a', s: 's', arrowdown: 's', d: 'd', arrowright: 'd', shift: 'shift' };
   addEventListener('keydown', (e) => { if (e.target && e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase(); if (MAPA[k]) { manda(MAPA[k], 1); e.preventDefault(); } else if (k === ' ') { if (!e.repeat) acao(); e.preventDefault(); } });
   addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); if (MAPA[k]) manda(MAPA[k], 0); });
   addEventListener('blur', () => { for (const k in seg) manda(k, 0); });

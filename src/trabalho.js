@@ -9,7 +9,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { criaMoto } from './moto.js';
 
 // animações da biblioteca (Mixamo) que o tio usa no trabalho
-const ANIMS = ['trotando_pra_frente', 'correndo_com_caixa', 'carregando_caixa', 'parado', 'pegando_objeto', 'arremessando', 'pulo', 'tropecando', 'comemorando',
+const ANIMS = ['correndo', 'correndo_com_caixa', 'carregando_caixa', 'parado', 'pegando_objeto', 'arremessando', 'pulo', 'tropecando', 'comemorando',
   'pose_sentado_homem', 'caindo_de_cara', 'levantando_do_chao', 'sentado_vitoria'];
 const UMA_VEZ = new Set(['pegando_objeto', 'arremessando', 'pulo', 'tropecando', 'comemorando', 'caindo_de_cara', 'levantando_do_chao', 'sentado_vitoria']);
 
@@ -179,14 +179,14 @@ export function criaTrabalho(C) {
   function ajuda() {
     aviso(J.fase === 'moto'
       ? '🛵 COMANDOS<small>W acelera · S freia/ré · A/D vira<br>ESPAÇO joga o jornal na caixa · P piloto automático<br>1 fase do caminhão · 2 fase da moto</small>'
-      : '📰 COMANDOS<small>W A S D anda · ESPAÇO pega na banca / joga no caminhão / pula<br>P piloto automático · 1 fase do caminhão · 2 fase da moto</small>', 6000);
+      : '📰 COMANDOS<small>W A S D anda · SHIFT corre · ESPAÇO pega na banca / joga no caminhão / pula<br>P piloto automático · 1 fase do caminhão · 2 fase da moto</small>', 6000);
   }
   function aviso(txt, ms = 4500) { if (!banner) return; banner.innerHTML = txt; banner.classList.add('mostra'); clearTimeout(aviso.t); aviso.t = setTimeout(() => banner.classList.remove('mostra'), ms); }
 
   // ---------------- controles: teclado desta tela + controle remoto (página /controle.html)
-  const tecla = { w: 0, a: 0, s: 0, d: 0 }, remoto = { w: 0, a: 0, s: 0, d: 0 };
+  const tecla = { w: 0, a: 0, s: 0, d: 0, shift: 0 }, remoto = { w: 0, a: 0, s: 0, d: 0, shift: 0 };
   let pedeAcao = false, ultimoManual = 0;
-  const MAPA = { w: 'w', arrowup: 'w', a: 'a', arrowleft: 'a', s: 's', arrowdown: 's', d: 'd', arrowright: 'd' };
+  const MAPA = { w: 'w', arrowup: 'w', a: 'a', arrowleft: 'a', s: 's', arrowdown: 's', d: 'd', arrowright: 'd', shift: 'shift' };
   addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
     if (MAPA[k]) { tecla[MAPA[k]] = 1; ultimoManual = performance.now(); e.preventDefault(); }
@@ -373,10 +373,16 @@ export function criaTrabalho(C) {
     const livre = J.estado === 'livre' || J.estado === 'pular';
     if (livre && k > .01 && !J.fim) {
       ix /= k; iz /= k;
-      const vel = (J.carregando ? 2.5 : 3.0) * (agora < J.boost ? 1.3 : 1);
+      // anda normal; segurando SHIFT, corre (o piloto automático corre)
+      const corre = tecla.shift || remoto.shift || (J.piloto && !manual);
+      const vel = (J.carregando ? (corre ? 2.7 : 1.7) : (corre ? 3.6 : 1.9)) * (agora < J.boost ? 1.3 : 1);
       tio.pos.x = clampX(tio.pos.x + ix * vel * dt); tio.pos.z = clampZ(tio.pos.z + iz * vel * dt); tiraDoCaminhao(tio.pos); tio.pos.y = Math.abs(tio.pos.x - RUA) < 4 ? .02 : .16; // no asfalto ou na calçada
       tio.yawAlvo = Math.atan2(ix, iz);
-      if (J.estado === 'livre') anim(J.carregando ? 'correndo_com_caixa' : 'trotando_pra_frente', .18, J.carregando ? vel / 2.7 : vel / 3.0);
+      if (J.estado === 'livre') {
+        if (J.carregando) anim('correndo_com_caixa', .2, vel / 2.7);
+        else if (corre) anim('correndo', .2, vel / 2.9);
+        else anim('andar', .25, vel / (tio.passo || 1.5));
+      }
     } else if (J.estado === 'livre') anim(J.carregando ? 'carregando_caixa' : 'parado', .25, 1);
     if (tio.yawAlvo != null) { let d = tio.yawAlvo - tio.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); tio.yaw += d * Math.min(1, dt * 12); }
     // estados com tempo

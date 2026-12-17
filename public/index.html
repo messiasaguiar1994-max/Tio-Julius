@@ -26,6 +26,9 @@
   #b-perg { font-family: 'Segoe UI', Arial, sans-serif; font-weight: 700; font-size: calc(var(--b) * 5.6); line-height: 1.22; color: #1b1b1b; }
   #b-resp { display: none; }
   /* placa do bairro */
+  #converse { display: none; position: absolute; top: calc(var(--u) * 10.2); left: 50%; transform: translateX(-50%); z-index: 2; white-space: nowrap; color: #fff; font: 900 calc(var(--u) * 2.9) 'Arial Black', Arial, sans-serif; letter-spacing: .5px; background: rgba(0,0,0,.45); border-radius: 99px; padding: calc(var(--u) * .55) calc(var(--u) * 2.4); text-shadow: 0 1px 2px #000; animation: converse 2.4s ease-in-out infinite; }
+  .modo-jogo #converse { display: block; }
+  @keyframes converse { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.06); } }
   #placa { position: absolute; top: calc(var(--u) * 2.6); left: 50%; transform: translateX(-50%); background: #0f5132; color: #fff; border: calc(var(--u) * .55) solid #fff; border-radius: calc(var(--u) * 1.2); padding: calc(var(--u) * .8) calc(var(--u) * 2.6); font-size: calc(var(--u) * 3.6); letter-spacing: 1px; box-shadow: 0 3px 0 rgba(0,0,0,.4); z-index: 2; white-space: nowrap; }
   #status { position: absolute; bottom: calc(var(--u) * 2); left: calc(var(--u) * 2); color: #fff; font: 600 calc(var(--u) * 2.4) Arial; background: rgba(0,0,0,.55); padding: 5px 9px; border-radius: 8px; transition: opacity 1s; z-index: 4; }
   #status.ok { color: #86efac; }
@@ -102,7 +105,7 @@
 <div id="palco">
 <div id="cena"></div>
 <div id="grao"></div>
-<div id="placa">BAIRRO DO TIO JULIUS</div>
+<div id="placa">BAIRRO DO TIO JULIUS</div><div id="converse">💬 CONVERSE COM ELE</div>
 <div id="recado"><b>📢 Recado do dono da live</b><span id="recado-txt"></span></div><div id="cardapio"><div class="item"><img src="img/coracao.png" alt=""><span>garça</span></div><div class="item"><img src="img/dino.png" alt=""><span>patrão</span></div><div class="item"><img src="img/caracol.png" alt=""><span>peruca e vestido</span></div><div class="item"><img src="img/capivara.png" alt=""><span>touro raivoso</span></div><div class="item"><img src="img/rosa.png" alt=""><span>costas<em id="cont-baloes">🎈 0/50</em><i class="linha-barra"><i class="barra"><i id="barra-baloes"></i></i><i class="voo">(voo)</i></i></span></div></div>
 <div id="jogo-banner"></div><div id="jogo-fade"></div><div id="jogo-pops"></div>
 <div id="balao"><div class="b-topo"><img id="b-foto" alt=""><span id="b-nome"></span></div><div id="b-perg"></div><div id="b-resp"></div></div>
