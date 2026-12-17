@@ -9,7 +9,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { criaMoto } from './moto.js';
 
 // animações da biblioteca (Mixamo) que o tio usa no trabalho
-const ANIMS = ['correndo', 'correndo_com_caixa', 'carregando_caixa', 'parado', 'pegando_objeto', 'arremessando', 'pulo', 'tropecando', 'comemorando',
+const ANIMS = ['trotando_pra_frente', 'correndo_com_caixa', 'carregando_caixa', 'parado', 'pegando_objeto', 'arremessando', 'pulo', 'tropecando', 'comemorando',
   'pose_sentado_homem', 'caindo_de_cara', 'levantando_do_chao', 'sentado_vitoria'];
 const UMA_VEZ = new Set(['pegando_objeto', 'arremessando', 'pulo', 'tropecando', 'comemorando', 'caindo_de_cara', 'levantando_do_chao', 'sentado_vitoria']);
 
@@ -20,14 +20,23 @@ export function criaTrabalho(C) {
   const RUA = nodePos(2);                       // eixo da rua (a rua corre no eixo Z)
   // o caminhão fica lá no fundo, de traseira aberta pra câmera (dá pra ver a carga crescendo);
   // a banca com os pacotes fica perto da câmera: o tio pega de frente pra gente e leva pro fundo
-  const AX0 = RUA + 4.95, AX1 = RUA + 8.5;      // calçada larga (a rua fica à esquerda na tela)
+  const AX0 = RUA - 9.0, AX1 = RUA + 8.5;       // a rua inteira: calçada da banca, o asfalto e a calçada do outro lado
   const CAMINHAO = new THREE.Vector3(RUA + 3.6, 0, nodePos(2) - 37.5); // centro do caminhão (frente pro fundo)
   const BOCA = new THREE.Vector3(CAMINHAO.x, 0, CAMINHAO.z + 3.0);     // traseira aberta do baú
-  const ENTREGA = new THREE.Vector3(AX0 + .2, .16, BOCA.z + 1.5);      // onde o tio fica pra jogar no baú
+  const ENTREGA = new THREE.Vector3(CAMINHAO.x + .3, .05, BOCA.z + 1.6); // atrás do caminhão, de frente pro baú aberto
   const PILHA = new THREE.Vector3(RUA + 9.35, .16, nodePos(2) - 21.0); // pallet com os pacotes, encostado no prédio
   const PEGA = new THREE.Vector3(AX1 - .05, .16, PILHA.z);             // onde o tio fica pra pegar (de lado, a pilha não tampa ele)
-  const AZ0 = ENTREGA.z - .6, AZ1 = PEGA.z + 1.6;                      // do caminhão até a banca
-  const CAM_X = RUA + 7.0;
+  const AZ0 = CAMINHAO.z - 6.5, AZ1 = PEGA.z + 8;                      // o quarteirão todo, de esquina a esquina
+  // o caminhão é sólido: o tio não atravessa ele
+  const CX0 = CAMINHAO.x - 1.55, CX1 = CAMINHAO.x + 1.55, CZ0 = CAMINHAO.z - 4.3, CZ1 = BOCA.z + .35;
+  function tiraDoCaminhao(p) {
+    if (!(caminhao && caminhao.visible && Math.abs(caminhao.position.z - CAMINHAO.z) < .5)) return;
+    if (p.x > CX0 && p.x < CX1 && p.z > CZ0 && p.z < CZ1) {
+      const d = [p.x - CX0, CX1 - p.x, p.z - CZ0, CZ1 - p.z], m = Math.min(...d);
+      if (m === d[0]) p.x = CX0; else if (m === d[1]) p.x = CX1; else if (m === d[2]) p.z = CZ0; else p.z = CZ1;
+    }
+  }
+  const CAM_X = RUA + 4.0;
 
   const salvoJ = (() => { try { return JSON.parse(localStorage.getItem('tioTrabalho') || '{}'); } catch { return {}; } })();
   const J = {
@@ -167,6 +176,11 @@ export function criaTrabalho(C) {
     if (!pops) return; const d = document.createElement('div'); d.className = 'pop'; d.textContent = txt; if (cor) d.style.color = cor;
     d.style.left = (30 + Math.random() * 40) + '%'; pops.appendChild(d); setTimeout(() => d.remove(), 2600);
   }
+  function ajuda() {
+    aviso(J.fase === 'moto'
+      ? '🛵 COMANDOS<small>W acelera · S freia/ré · A/D vira<br>ESPAÇO joga o jornal na caixa · P piloto automático<br>1 fase do caminhão · 2 fase da moto</small>'
+      : '📰 COMANDOS<small>W A S D anda · ESPAÇO pega na banca / joga no caminhão / pula<br>P piloto automático · 1 fase do caminhão · 2 fase da moto</small>', 6000);
+  }
   function aviso(txt, ms = 4500) { if (!banner) return; banner.innerHTML = txt; banner.classList.add('mostra'); clearTimeout(aviso.t); aviso.t = setTimeout(() => banner.classList.remove('mostra'), ms); }
 
   // ---------------- controles: teclado desta tela + controle remoto (página /controle.html)
@@ -178,6 +192,9 @@ export function criaTrabalho(C) {
     if (MAPA[k]) { tecla[MAPA[k]] = 1; ultimoManual = performance.now(); e.preventDefault(); }
     else if (k === ' ' || k === 'spacebar') { if (!e.repeat) pedeAcao = true; ultimoManual = performance.now(); e.preventDefault(); }
     else if (k === 'p' && !e.repeat) piloto(!J.piloto);
+    else if (k === 't' && !e.repeat) ajuda();
+    else if (k === '1' && !e.repeat) irPara('jornal');
+    else if (k === '2' && !e.repeat) irPara('moto');
   });
   addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); if (MAPA[k]) tecla[MAPA[k]] = 0; });
   addEventListener('blur', () => { tecla.w = tecla.a = tecla.s = tecla.d = 0; });
@@ -357,9 +374,9 @@ export function criaTrabalho(C) {
     if (livre && k > .01 && !J.fim) {
       ix /= k; iz /= k;
       const vel = (J.carregando ? 2.5 : 3.0) * (agora < J.boost ? 1.3 : 1);
-      tio.pos.x = clampX(tio.pos.x + ix * vel * dt); tio.pos.z = clampZ(tio.pos.z + iz * vel * dt);
+      tio.pos.x = clampX(tio.pos.x + ix * vel * dt); tio.pos.z = clampZ(tio.pos.z + iz * vel * dt); tiraDoCaminhao(tio.pos); tio.pos.y = Math.abs(tio.pos.x - RUA) < 4 ? .02 : .16; // no asfalto ou na calçada
       tio.yawAlvo = Math.atan2(ix, iz);
-      if (J.estado === 'livre') anim(J.carregando ? 'correndo_com_caixa' : 'correndo', .18, vel / 2.7);
+      if (J.estado === 'livre') anim(J.carregando ? 'correndo_com_caixa' : 'trotando_pra_frente', .18, J.carregando ? vel / 2.7 : vel / 3.0);
     } else if (J.estado === 'livre') anim(J.carregando ? 'carregando_caixa' : 'parado', .25, 1);
     if (tio.yawAlvo != null) { let d = tio.yawAlvo - tio.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); tio.yaw += d * Math.min(1, dt * 12); }
     // estados com tempo
@@ -426,13 +443,13 @@ export function criaTrabalho(C) {
   // ---------------- câmera do jogo: alta, de frente pra rua (a banca no fundo, o caminhão perto)
   function camera(cp, cl) {
     if (J.fase === 'moto' && moto && moto.M.ativo) return moto.camera(cp, cl);
-    const cx = CAM_X + (tio.pos.x - CAM_X) * .3; // quase parada de lado: mostra a banca, a calçada e o caminhão
+    const cx = CAM_X + (tio.pos.x - CAM_X) * .75; // acompanha o tio de um lado pro outro da rua
     cp.set(cx, tio.pos.y + 5.4, tio.pos.z + 8.6);
     cl.set(cx - .3, .9, tio.pos.z - 3.4);
     return [cp, cl];
   }
   // dentro da área do jogo não passam pedestres (eles atravessariam o tio)
-  const naArea = (x, z) => J.fase === 'jornal' && x > RUA + 3 && x < RUA + 10.5 && z > AZ0 - 8 && z < AZ1 + 4;
+  const naArea = (x, z) => J.fase === 'jornal' && x > RUA - 10.5 && x < RUA + 10.5 && z > AZ0 - 8 && z < AZ1 + 4;
 
   // ---------------- começa
   montaCaminhao(); desenhaPilha(); placar();

@@ -70,6 +70,8 @@
   .modo-jogo #placa b { color: #fde68a; margin-left: calc(var(--u) * 1.2); }
   #jogo-banner { position: absolute; top: calc(var(--u) * 30); left: 50%; z-index: 470; transform: translate(-50%, calc(var(--u) * -3)) scale(.9); opacity: 0; transition: opacity .4s, transform .4s; pointer-events: none;
     background: linear-gradient(135deg, #fde68a, #f59e0b); color: #3b1d00; border: calc(var(--u) * .55) solid #fff; border-radius: calc(var(--u) * 2.4); padding: calc(var(--u) * 1.6) calc(var(--u) * 4); font: 900 calc(var(--u) * 5.2) 'Arial Black', Arial, sans-serif; text-align: center; white-space: nowrap; box-shadow: 0 calc(var(--u) * .8) calc(var(--u) * 3) rgba(0,0,0,.5); }
+  #jogo-banner small { white-space: normal; line-height: 1.35; }
+  #jogo-banner { max-width: calc(var(--u) * 90); white-space: normal !important; }
   #jogo-banner small { display: block; font: 800 calc(var(--u) * 2.8) 'Segoe UI', Arial, sans-serif; margin-top: calc(var(--u) * .5); }
   #jogo-banner.mostra { opacity: 1; transform: translate(-50%, 0) scale(1); }
   #jogo-fade { position: absolute; inset: 0; z-index: 480; background: #000; opacity: 0; pointer-events: none; transition: opacity .5s; }
