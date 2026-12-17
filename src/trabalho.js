@@ -153,7 +153,24 @@ export function criaTrabalho(C) {
 
   // ---------------- tela: placar, avisos e "+1"
   const placa = document.getElementById('placa'), banner = document.getElementById('jogo-banner'), pops = document.getElementById('jogo-pops');
-  function placar() { if (placa) placa.innerHTML = J.fase === 'moto' ? `🛵 DIA ${J.nivel} · ENTREGAS <b>${J.entregas}/${J.metaE}</b>` : `📰 DIA ${J.nivel} <b>${J.feitos}/${J.meta}</b>`; }
+  function placar() { try { legenda(); } catch { } if (placa) placa.innerHTML = J.fase === 'moto' ? `🛵 DIA ${J.nivel} · ENTREGAS <b>${J.entregas}/${J.metaE}</b>` : `📰 DIA ${J.nivel} <b>${J.feitos}/${J.meta}</b>`; }
+  // legenda dos presentes (estilo "Desejos dos espectadores"): mostra o que cada coisa faz no trabalho
+  const card = document.getElementById('cardapio');
+  let legGG = null, legChat = null, legRosa = null;
+  function legenda() {
+    if (!card) return;
+    if (!legGG) {
+      legRosa = card.querySelector('#cont-baloes') && card.querySelector('#cont-baloes').parentElement;
+      legGG = document.createElement('div'); legGG.className = 'item'; legGG.innerHTML = '<i class="ic">GG</i><span></span>';
+      legChat = document.createElement('div'); legChat.className = 'item'; legChat.innerHTML = '<i class="ic chat">💬</i><span></span>';
+      if (legRosa) legRosa.parentElement.after(legGG); else card.appendChild(legGG);
+      legGG.after(legChat);
+    }
+    const moto = J.fase === 'moto';
+    if (legRosa && legRosa.firstChild && legRosa.firstChild.nodeType === 3) legRosa.firstChild.nodeValue = moto ? '+1 entrega · costas' : '+1 pacote · costas';
+    legGG.querySelector('span').textContent = moto ? 'buraco ou cachorro' : 'tio tropeça';
+    legChat.querySelector('span').innerHTML = 'comente <b style="display:inline;font-size:inherit">"força"</b> = turbo';
+  }
   // tela preta rapidinha pra trocar de fase
   const fade = document.getElementById('jogo-fade');
   function escurece(fn) { if (!fade) return fn(); fade.classList.add('mostra'); setTimeout(() => { try { fn(); } finally { setTimeout(() => fade.classList.remove('mostra'), 250); } }, 550); }

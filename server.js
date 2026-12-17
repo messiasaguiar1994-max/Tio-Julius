@@ -204,7 +204,7 @@ async function respostaIA(nome, texto, tipo, it = {}) {
     const oQue = j.fase === 'moto'
       ? `pilotando sua mobilete velha (que solta fumaça preta) pela rua do bairro, jogando jornal nas caixas de correio das casas. Já entregou ${j.entregas} de ${j.metaE} jornais hoje`
       : `correndo na calçada pra levar pacotes de jornal da banca até o caminhão do jornal. Já colocou ${j.feitos} de ${j.meta} pacotes no caminhão hoje${j.carregando ? ' e está com um pacote nos braços agora' : ''}`;
-    pedido += `\n(Agora você está TRABALHANDO: ${oQue}, enquanto conversa com o chat. Responda o comentário normalmente e, SÓ se combinar com o assunto, emende uma frase bem curta do trabalho (${j.fase === 'moto' ? 'a mobilete, os buracos, o cachorro, a gasolina cara' : 'o peso do pacote, o caminhão, a pressa, o patrão'}), do seu jeito pão-duro. Nunca fale de presente nem peça ajuda.)`;
+    pedido += `\n(Agora você está TRABALHANDO: ${oQue}, enquanto conversa com o chat. Você sabe que o seu dia é puxado: primeiro carrega o caminhão do jornal na mão e depois ainda sai entregando de mobilete, casa por casa — mas NÃO fique repetindo isso; só às vezes deixa escapar, do seu jeito. Responda o comentário normalmente e, SÓ se combinar com o assunto, emende uma frase bem curta do trabalho (${j.fase === 'moto' ? 'a mobilete, os buracos, o cachorro, a gasolina cara' : 'o peso do pacote, o caminhão, a pressa, o patrão'}), do seu jeito pão-duro. Nunca fale de presente nem peça ajuda.)`;
   }
   const fe = tipo === 'comentario' && RE_FE.test(texto || '');
   if (fe) pedido += `\n(Esse comentário fala de Deus/fé: responda com MUITO respeito e sinceridade, sem piada, sem ironia e sem falar de dinheiro ou economia.)`;
