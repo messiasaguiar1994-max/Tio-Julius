@@ -15,7 +15,8 @@
   #carregando { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #ffd38a; font-size: 22px; letter-spacing: 1px; background: #1a1220; z-index: 5; }
   /* balão: tamanhos proporcionais à largura do jogo (--u = 1% da largura) */
   #balao { --b: calc(var(--u) * .6); position: absolute; left: 0; top: 0; display: none; width: calc(var(--b) * 86); background: #fffaf0; border: calc(var(--b) * .45) solid #1b1b1b; border-radius: calc(var(--b) * 5); padding: calc(var(--b) * 2.6) calc(var(--b) * 3.2); box-shadow: calc(var(--b) * .6) calc(var(--b) * .6) 0 #1b1b1b; z-index: 400; will-change: transform; box-sizing: border-box; }
-  #balao:after { content: ''; position: absolute; left: 50%; bottom: calc(var(--b) * -5.6); margin-left: calc(var(--b) * -3); border: calc(var(--b) * 3) solid transparent; border-top: calc(var(--b) * 4) solid #1b1b1b; }
+  #balao:after { content: ''; position: absolute; left: var(--cauda, 50%); bottom: calc(var(--b) * -5.6); margin-left: calc(var(--b) * -3); border: calc(var(--b) * 3) solid transparent; border-top: calc(var(--b) * 4) solid #1b1b1b; }
+  .modo-jogo #balao { --b: calc(var(--u) * .44); width: calc(var(--b) * 80); }
   #balao.entra { animation: entra .35s cubic-bezier(.2,1.4,.4,1) both; }
   #balao.sai { animation: sai .3s ease-in both; }
   @keyframes entra { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }

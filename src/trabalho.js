@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { criaMoto } from './moto.js';
+import { criaAjudantes } from './ajudantes.js';
 
 // animações da biblioteca (Mixamo) que o tio usa no trabalho
 const ANIMS = ['correndo', 'correndo_com_caixa', 'carregando_caixa', 'parado', 'pegando_objeto', 'arremessando', 'pulo', 'tropecando', 'comemorando',
@@ -70,10 +71,12 @@ export function criaTrabalho(C) {
     }
     return clip;
   }
+  const PRA_AJUDANTE = new Set(['carregando_caixa', 'pegando_objeto', 'arremessando']), clipesAjud = {};
   const L = new GLTFLoader();
   let faltam = ANIMS.length;
   for (const nome of ANIMS) L.load('models/jogo/' + nome + '.glb', (g) => {
     const clip = converte(g.animations[0]); clip.name = nome;
+    if (PRA_AJUDANTE.has(nome)) clipesAjud[nome] = clip; // os ajudantes têm o mesmo esqueleto do tio
     const a = tio.mixer.clipAction(clip); tio.acts[nome] = a;
     if (UMA_VEZ.has(nome)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
     if (--faltam === 0) { J.prontoAnim = true; console.log('animações do trabalho prontas'); }
@@ -404,10 +407,13 @@ export function criaTrabalho(C) {
     else if (J.estado === 'comemora') { if (J.t > 2.9) J.estado = 'livre'; }
   }
 
+  // ---------------- ajudantes (cada rosa traz um)
+  const ajud = criaAjudantes({ scene, kit: () => (C.npc && C.npc()), clipes: clipesAjud, J, RUA, PILHA, ENTREGA, CAMINHAO, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, somJogar, restam, PACOTE });
   // ---------------- todo quadro (depois do esqueleto andar): pacote na mão, voos, caminhão
   const ossos = {};
   tio.obj.traverse(o => { if (o.isBone && /LeftHand$/.test(o.name)) ossos.e = o; if (o.isBone && /RightHand$/.test(o.name)) ossos.d = o; });
   C.anima((dt) => {
+    try { ajud.update(dt); } catch (e) { relata('ajudantes: ' + e.message); }
     // numa cena (garça, patrão, touro...) ou num movimento do painel: larga o pacote no chão
     if (J.carregando && tio.estado !== 'andar') soltar();
     if (caminhao) caminhao.visible = !tio.caminhao; // a cena do patrão traz o caminhão dela
@@ -436,6 +442,12 @@ export function criaTrabalho(C) {
     setTimeout(() => {
       if (J.fase === 'moto' && moto && moto.presente(f, n)) return;
       if (f.evento || J.fim) return;
+      if (/^(rose|white rose|rosa|rosa branca)$/i.test(String(f.gift || '').trim())) {
+        const usado = ajud.chegam(f, n); if (usado <= 0) return;
+        const q = Math.max(1, Number(f.qtd) || 1);
+        somPlim(); pop('🌹 ' + (f.nome || '').slice(0, 16) + (q > 1 ? ' trouxe ' + q + ' ajudantes' : ' trouxe um ajudante') + ' +' + usado + ' 📰', '#fda4af');
+        return;
+      }
       const m = Math.min(n, restam()); if (m <= 0) return;
       const vis = Math.min(8, Math.ceil(m / PACOTE)); let resto = m;
       for (let i = 0; i < vis; i++) { const parte = i === vis - 1 ? resto : Math.floor(m / vis); resto -= parte; pacoteVoando(i * .2, parte); }
@@ -464,7 +476,7 @@ export function criaTrabalho(C) {
   setTimeout(() => aviso(`📰 DIA ${J.nivel}<small>carregar o caminhão do jornal</small>`, 4000), 1500);
   if (qs.get('piloto') === '1') setTimeout(() => piloto(true), 2500);
   const api = { depoisRender: (r) => { if (moto) moto.pip(r); }, mover, camera, presente, torcida, controleRemoto, piloto, naArea, estado: J, RUA, AZ0, AZ1, AX0, AX1,
-    irPara, moto: () => moto,
+    irPara, moto: () => moto, ajudantes: () => ajud.quantos(), ajudDbg: () => ajud.dbg(),
     tropecar: () => tropecar('teste'), ajuda: (n) => presente({ tipo: 'presente', nome: 'teste', valor: n, gift: 'Rose' }), atrapalha: () => presente({ tipo: 'presente', nome: 'teste', gift: 'GG' }), zera: () => { J.nivel = 1; J.feitos = 0; J.meta = metaDo(1); guarda(); desenhaCarga(); desenhaPilha(); placar(); } };
   return api;
 }

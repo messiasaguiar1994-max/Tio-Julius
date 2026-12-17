@@ -151,7 +151,7 @@ new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
   const p1 = tio.walker.pts[0]; tio.yaw = Math.atan2(p1.x - p0.x, p1.y - p0.y);
   pronto = true;
   if (CFG.jogo) try {
-    trabalho = criaTrabalho({ grito: gritoJogo, scene, tio, trocar, nodePos, texturaJornal, criaCaminhao, batida, ctxSom, saida: () => saida(), relata, poeira, qs, anima });
+    trabalho = criaTrabalho({ npc: () => npcKit && { ...npcKit, enfeita, cab: npcKit.cab }, grito: gritoJogo, scene, tio, trocar, nodePos, texturaJornal, criaCaminhao, batida, ctxSom, saida: () => saida(), relata, poeira, qs, anima });
     window.__jogo = trabalho;
     // carros estacionados na rua do trabalho saem (o caminhão do jornal fica ali)
     for (const [i, X, Z] of parados) if (Math.abs(X - trabalho.RUA) < 6 && Z > trabalho.AZ0 - 10 && Z < trabalho.AZ1 + 14) cars.set(i, 999, 999, 0);
@@ -338,10 +338,10 @@ new GLTFLoader().load(window.MODELO_NPC || 'models/npc.glb', (g) => {
   let srcMat = null; base.traverse(o => { if (o.isMesh) srcMat = o.material; });
   const img = srcMat.map.image;
   const texs = []; for (let k = 0; k < 10; k++) texs.push(recolorTex(img, ROUPAS[(k * 5) % ROUPAS.length], PELES[k % PELES.length]));
-  npcKit = { base, clip, srcMat, img, box, h0, passo };
+  npcKit = { base, clip, srcMat, img, box, h0, passo, texs };
   const sombra = new THREE.MeshBasicMaterial({ map: glowTex(), color: 0x000000, transparent: true, opacity: .35, depthWrite: false });
   const sGeo = new THREE.CircleGeometry(.45, 16);
-  const cab = medeCabeca(base);
+  const cab = medeCabeca(base); npcKit.cab = cab;
   for (let k = 0; k < NPC_N; k++) {
     const m = cloneSkinned(base);
     const altura = 1.6 + rnd() * .3, s = altura / h0, larg = .9 + rnd() * .25;
@@ -500,9 +500,15 @@ function posicionaBalao() {
   if (card && card.offsetParent) { const cb = card.offsetTop + card.offsetHeight + 8, cx0 = card.offsetLeft - 8;
     if (x + bw / 2 > cx0 && y - bh < cb) { // encostaria nos presentes: primeiro tenta ir pro lado esquerdo, senão desce
       if (cx0 - bw >= 8) x = cx0 - bw / 2; else y = Math.min(SH * .6, cb + bh); } }
+  let cauda = null;
+  if (CFG.jogo) { // modo jogo: balão menor, puxado pra direita (não tampa o caminho), a ponta continua apontando pro tio
+    const hx = x; x = Math.max(bw / 2 + 8, Math.min(SW - bw / 2 - 6, hx + bw * .34));
+    cauda = Math.round(Math.max(bw * .1, Math.min(bw * .9, hx - (x - bw / 2))));
+  }
   if (cenaTouro || tio.balaoCanto) { x = bw / 2 + 6; y = bh + SH * .095; } // cena do touro: balão no canto de cima à esquerda (não tampa a pessoa montada)
   x = Math.round(x - bw / 2); y = Math.round(y - bh);
   if (x !== bx || y !== by) { bx = x; by = y; balao.style.transform = `translate(${x}px, ${y}px)`; }
+  if (cauda !== null && cauda !== posicionaBalao.c) { posicionaBalao.c = cauda; balao.style.setProperty('--cauda', cauda + 'px'); }
 }
 
 // fila de falas
@@ -2492,7 +2498,7 @@ export function iniciar(cfg) {
   sock.on('jogoCtrl', (d) => { if (trabalho) trabalho.controleRemoto(d); });
   sock.on('torcida', (d) => { if (trabalho) trabalho.torcida(d); });
   sock.on('jogoPresente', (f) => { if (trabalho) try { trabalho.presente(f); } catch (e) { relata('presente no jogo: ' + e.message); } }); // jornais voam na hora
-  if (CFG.jogo) setInterval(() => { if (trabalho && sock.connected) { const J = trabalho.estado; sock.emit('jogoEstado', { fase: J.fase, nivel: J.nivel, feitos: J.feitos, meta: J.meta, entregas: J.entregas, metaE: J.metaE, carregando: !!J.carregando, piloto: !!J.piloto }); } }, 5000);
+  if (CFG.jogo) setInterval(() => { if (trabalho && sock.connected) { const J = trabalho.estado; sock.emit('jogoEstado', { fase: J.fase, nivel: J.nivel, feitos: J.feitos, meta: J.meta, entregas: J.entregas, metaE: J.metaE, carregando: !!J.carregando, piloto: !!J.piloto, ajudantes: trabalho.ajudantes ? trabalho.ajudantes() : 0, caes: (trabalho.moto && trabalho.moto() && trabalho.moto().M.ativo) ? trabalho.moto().M.caes.filter(c => !c.vai).length : 0 }); } }, 5000);
   sock.on('status', (s) => setStatus(s.texto, s.ok));
   sock.on('fala', (f) => { f.onDone = () => sock.emit('tocou', f.id); receberFala(f); });
   sock.on('seguiu', novoSeguidor);

@@ -162,6 +162,20 @@ const limpaNome = (n) => (n || '').replace(/[@_.]/g, ' ').replace(/\d+/g, '').tr
 
 const RE_CUIDADO = /(sem comer|n[aã]o (t[oô]|estou|to) comendo|parar de comer|evitar comer|deixar de comer|passando fome|dias? sem comida|me matar|me mata[rn]|suic[ií]d|me cortar|me machucar|tirar (a )?minha (pr[oó]pria )?vida|quero morrer|n[aã]o quero (mais )?viver)/i;
 const RE_FE = /\b(deus|jesus|cristo|senhor jesus|nossa senhora|virgem maria|esp[ií]rito santo|am[eé]m|ora[çc][aã]o|orar|rezar|reza|igreja|b[ií]blia|b[eê]n[çc][aã]o|aben[çc]o|gl[oó]ria a deus|aleluia|f[eé] em)\b/i;
+// modo jogo: o que o tio está fazendo AGORA (vai em toda resposta, pra ele nunca dizer que está fazendo outra coisa)
+function agoraNoJogo() {
+  const j = sessao.jogo || {}; const c = j.caiu && Date.now() - j.caiu.t < 14e3 ? j.caiu : null;
+  const fazendo = j.fase === 'moto'
+    ? `está pilotando sua mobilete velha pelas ruas do bairro, entregando jornal nas caixas de correio das casas (já entregou ${j.entregas || 0} de ${j.metaE || 200} jornais hoje)`
+    : `está carregando pacotes de jornal da banca até o caminhão do jornal, na calçada (já colocou ${j.feitos || 0} de ${j.meta || 1000} jornais no caminhão hoje)${j.carregando ? ', com um pacote nos braços agora' : ''}${j.ajudantes ? `, e tem ${j.ajudantes} ajudante${j.ajudantes > 1 ? 's' : ''} carregando jornal junto com ele agora` : ''}`;
+  const caiu = c ? (c.tipo === 'mordida' ? ' Neste instante você ACABOU de ser derrubado da mobilete por um cachorro e está se levantando do chão, todo dolorido.' : ' Neste instante você ACABOU de cair da mobilete (buraco ou batida) e está se levantando do chão, todo dolorido.') : '';
+  const caes = j.caes ? ` Tem ${j.caes} cachorro${j.caes > 1 ? 's' : ''} correndo atrás de você agora.` : '';
+  return { fazendo, caiu, caes };
+}
+function contextoJogo(curto) {
+  const { fazendo, caiu, caes } = agoraNoJogo(); const j = sessao.jogo || {};
+  return `(SITUAÇÃO REAL AGORA: você ${fazendo}, enquanto conversa com o chat.${caiu}${caes} Isso é o que você está fazendo de verdade: se perguntarem o que você está fazendo, responda com ISSO. NUNCA diga que está fazendo outra coisa (procurando moedinha, no bingo, em casa, na feira, dormindo, passeando...). Tudo que você disser tem que combinar com essa situação.${caiu ? ' Se for comentar algo, reclame da queda primeiro.' : ''} Você sabe que o seu dia é puxado (primeiro carrega o caminhão na mão, depois entrega de mobilete casa por casa), mas NÃO fique repetindo isso.${curto ? ` Responda o comentário normalmente e, SÓ se combinar, emende uma frase bem curta do trabalho (${j.fase === 'moto' ? 'a mobilete, os buracos, o cachorro, a gasolina cara' : 'o peso do pacote, o caminhão, a pressa, o patrão'}), do seu jeito pão-duro.` : ''} Nunca fale de presente nem peça ajuda.)`;
+}
 async function respostaIA(nome, texto, tipo, it = {}) {
   if (tipo === 'rajada') return iaTexto(it.pedido, 260);
   if (tipo === 'operador') return texto; // o dono da live escreveu: o tio fala exatamente isso
@@ -199,13 +213,7 @@ async function respostaIA(nome, texto, tipo, it = {}) {
     pedido += `\n(Andam com você pela rua agora: ${lista}. Os nomes são EXATAMENTE estes, use só eles e nunca invente outro. SÓ se a pessoa estiver perguntando quem são essas pessoas/personagens com você, responda RÁPIDO, em uma frase curta, no estilo: "É meu amigão ${limpaNome(sessao.turma[sessao.turma.length - 1].nome)}, que deu uma ajuda danada pra pagar a conta de luz!" (troque a conta: gás, água, internet, prestação da geladeira...). NÃO fale a palavra presente nesse caso. Se a pergunta não for sobre eles, ignore esta informação e não cite essas pessoas.${sessao.turma.some(p => p.nome === nome) ? ' Quem está comentando agora é um desses amigos que anda com você.' : ''})`;
   }
   if (tipo === 'comentario' && RE_CUIDADO.test(texto || '')) return /com(er|endo|ida)|fome/i.test(texto) ? `${limpaNome(nome)}, comer vem antes de qualquer economia, viu? Ninguém deve ficar sem comer. Se estiver difícil, conversa com alguém de confiança ou liga pro CVV, no 188. É de graça, a qualquer hora. Se cuida.` : `${limpaNome(nome)}, fala com alguém de confiança agora, tá? E liga pro CVV, no 188. É de graça, a qualquer hora, e tem gente pronta pra te ouvir. Você importa. Se cuida.`;
-  if (jogoAtivo() && (tipo === 'comentario' || tipo === 'chegada') && Math.random() < .35) {
-    const j = sessao.jogo;
-    const oQue = j.fase === 'moto'
-      ? `pilotando sua mobilete velha (que solta fumaça preta) pela rua do bairro, jogando jornal nas caixas de correio das casas. Já entregou ${j.entregas} de ${j.metaE} jornais hoje`
-      : `correndo na calçada pra levar pacotes de jornal da banca até o caminhão do jornal. Já colocou ${j.feitos} de ${j.meta} pacotes no caminhão hoje${j.carregando ? ' e está com um pacote nos braços agora' : ''}`;
-    pedido += `\n(Agora você está TRABALHANDO: ${oQue}, enquanto conversa com o chat. Você sabe que o seu dia é puxado: primeiro carrega o caminhão do jornal na mão e depois ainda sai entregando de mobilete, casa por casa — mas NÃO fique repetindo isso; só às vezes deixa escapar, do seu jeito. Responda o comentário normalmente e, SÓ se combinar com o assunto, emende uma frase bem curta do trabalho (${j.fase === 'moto' ? 'a mobilete, os buracos, o cachorro, a gasolina cara' : 'o peso do pacote, o caminhão, a pressa, o patrão'}), do seu jeito pão-duro. Nunca fale de presente nem peça ajuda.)`;
-  }
+  if (jogoAtivo() && (tipo === 'comentario' || tipo === 'chegada' || tipo === 'monologo')) pedido += '\n' + contextoJogo(true);
   const fe = tipo === 'comentario' && RE_FE.test(texto || '');
   if (fe) pedido += `\n(Esse comentário fala de Deus/fé: responda com MUITO respeito e sinceridade, sem piada, sem ironia e sem falar de dinheiro ou economia.)`;
   if (tipo === 'comentario' && sessao.fila.filter(i => i.tipo === 'comentario').length > 5) pedido += `\n(O chat está cheio: responda CURTO, no máximo 18 palavras.)`;
@@ -370,7 +378,15 @@ const MONOLOGOS_MOTO = [
   'Pneu careca roda igual. Só não pode passar em poça, que aí vira patinação artística.',
   'Cada casa que recebe o jornal é uma moedinha a mais no fim do mês. Moedinha, eu disse. Não sonha alto.',
 ];
-let baralhoJogo = [];
+let baralhoJogo = [], baralhoMoto = [];
+const DEPOIS_DA_QUEDA = [
+  'Ai, minhas costas... Chão de asfalto não tem almofada, não.',
+  'Levantei. Doeu, mas o jornal tá inteiro, que é o que importa pro patrão.',
+  'Caí, mas caí com classe. Ninguém viu. Ah, viu todo mundo, né?',
+  'Ai, ai... Remédio pra dor eu não compro. Vou passar um pouquinho de saliva que resolve.',
+  'Esse tombo aí vai sair do meu joelho, não do meu bolso. Graças a Deus.',
+  'Bora, Tio Julius, levanta. Jornal não se entrega sozinho.',
+];
 // modo jogo: o agradecimento é pela ajuda com os jornais (os jornais já voaram na hora do presente)
 const AGRADECE_JORNAL = [
   (n) => `Muito obrigado pela força, ${n}! Já aliviou minhas costas, você é demais!`,
@@ -404,6 +420,25 @@ const AGRADECE_JORNAL_GRANDE = [
   (n) => `${n}, você carregou mais que eu o dia inteiro! Obrigado, de coração!`,
   (n) => `Ô ${n}, com essa ajuda o caminhão quase fecha a porta sozinho! Muito obrigado!`,
   (n) => `${n}! Eu vou contar pro bairro inteiro que você carregou esse monte de jornal comigo. Obrigado!`,
+];
+const AGRADECE_AJUDANTE = [
+  (n) => `Valeu, ${n}! Chegou reforço! Enquanto ele carrega, eu respiro um pouquinho.`,
+  (n) => `${n}, mandou um ajudante! Agora sim, minhas costas tiram cinco minutos de folga.`,
+  (n) => `Obrigado, ${n}! Esse ajudante aí trabalha de graça? Então é dos meus!`,
+  (n) => `${n}, valeu! Olha ele lá levando o pacote pro caminhão. Que beleza ver os outros trabalhando.`,
+  (n) => `Muito obrigado, ${n}! Ajudante bom é esse: carrega, joga no caminhão e nem pede cafezinho.`,
+  (n) => `${n}, obrigado pela força! Um pacote a menos pra minha coluna.`,
+  (n) => `Ô ${n}, você é demais! Mandou gente pra me ajudar. Vou ficar só supervisionando.`,
+  (n) => `Valeu, ${n}! Com ajudante eu viro quase um patrão. Quase, que o salário continua o mesmo.`,
+  (n) => `${n}, obrigado! Esse rapaz aí carrega bem. Já ia contratar, mas aí teria que pagar, né?`,
+  (n) => `Obrigado, ${n}! Enquanto ele leva o jornal, eu aproveito pra estalar as costas.`,
+];
+const AGRADECE_AJUDANTES = [
+  (n, q) => `${n}! ${q} ajudantes de uma vez?! Agora eu vou só apontar onde é o caminhão! Muito obrigado!`,
+  (n, q) => `Olha isso, ${n} mandou ${q} ajudantes! Virou mutirão do jornal! Obrigado, você é demais!`,
+  (n, q) => `${n}, ${q} ajudantes! Minha lombar tá até emocionada. Muito obrigado!`,
+  (n, q) => `Valeu, ${n}! Com ${q} ajudantes esse caminhão enche rapidinho, e eu descanso de pé mesmo.`,
+  (n, q) => `${n}, obrigado! ${q} ajudantes trabalhando e eu aqui só de supervisor. Isso que é vida!`,
 ];
 const AGRADECE_ENTREGA = [
   (n) => `Valeu, ${n}! Menos umas caixas de correio pra eu rodar a cidade!`,
@@ -461,8 +496,9 @@ function reclamaBaloes() {
 }
 function proximoMonologo() {
   if (Math.random() < .4) { const r = reclamaBaloes(); if (r) return r; }
-  if (jogoAtivo() && Math.random() < .65) {
-    if (sessao.jogo.fase === 'moto') return MONOLOGOS_MOTO[Math.floor(Math.random() * MONOLOGOS_MOTO.length)];
+  if (jogoAtivo()) {
+    const c = sessao.jogo.caiu; if (c && Date.now() - c.t < 14e3) return daPilha('queda', DEPOIS_DA_QUEDA);
+    if (sessao.jogo.fase === 'moto') { if (!baralhoMoto.length) baralhoMoto = [...MONOLOGOS_MOTO].sort(() => Math.random() - .5); return baralhoMoto.pop(); }
     if (!baralhoJogo.length) baralhoJogo = [...MONOLOGOS_JOGO].sort(() => Math.random() - .5); return baralhoJogo.pop();
   }
   if (!baralho.length) { baralho = [...MONOLOGOS]; for (let i = baralho.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [baralho[i], baralho[k]] = [baralho[k], baralho[i]]; } }
@@ -1020,7 +1056,7 @@ async function processaRajada() {
   let respostas = [];
   if (paraIA.length) {
     const lista = paraIA.map((i, k) => `${k + 1}) ${limpaNome(i.nome)}: "${String(i.texto).slice(0, 160)}"${RE_FE.test(i.texto) ? ' (fala de Deus/fé: responda com respeito, sem piada)' : ''}`).join('\n');
-    const t = await iaTexto(`O chat está muito cheio. Responda RAPIDINHO estes ${paraIA.length} comentários, na MESMA ordem, separados por "||" (duas barras). Cada resposta: no MÁXIMO 14 palavras, começando pelo nome da pessoa, com o MESMO jeito de sempre do Tio Julius (bom humor, o lado pão-duro, bingo, loteria, o bairro e a turma), só que mais curto. Não repita a mesma piada nem o mesmo começo entre elas.\n${lista}`, 70 * paraIA.length);
+    const t = await iaTexto(`O chat está muito cheio. Responda RAPIDINHO estes ${paraIA.length} comentários, na MESMA ordem, separados por "||" (duas barras). Cada resposta: no MÁXIMO 14 palavras, começando pelo nome da pessoa, com o MESMO jeito de sempre do Tio Julius (bom humor, o lado pão-duro${jogoAtivo() ? '' : ', bingo, loteria, o bairro e a turma'}), só que mais curto. Não repita a mesma piada nem o mesmo começo entre elas.${jogoAtivo() ? '\n' + contextoJogo(false) : ''}\n${lista}`, 70 * paraIA.length);
     respostas = t.split(/\s*\|\|\s*/).map(x => x.replace(/^\s*\d+\)\s*/, '').trim()).filter(Boolean);
   }
   const falas = [];
@@ -1084,7 +1120,6 @@ async function processa() {
       it.frase = daPilha('frases', FRASES_AGRADECE); // as 100+ frases acabam antes de alguma repetir
     }
     // modo jogo, fase da moto: rosa solta cachorro atrás do tio — ele reclama com quem mandou (em vez de agradecer)
-    if (it.tipo === 'presente' && jogoAtivo() && sessao.jogo.fase === 'moto' && ehRosa(it.gift || '')) it.reclamaCao = true;
     if (it.tipo === 'presente' && jogoAtivo() && !it.reclamaCao) it.agradeceJornal = true;
     if (it.tipo === 'presente' && !it.agradeceJornal && !it.reclamaCao && !it.evento && Date.now() - sessao.ultimaHistoria > INTERVALO_HISTORIA
       && !sessao.fila.some(i => i.tipo === 'presente') && Math.random() < CHANCE_HISTORIA) {
@@ -1109,7 +1144,7 @@ async function processa() {
       if (chave) it.acao = chave[0]; else it.podeAcao = true;
     }
     if (jogoAtivo()) { it.acao = null; it.podeAcao = false; it.danca = false; }
-    let resposta = (it.reclamaCao ? daPilha('cao', RECLAMA_CAO)(limpaNome(it.nome), it.qtd || 1) : it.agradeceJornal ? (sessao.jogo.fase === 'moto' ? daPilha('entrega', AGRADECE_ENTREGA) : (it.valor || 0) >= 30 ? daPilha('jornalG', AGRADECE_JORNAL_GRANDE) : daPilha('jornal', AGRADECE_JORNAL))(limpaNome(it.nome)) : it.pedidoSalve ? recusaSalve(it.nome) : (it.frase && !it.historia) ? montaAgradece(it) : await respostaIA(it.nome, it.texto, it.tipo, it)).replace(/\s+/g, ' ');
+    let resposta = (it.reclamaCao ? daPilha('cao', RECLAMA_CAO)(limpaNome(it.nome), it.qtd || 1) : it.agradeceJornal ? (sessao.jogo.fase === 'moto' ? daPilha('entrega', AGRADECE_ENTREGA) : ehRosa(it.gift || '') ? ((it.qtd || 1) > 1 ? ((n) => daPilha('ajudantes', AGRADECE_AJUDANTES)(n, it.qtd)) : daPilha('ajudante', AGRADECE_AJUDANTE)) : (it.valor || 0) >= 30 ? daPilha('jornalG', AGRADECE_JORNAL_GRANDE) : daPilha('jornal', AGRADECE_JORNAL))(limpaNome(it.nome)) : it.pedidoSalve ? recusaSalve(it.nome) : (it.frase && !it.historia) ? montaAgradece(it) : await respostaIA(it.nome, it.texto, it.tipo, it)).replace(/\s+/g, ' ');
     if (it.tipo === 'presente') resposta = semNomeDePresente(resposta, it.texto);
     resposta = resposta.replace(/(feito|como|igual a?(um)?|que nem)\s+(um\s+)?escravos?/gi, 'pesado').replace(/escrav\w*/gi, 'trabalhador');
     if (it.evento === 'bairro') { const n1 = limpaNome(it.nome); if (!new RegExp(n1.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(resposta)) resposta = n1 + ', ' + resposta.replace(/^\s*[A-ZÀ-Ú][\wÀ-ú]*,\s*/, ''); }
@@ -1380,10 +1415,11 @@ io.on('connection', (s) => {
   });
   s.on('log', (t) => console.log('Tela do jogo:', String(t).slice(0, 200)));
   // ---------- modo jogo
-  s.on('jogoEstado', (d) => { if (!d || (telaVoz && s.id !== telaVoz)) return; sessao.jogo = { fase: d.fase === 'moto' ? 'moto' : 'jornal', nivel: Number(d.nivel) || 1, feitos: Number(d.feitos) || 0, meta: Number(d.meta) || 20, entregas: Number(d.entregas) || 0, metaE: Number(d.metaE) || 15, carregando: !!d.carregando, piloto: !!d.piloto, t: Date.now() }; io.emit('jogoPlacar', sessao.jogo); });
+  s.on('jogoEstado', (d) => { if (!d) return; const ant = sessao.jogo || {}; sessao.jogo = { caiu: ant.caiu, caes: Math.max(0, Number(d.caes) || 0), ajudantes: Math.max(0, Number(d.ajudantes) || 0), fase: d.fase === 'moto' ? 'moto' : 'jornal', nivel: Number(d.nivel) || 1, feitos: Number(d.feitos) || 0, meta: Number(d.meta) || 20, entregas: Number(d.entregas) || 0, metaE: Number(d.metaE) || 15, carregando: !!d.carregando, piloto: !!d.piloto, t: Date.now() }; io.emit('jogoPlacar', sessao.jogo); });
   s.on('jogoPiloto', (d) => io.emit('jogoPlacar', { ...(sessao.jogo || {}), piloto: !!(d && d.on), pilotoAte: (d && d.ate) || 0 }));
   s.on('jogoGrito', async (tipo, cb) => { cb = typeof cb === 'function' ? cb : () => { };
     const L = GRITOS_JOGO[tipo]; if (!L || Date.now() - (s.data.grito || 0) < 3000) return cb({});
+    if (sessao.jogo && (tipo === 'queda' || tipo === 'mordida')) sessao.jogo.caiu = { t: Date.now(), tipo };
     s.data.grito = Date.now(); try { cb({ url: await gritoAudio(L) }); } catch { cb({}); } });
   s.on('controleEntrar', (senha, cb) => { cb = typeof cb === 'function' ? cb : () => { };
     if (!PAINEL_SENHA) return cb({ erro: 'O painel está desligado: falta a senha PAINEL_SENHA na Render.' });

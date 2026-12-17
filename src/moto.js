@@ -494,12 +494,6 @@ export function criaMoto(C, T) {
   function presente(f, n) {
     if (!M.ativo) return false;
     if (f.evento) { M.esperaCena = performance.now(); return true; }
-    if (/^(rose|white rose|rosa|rosa branca)$/i.test(String(f.gift || '').trim())) { // rosa na moto = cachorro atrás dele por 15 s
-      const q = Math.max(1, Math.min(300, Number(f.qtd) || 1)), nome = (f.nome || '').slice(0, 16);
-      for (let i = 0; i < q; i++) setTimeout(() => { if (M.ativo) soltaCachorro(i === 0 ? nome : '', 15); }, i * 120);
-      if (q > 1) pop('🐕 x' + q + ' ' + nome, '#fcd34d');
-      return true;
-    }
     if (J.fim) return true;
     n = Math.max(1, Math.min(J.metaE - J.entregas, n)); if (!(n > 0)) return true;
     const nome = (f.nome || '').slice(0, 16);
