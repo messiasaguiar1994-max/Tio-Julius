@@ -28,6 +28,11 @@
   /* placa do bairro */
   #converse { display: none; position: absolute; top: calc(var(--u) * 10.2); left: 50%; transform: translateX(-50%); z-index: 2; white-space: nowrap; color: #fff; font: 900 calc(var(--u) * 2.9) 'Arial Black', Arial, sans-serif; letter-spacing: .5px; background: rgba(0,0,0,.45); border-radius: 99px; padding: calc(var(--u) * .55) calc(var(--u) * 2.4); text-shadow: 0 1px 2px #000; animation: converse 2.4s ease-in-out infinite; }
   .modo-jogo #converse { display: block; }
+  /* no modo jogo o placar e o aviso descem: o alto da tela fica coberto pelos botões do próprio TikTok no celular */
+  .modo-jogo #placa { top: calc(var(--u) * 25); }
+  .modo-jogo #converse { top: calc(var(--u) * 32.6); }
+  .modo-jogo #jogo-banner { top: calc(var(--u) * 44); }
+  .modo-jogo #jogo-pops { top: calc(var(--u) * 58); }
   @keyframes converse { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.06); } }
   #placa { position: absolute; top: calc(var(--u) * 2.6); left: 50%; transform: translateX(-50%); background: #0f5132; color: #fff; border: calc(var(--u) * .55) solid #fff; border-radius: calc(var(--u) * 1.2); padding: calc(var(--u) * .8) calc(var(--u) * 2.6); font-size: calc(var(--u) * 3.6); letter-spacing: 1px; box-shadow: 0 3px 0 rgba(0,0,0,.4); z-index: 2; white-space: nowrap; }
   #status { position: absolute; bottom: calc(var(--u) * 2); left: calc(var(--u) * 2); color: #fff; font: 600 calc(var(--u) * 2.4) Arial; background: rgba(0,0,0,.55); padding: 5px 9px; border-radius: 8px; transition: opacity 1s; z-index: 4; }
