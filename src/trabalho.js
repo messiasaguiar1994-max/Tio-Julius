@@ -47,7 +47,7 @@ export function criaTrabalho(C) {
   // ao todo: 1000 jornais pra carregar no caminhão e 1000 pra entregar de moto. Cada pacote que o tio leva = 5 jornais.
   const PACOTE = 5;
   const metaDo = () => 1000;
-  const metaEDo = () => 1000;
+  const metaEDo = () => 200;  // a fase da moto é mais curta
   // quanto cada presente vale em jornais (por unidade): 1 moeda = 5, até 5 = 10, até 10 = 20, até 30 = 30, acima = 1 por moeda
   const jornaisPorUnidade = (m) => m <= 1 ? 5 : m <= 5 ? 10 : m <= 10 ? 20 : m <= 30 ? 30 : Math.round(m);
   const jornaisDoPresente = (f) => { const q = Math.max(1, Number(f.qtd) || 1); const m = Number(f.moedas) || Math.max(1, Math.round((Number(f.valor) || q) / q)); return jornaisPorUnidade(m) * q; };

@@ -371,6 +371,18 @@ const MONOLOGOS_MOTO = [
   'Cada casa que recebe o jornal é uma moedinha a mais no fim do mês. Moedinha, eu disse. Não sonha alto.',
 ];
 let baralhoJogo = [];
+const RECLAMA_CAO = [
+  (n) => `${n}, você soltou cachorro atrás de mim?! Eu tô trabalhando!`,
+  (n) => `${n}! Pra que cachorro? Eu não tenho nem ração pra mim!`,
+  (n) => `Ô ${n}, cachorro atrás de mobilete é covardia! Essa calça é a única que eu tenho!`,
+  (n) => `${n}, se esse cachorro me morder, quem paga a vacina é você, hein!`,
+  (n) => `${n}... cachorro de novo? Eu acelero, mas a gasolina é contada!`,
+  (n, q) => q > 1 ? `${n}! ${q} cachorros?! Eu só tenho duas canelas!` : `${n}! Mais um cachorro?! Minha canela não é osso de churrasco!`,
+  (n) => `${n}, vai soltar cachorro atrás do patrão, que ele anda de carro!`,
+  (n) => `Ê, ${n}! Assim eu não entrego jornal nenhum, só fujo de cachorro!`,
+  (n, q) => q > 1 ? `${n}, uma matilha inteira?! Isso aqui virou corrida de galgo!` : `${n}, esse cachorro tá mais bem alimentado que eu!`,
+  (n) => `${n}, quando eu pegar você, vou te fazer entregar jornal a pé!`,
+];
 // reclamações dos balões amarrados nas costas (fala sozinho). Nunca fala de rosa nem de presente
 const BAL_RECLAMA = [ // ele sabe o que é, mas NUNCA diz o nome (nem balão, nem bexiga)
   'Isso que o chat amarrou nas minhas costas não me engana. Daqui a pouco eu tô no céu e quem paga o médico sou eu.',
@@ -1025,6 +1037,8 @@ async function processa() {
     if (it.tipo === 'presente' && !it.evento) {
       it.frase = daPilha('frases', FRASES_AGRADECE); // as 100+ frases acabam antes de alguma repetir
     }
+    // modo jogo, fase da moto: rosa solta cachorro atrás do tio — ele reclama com quem mandou (em vez de agradecer)
+    if (it.tipo === 'presente' && jogoAtivo() && sessao.jogo.fase === 'moto' && ehRosa(it.gift || '')) it.reclamaCao = true;
     if (it.tipo === 'presente' && !it.evento && Date.now() - sessao.ultimaHistoria > INTERVALO_HISTORIA
       && !sessao.fila.some(i => i.tipo === 'presente') && Math.random() < CHANCE_HISTORIA) {
       it.historia = Math.random() < 0.25 ? 'improviso' : proximaHistoria();
@@ -1048,7 +1062,7 @@ async function processa() {
       if (chave) it.acao = chave[0]; else it.podeAcao = true;
     }
     if (jogoAtivo()) { it.acao = null; it.podeAcao = false; it.danca = false; }
-    let resposta = (it.pedidoSalve ? recusaSalve(it.nome) : (it.frase && !it.historia) ? montaAgradece(it) : await respostaIA(it.nome, it.texto, it.tipo, it)).replace(/\s+/g, ' ');
+    let resposta = (it.reclamaCao ? daPilha('cao', RECLAMA_CAO)(limpaNome(it.nome), it.qtd || 1) : it.pedidoSalve ? recusaSalve(it.nome) : (it.frase && !it.historia) ? montaAgradece(it) : await respostaIA(it.nome, it.texto, it.tipo, it)).replace(/\s+/g, ' ');
     if (it.tipo === 'presente') resposta = semNomeDePresente(resposta, it.texto);
     resposta = resposta.replace(/(feito|como|igual a?(um)?|que nem)\s+(um\s+)?escravos?/gi, 'pesado').replace(/escrav\w*/gi, 'trabalhador');
     if (it.evento === 'bairro') { const n1 = limpaNome(it.nome); if (!new RegExp(n1.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(resposta)) resposta = n1 + ', ' + resposta.replace(/^\s*[A-ZÀ-Ú][\wÀ-ú]*,\s*/, ''); }

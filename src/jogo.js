@@ -2473,6 +2473,7 @@ function botoesTeste() {
     bt('🛵 Fase moto', () => trabalho && trabalho.irPara('moto'));
     bt('📰 Fase jornal', () => trabalho && trabalho.irPara('jornal'));
     bt('🐕 Cachorro', () => trabalho && trabalho.moto().soltaCachorro());
+    bt('🌹 x10 (moto)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Rose', qtd: 10, moedas: 1 }));
   }
   document.getElementById('palco').appendChild(box);
 }
