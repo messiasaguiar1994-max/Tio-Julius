@@ -11,7 +11,13 @@ import { criarPages } from './github-pages.js';
 import fs from 'node:fs';
 
 const PORT = process.env.PORT || 3000;
-const OPENAI_API_KEY = process.env.OPENAI_API_KEY || '';
+const OPENAI_API_KEY = process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY_2 || '';
+// várias chaves da OpenAI: OPENAI_API_KEY e OPENAI_API_KEY_2 (ou várias separadas por vírgula). Usa a primeira com crédito.
+const CHAVES_OPENAI = [process.env.OPENAI_API_KEY, process.env.OPENAI_API_KEY_2, process.env.OPENAI_API_KEY_3].join(',').split(/[\s,;]+/).filter(Boolean);
+const pausaChaveOpenAI = new Map();
+function chaveOpenAI() { return CHAVES_OPENAI.find(k => (pausaChaveOpenAI.get(k) || 0) < Date.now()) || ''; }
+function semCreditoOpenAI(k, txt) { if (/insufficient|quota|credit|billing/i.test(txt || '')) { pausaChaveOpenAI.set(k, Date.now() + 10 * 60e3); console.log('Chave OpenAI', CHAVES_OPENAI.indexOf(k) + 1, 'sem crédito: pulando por 10 min'); return true; } return false; }
+
 const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
@@ -222,16 +228,17 @@ async function respostaIA(nome, texto, tipo, it = {}) {
   if (tipo === 'comentario' && sessao.garca && Date.now() - sessao.garca.t < 100e3) pedido += `\n(Agora ${sessao.garca.lugar === 'careca' ? 'a sua careca' : sessao.garca.lugar === 'ambos' ? 'a sua careca e a sua farda estão sujas' : 'a sua farda'} ${sessao.garca.lugar === 'ambos' ? '' : 'está suja'} de cocô de garça: foi ${sessao.garca.nome}, um seguidor, que mandou uma garça te sujar. Só fale disso se perguntarem o que é isso branco ${sessao.garca.lugar === 'careca' ? 'na cabeça' : sessao.garca.lugar === 'ambos' ? 'na cabeça e na roupa' : 'na roupa'}, a sujeira ou a mancha; aí explique com indignação de pão-duro${sessao.garca.lugar !== 'farda' ? ' (careca suja = gasto com xampu)' : ''}.)`;
   if (sessao.falouConta.filter(Boolean).length >= 1 && !/(conta|boleto|pagar|pag[oa]|dinheiro|pre[çc]o|caro|sal[aá]rio|gast|compr|pix|real|reais)/i.test(texto || '')) pedido += `\nNesta resposta NÃO use as palavras conta, contas, despesa, despesas nem boleto (você falou disso agora há pouco). Mostre que é pão-duro de outro jeito.`;
   if (sessao.aberturas.some(k => k !== '-')) pedido += `\nNão comece com estes lamentos, que você acabou de usar: ${sessao.aberturas.filter(k => k !== '-').map(k => '"' + k + '"').join(', ')}.`;
-  if (OPENAI_API_KEY) {
+  if (chaveOpenAI()) {
     for (const model of [...new Set([OPENAI_MODEL, 'gpt-4o-mini', 'gpt-4.1-mini', 'gpt-5-mini'])]) {
       try {
         const body = { model, messages: [{ role: 'system', content: PERSONA }, { role: 'user', content: pedido }] };
         if (/^gpt-5/.test(model)) body.max_completion_tokens = it.historia ? 700 : 400; else { body.max_tokens = it.historia ? 320 : it.evento ? 200 : 150; body.temperature = .9; }
         const r = await fetch('https://api.openai.com/v1/chat/completions', {
-          method: 'POST', headers: { Authorization: `Bearer ${OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
+          method: 'POST', headers: { Authorization: `Bearer ${chaveOpenAI() || OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
           body: JSON.stringify(body), signal: AbortSignal.timeout(12000),
         });
         if (r.status === 404 || r.status === 400) { console.log('OpenAI modelo', model, r.status); continue; }
+        if (r.status === 429 || r.status === 401) { const txt = await r.text(); if (r.status === 401 || semCreditoOpenAI(chaveOpenAI(), txt)) { if (r.status === 401) pausaChaveOpenAI.set(chaveOpenAI(), Date.now() + 3600e3); if (chaveOpenAI()) continue; break; } }
         if (!r.ok) throw new Error('OpenAI ' + r.status + ' ' + (await r.text()).slice(0, 200));
         const j = await r.json(); const t = j.choices?.[0]?.message?.content?.trim();
         if (t) return comAbertura(t);
@@ -649,13 +656,14 @@ async function geminiTexto(pedido, max = 200) {
 // pergunta simples pra IA (sem os extras dos comentários)
 async function iaTexto(pedido, max = 200) {
   if (!OPENAI_API_KEY && process.env.IA_FALSA) return [...pedido.matchAll(/\d+\) ([^:]+):/g)].map(m => m[1] + ', resposta rápida de teste aqui.').join(' || '); // só pra testar no computador do Claude
-  if (!OPENAI_API_KEY) return GEMINI_API_KEY ? geminiTexto(pedido, max) : '';
+  if (!chaveOpenAI()) return GEMINI_API_KEY ? geminiTexto(pedido, max) : '';
   for (const model of [...new Set([OPENAI_MODEL, 'gpt-4o-mini'])]) {
     try {
       const body = { model, messages: [{ role: 'system', content: PERSONA }, { role: 'user', content: pedido }] };
       if (/^gpt-5/.test(model)) body.max_completion_tokens = max * 2; else { body.max_tokens = max; body.temperature = .9; }
-      const r = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { Authorization: `Bearer ${OPENAI_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(12000) });
+      const r = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { Authorization: `Bearer ${chaveOpenAI() || OPENAI_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(12000) });
       if (r.status === 404 || r.status === 400) continue;
+      if (r.status === 429 || r.status === 401) { const txt = await r.text(); if (r.status === 401 || semCreditoOpenAI(chaveOpenAI(), txt)) { if (r.status === 401) pausaChaveOpenAI.set(chaveOpenAI(), Date.now() + 3600e3); if (chaveOpenAI()) continue; break; } }
       if (!r.ok) throw new Error('OpenAI ' + r.status);
       const j = await r.json(); const t = j.choices?.[0]?.message?.content?.trim(); if (t) return t;
     } catch (e) { console.log('Erro OpenAI (rajada):', e.message); break; }
