@@ -151,7 +151,7 @@ new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
   const p1 = tio.walker.pts[0]; tio.yaw = Math.atan2(p1.x - p0.x, p1.y - p0.y);
   pronto = true;
   if (CFG.jogo) try {
-    trabalho = criaTrabalho({ npc: () => npcKit && { ...npcKit, enfeita, cab: npcKit.cab }, grito: gritoJogo, scene, tio, trocar, nodePos, texturaJornal, criaCaminhao, batida, ctxSom, saida: () => saida(), relata, poeira, qs, anima });
+    trabalho = criaTrabalho({ turma: () => turmaKit, clonaPessoa, ossosBraco, ikBraco, grito: gritoJogo, scene, tio, trocar, nodePos, texturaJornal, criaCaminhao, batida, ctxSom, saida: () => saida(), relata, poeira, qs, anima });
     window.__jogo = trabalho;
     // carros estacionados na rua do trabalho saem (o caminhão do jornal fica ali)
     for (const [i, X, Z] of parados) if (Math.abs(X - trabalho.RUA) < 6 && Z > trabalho.AZ0 - 10 && Z < trabalho.AZ1 + 14) cars.set(i, 999, 999, 0);
@@ -651,6 +651,7 @@ export function receberFala(f) { if (f.id) { if (falasVistas.has(f.id)) return; 
   // e se for grande (5 moedas ou mais, ou com evento), na frente também dos comentários — no máximo a fala que já está tocando vem antes
   // cena fura a fila de tudo (no máximo termina a fala que já está tocando); o resto segue a ordem que o servidor mandou
   // (3 presentes, comentário de quem mandou presente, comentário normal)
+  if (f.urgente) { const i = fila.findIndex(x => !x.urgente && !x.evento); if (i >= 0) fila.splice(i, 0, f); else fila.push(f); tocarProxima(); return; }
   if (f.evento || f.prioridade) {
     const i = fila.findIndex(x => !x.evento);
     if (i >= 0) { fila.splice(i, 0, f); tocarProxima(); return; }

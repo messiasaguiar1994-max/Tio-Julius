@@ -421,6 +421,31 @@ const AGRADECE_JORNAL_GRANDE = [
   (n) => `Ô ${n}, com essa ajuda o caminhão quase fecha a porta sozinho! Muito obrigado!`,
   (n) => `${n}! Eu vou contar pro bairro inteiro que você carregou esse monte de jornal comigo. Obrigado!`,
 ];
+// modo jogo: na fase do jornal, cada diamante = 1 ajudante; na moto, jornal entregue
+function linhaAgradeceJogo(it) {
+  const n = limpaNome(it.nome);
+  const q = Math.max(1, (it.moedas || 1) * (it.qtd || 1));
+  if ((sessao.jogo || {}).fase === 'moto') return daPilha('cao', RECLAMA_CAO)(n, q); // na moto cada diamante solta um cachorro: ele reclama
+  return q > 1 ? daPilha('ajudantes', AGRADECE_AJUDANTES)(n, q) : daPilha('ajudante', AGRADECE_AJUDANTE)(n);
+}
+// agradece NA HORA, fora da fila: o chat ouve o obrigado enquanto o ajudante está trabalhando
+const AGRADECEU_JOGO = new Map();
+async function agradeceNaHora(it) {
+  try {
+    const agora = Date.now(), ult = AGRADECEU_JOGO.get(it.nome) || 0;
+    if (agora - ult < 15e3) { console.log('  (já agradeceu', it.nome, 'agora há pouco: só os ajudantes)'); return; }
+    AGRADECEU_JOGO.set(it.nome, agora); if (AGRADECEU_JOGO.size > 500) AGRADECEU_JOGO.clear();
+    const resposta = linhaAgradeceJogo(it);
+    let buf = null, qual = 'fish';
+    try { buf = await vozFish(resposta, sessao.voz); } catch { }
+    if (!buf) { qual = 'microsoft'; try { buf = await vozEdge(resposta); } catch { } }
+    let audio = null;
+    if (buf) { const id = randomUUID(); audios.set(id, { buf, t: Date.now() }); audio = '/audio/' + id; }
+    sessao.pendentes++; sessao.ultimaFala = Date.now();
+    console.log('Fala enviada: [agradece na hora]', it.nome, '|', resposta.slice(0, 60), '| voz:', qual);
+    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: null, vip: false, danca: false, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: '', presenteImg: it.giftImg || 'img/coracao.png', resposta, audio, tipo: 'presente', evento: null, gift: it.gift || '', moedas: it.moedas || 1, jornaisJa: true, urgente: true, prioridade: false });
+  } catch (e) { console.log('Erro no agradecimento na hora:', e.message); }
+}
 const AGRADECE_AJUDANTE = [
   (n) => `Valeu, ${n}! Chegou reforço! Enquanto ele carrega, eu respiro um pouquinho.`,
   (n) => `${n}, mandou um ajudante! Agora sim, minhas costas tiram cinco minutos de folga.`,
@@ -1144,7 +1169,7 @@ async function processa() {
       if (chave) it.acao = chave[0]; else it.podeAcao = true;
     }
     if (jogoAtivo()) { it.acao = null; it.podeAcao = false; it.danca = false; }
-    let resposta = (it.reclamaCao ? daPilha('cao', RECLAMA_CAO)(limpaNome(it.nome), it.qtd || 1) : it.agradeceJornal ? (sessao.jogo.fase === 'moto' ? daPilha('entrega', AGRADECE_ENTREGA) : ehRosa(it.gift || '') ? ((it.qtd || 1) > 1 ? ((n) => daPilha('ajudantes', AGRADECE_AJUDANTES)(n, it.qtd)) : daPilha('ajudante', AGRADECE_AJUDANTE)) : (it.valor || 0) >= 30 ? daPilha('jornalG', AGRADECE_JORNAL_GRANDE) : daPilha('jornal', AGRADECE_JORNAL))(limpaNome(it.nome)) : it.pedidoSalve ? recusaSalve(it.nome) : (it.frase && !it.historia) ? montaAgradece(it) : await respostaIA(it.nome, it.texto, it.tipo, it)).replace(/\s+/g, ' ');
+    let resposta = (it.reclamaCao ? daPilha('cao', RECLAMA_CAO)(limpaNome(it.nome), it.qtd || 1) : it.agradeceJornal ? linhaAgradeceJogo(it) : it.pedidoSalve ? recusaSalve(it.nome) : (it.frase && !it.historia) ? montaAgradece(it) : await respostaIA(it.nome, it.texto, it.tipo, it)).replace(/\s+/g, ' ');
     if (it.tipo === 'presente') resposta = semNomeDePresente(resposta, it.texto);
     resposta = resposta.replace(/(feito|como|igual a?(um)?|que nem)\s+(um\s+)?escravos?/gi, 'pesado').replace(/escrav\w*/gi, 'trabalhador');
     if (it.evento === 'bairro') { const n1 = limpaNome(it.nome); if (!new RegExp(n1.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(resposta)) resposta = n1 + ', ' + resposta.replace(/^\s*[A-ZÀ-Ú][\wÀ-ú]*,\s*/, ''); }
@@ -1333,7 +1358,11 @@ async function conectar(usuario) {
     if (evento) console.log('  evento no jogo:', evento);
     if (ehRosa(giftName) && !jogoAtivo()) { if (gImg && /^rose$/i.test(giftName.trim())) { BAL.imgRosa = '/foto?u=' + encodeURIComponent(gImg); } somaBaloes(qtd, nome); }
     const jaJogo = jogoAtivo(); // no modo jogo os jornais (ou cachorros) vão pra tela na hora; o agradecimento vem na vez dele
-    if (jaJogo) io.emit('jogoPresente', { tipo: 'presente', nome: limpaNome(nome), gift: giftName, moedas: moedas || 1, qtd });
+    if (jaJogo) {
+      io.emit('jogoPresente', { tipo: 'presente', nome: limpaNome(nome), foto: foto(d.user), gift: giftName, moedas: moedas || 1, qtd });
+      agradeceNaHora({ tipo: 'presente', nome, arroba: d.user?.displayId || d.user?.uniqueId || '', foto: foto(d.user), gift: giftName, moedas: moedas || 1, qtd, valor, giftImg: gImg ? '/foto?u=' + encodeURIComponent(gImg) : '' });
+      return;
+    }
     enfileira({ tipo: 'presente', nome, arroba: d.user?.displayId || d.user?.uniqueId || '', foto: foto(d.user), texto: giftName + (qtd > 1 ? ' x' + qtd : ''), gift: giftName, moedas: moedas || 1, giftImg: gImg ? '/foto?u=' + encodeURIComponent(gImg) : (IMG_EVENTO[evento] || ''), valor, valioso: valor >= 99, qtd, tamanho: evento ? 'pequeno' : tamanho, top, evento, jornaisJa: jaJogo }, true);
   });
   live.on(WebcastEvent.FOLLOW, (d) => {
@@ -1409,7 +1438,7 @@ io.on('connection', (s) => {
       s.emit('status', { texto: 'Modo teste (versão 06/12 15h25): clique uma vez na tela e depois nos botões', ok: true });
     } else if (teste) {
       clearInterval(testeTimer);
-      const tick = () => { const [n, t] = TESTE[testeK++ % TESTE.length]; enfileira(itemComentario(n, '', t)); if (testeK % 3 === 0) io.emit('seguiu', { nome: n, foto: '' }); if (testeK % 3 === 0) { const ev = [null, 'garca', 'patrao', 'touro'][(testeK / 3) % 4]; const gn = ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : ev === 'touro' ? 'Capybara' : 'Rose'; const jj = jogoAtivo(); if (jj) io.emit('jogoPresente', { tipo: 'presente', nome: limpaNome(n), gift: gn, moedas: 1, qtd: 1 }); enfileira({ tipo: 'presente', nome: n, foto: '', texto: gn, gift: gn, moedas: 1, qtd: 1, tamanho: 'pequeno', evento: jj ? null : ev, jornaisJa: jj }, true); } };
+      const tick = () => { const [n, t] = TESTE[testeK++ % TESTE.length]; enfileira(itemComentario(n, '', t)); if (testeK % 3 === 0) io.emit('seguiu', { nome: n, foto: '' }); if (testeK % 3 === 0) { const ev = [null, 'garca', 'patrao', 'touro'][(testeK / 3) % 4]; const gn = ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : ev === 'touro' ? 'Capybara' : 'Rose'; const jj = jogoAtivo(); if (jj) { io.emit('jogoPresente', { tipo: 'presente', nome: limpaNome(n), foto: '', gift: gn, moedas: 1, qtd: 1 }); agradeceNaHora({ tipo: 'presente', nome: n, foto: '', gift: gn, moedas: 1, qtd: 1, valor: 1 }); return; } enfileira({ tipo: 'presente', nome: n, foto: '', texto: gn, gift: gn, moedas: 1, qtd: 1, tamanho: 'pequeno', evento: jj ? null : ev, jornaisJa: jj }, true); } };
       setTimeout(tick, 2000); testeTimer = setInterval(tick, 15000);
     } else if (usuario) conectar(usuario.replace(/^@/, '').trim());
   });

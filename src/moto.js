@@ -8,7 +8,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 export function criaMoto(C, T) {
   const { scene, tio, nodePos, ctxSom, saida, batida } = C;
-  const { J, anim, pop, aviso, placar, ruido, guarda } = T;
+  const { J, anim, pop, aviso, placar, ruido, guarda, rotulos } = T;
 
   // ---------------- o bairro: ruas em grade (5 no sentido X, 5 no sentido Z). A moto anda só no asfalto.
   const NOS = [0, 1, 2, 3, 4].map(nodePos), LO = NOS[0], HI = NOS[4];
@@ -110,9 +110,9 @@ export function criaMoto(C, T) {
   // cachorros: cada rosa na fase da moto solta um (corre 15 s atrás do tio; se alcançar, derruba). No máximo 14 na tela; o resto espera a vez
   M.caes = []; M.filaCaes = [];
   const MAX_CAES = 14;
-  function soltaCachorro(quem, dur = 9) {
+  function soltaCachorro(quem, dur = 9, foto = '', calado = false) {
     if (!cachorroBase) return false;
-    if (M.caes.length >= MAX_CAES) { M.filaCaes.push({ quem, dur }); return true; }
+    if (M.caes.length >= MAX_CAES) { M.filaCaes.push({ quem, dur, foto }); return true; }
     const m = SkeletonUtils.clone(cachorroBase); m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; } });
     const box = new THREE.Box3().setFromObject(m); const h = box.max.y - box.min.y; m.scale.setScalar(.62 / Math.max(.01, h));
     const g = new THREE.Group(); g.add(m); scene.add(g);
@@ -122,12 +122,14 @@ export function criaMoto(C, T) {
     const lado = Math.random() < .5 ? -1 : 1;
     const f = frente(); g.position.set(M.pos.x + f.x * 16 + f.z * lado * 5, .16, M.pos.z + f.z * 16 - f.x * lado * 5); // sai de um quintal lá na frente e corre atrás da moto
     mixer.timeScale = .9 + Math.random() * .3;
-    const cc = { g, mixer, corre, t: -Math.random() * .6, lado, latido: Math.random() * .8, vai: false, dur, vel: 8.2 + Math.random() * 3.3 };
+    const cc = { g, mixer, corre, t: -Math.random() * .6, lado, latido: Math.random() * .8, vai: false, dur, vel: 8.2 + Math.random() * 3.3, quem: quem || '', sp: null };
+    if (quem && rotulos) { cc.sp = rotulos.pega(quem, foto); cc.sp.scale.multiplyScalar(1.15); scene.add(cc.sp); } // nome e foto de quem soltou, em cima do cachorro
     M.caes.push(cc);
     if (M.caes.length === 1 || Math.random() < .25) setTimeout(() => { if (!cc.vai && C.grito) C.grito('cachorro'); }, 1800);
-    pop('🐕 ' + (quem ? quem : 'au au!'), '#fcd34d');
+    if (!calado) pop('🐕 ' + (quem ? quem : 'au au!'), '#fcd34d');
     return true;
   }
+  function tiraCao(cc) { scene.remove(cc.g); if (cc.sp) { rotulos.solta(cc.quem, cc.sp); cc.sp = null; } }
   // quando o tio fala (ou grita), motor e latidos abaixam pra voz ficar bem por cima
   const baixa = () => (tio.falando || window.__gritando > performance.now()) ? .3 : 1;
   function latido() {
@@ -216,7 +218,7 @@ export function criaMoto(C, T) {
     M.ativo = false; moto.visible = false; seta.visible = false; barreiras.visible = false; desligaMotor(); tio.cenaLivre = false;
     for (const a of M.alvos) tiraAlvo(a); M.alvos = []; for (const o of M.obst) scene.remove(o.o); M.obst = [];
     for (const j of M.jornais) scene.remove(j.o); M.jornais = [];
-    for (const cc of M.caes) scene.remove(cc.g); M.caes = []; M.filaCaes = [];
+    for (const cc of M.caes) tiraCao(cc); M.caes = []; M.filaCaes = [];
     tio.obj.rotation.z = 0;
   }
 
@@ -484,7 +486,8 @@ export function criaMoto(C, T) {
       // alcançou: derruba (se ele não acabou de cair)
       if (!cc.vai && d < .9 && M.estado === 'anda' && montado && performance.now() > (M.imuneAte || 0)) { cai('cachorro'); M.imuneAte = performance.now() + 7500; }
       if (!cc.vai && cc.t > cc.dur) { cc.vai = true; cc.t = 0; }
-      if (cc.vai && cc.t > 3) { scene.remove(cc.g); M.caes.splice(i, 1); if (M.filaCaes.length) { const p = M.filaCaes.shift(); soltaCachorro(p.quem, p.dur); } }
+      if (cc.sp) cc.sp.position.set(cc.g.position.x, cc.g.position.y + 1.05, cc.g.position.z);
+      if (cc.vai && cc.t > 3) { tiraCao(cc); M.caes.splice(i, 1); if (M.filaCaes.length) { const p = M.filaCaes.shift(); soltaCachorro(p.quem, p.dur, p.foto, true); } }
     }
     if (latindo && (M.latido = (M.latido || 0) - dt) <= 0) { const n = M.caes.filter(c => !c.vai).length; M.latido = Math.max(.25, .9 - n * .06) + Math.random() * .3; latido(); }
     return true;
@@ -495,6 +498,13 @@ export function criaMoto(C, T) {
     if (!M.ativo) return false;
     if (f.evento) { M.esperaCena = performance.now(); return true; }
     if (J.fim) return true;
+    { // cada diamante = um cachorro correndo atrás dele por 15 s, com o nome e a foto de quem soltou
+      const q = Math.max(1, Math.min(300, (Number(f.moedas) || 1) * (Number(f.qtd) || 1)));
+      const nome = (f.nome || '?').slice(0, 24);
+      pop('🐕 ' + nome.slice(0, 16) + (q > 1 ? ' soltou ' + q + ' cachorros!' : ' soltou um cachorro!'), '#fcd34d');
+      for (let i = 0; i < q; i++) setTimeout(() => { if (M.ativo) soltaCachorro(nome, 15, f.foto || '', true); }, i * 120);
+      return true;
+    }
     n = Math.max(1, Math.min(J.metaE - J.entregas, n)); if (!(n > 0)) return true;
     const nome = (f.nome || '').slice(0, 16);
     const vis = Math.min(6, Math.ceil(n / POR_CAIXA)); let resto = n;
