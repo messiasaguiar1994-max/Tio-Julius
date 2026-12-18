@@ -238,17 +238,7 @@ async function respostaIA(nome, texto, tipo, it = {}) {
       } catch (e) { console.log('Erro OpenAI:', e.message); break; }
     }
   }
-  if (GEMINI_API_KEY) {
-    try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(12000),
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: PERSONA }] }, contents: [{ role: 'user', parts: [{ text: pedido }] }], generationConfig: { maxOutputTokens: it.historia ? 320 : 120, temperature: .9, thinkingConfig: { thinkingBudget: 0 } } }),
-      });
-      if (!r.ok) throw new Error('Gemini ' + r.status + ' ' + (await r.text()).slice(0, 200));
-      const j = await r.json(); const t = j.candidates?.[0]?.content?.parts?.map(p => p.text).join('').trim();
-      if (t) return comAbertura(t);
-    } catch (e) { console.log('Erro Gemini:', e.message); }
-  }
+  if (GEMINI_API_KEY) { const t = await geminiTexto(pedido, it.historia ? 320 : 150); if (t) return comAbertura(t); }
   // sem IA: conta a história da biblioteca do jeito que está escrita (sem o "obrigado" do começo, a abertura já agradece)
   if (tipo === 'presente' && it.evento) { const t = eventoPronto(limpaNome(nome), it); return Array.isArray(t) ? t.join(' || ') : t; }
   if (tipo === 'presente' && it.historia?.texto) return it.abertura + ' ' + it.historia.texto.replace(/^[^.!?]*(obrigad|valeu)[^.!?]*[.!?]\s*/i, '');
@@ -604,10 +594,33 @@ async function vozFish(texto, voz) {
   } catch (e) { console.log('Erro Fish:', e.message); return null; }
 }
 
+// Gemini (Google, tem plano grátis): tenta alguns modelos até um funcionar e guarda o que deu certo
+let geminiOk = null;
+async function geminiTexto(pedido, max = 200) {
+  const modelos = geminiOk ? [geminiOk] : [...new Set([GEMINI_MODEL, 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-3-flash'])];
+  for (const model of modelos) {
+    for (const semPensar of [true, false]) {
+      try {
+        const cfg = { maxOutputTokens: semPensar ? max : max + 1200, temperature: .9 }; if (semPensar) cfg.thinkingConfig = { thinkingBudget: 0 };
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(12000),
+          body: JSON.stringify({ systemInstruction: { parts: [{ text: PERSONA }] }, contents: [{ role: 'user', parts: [{ text: pedido }] }], generationConfig: cfg }),
+        });
+        if (r.status === 400 && semPensar) continue; // esse modelo não aceita desligar o "pensar": tenta de novo sem isso
+        if (r.status === 404 || r.status === 400) { console.log('Gemini modelo', model, r.status); break; }
+        if (!r.ok) throw new Error('Gemini ' + r.status + ' ' + (await r.text()).slice(0, 200));
+        const j = await r.json(); const t = j.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text).join('').trim();
+        if (t) { if (!geminiOk) { geminiOk = model; console.log('Gemini usando o modelo', model); } return t; }
+        break;
+      } catch (e) { console.log('Erro Gemini:', e.message); return ''; }
+    }
+  }
+  return '';
+}
 // pergunta simples pra IA (sem os extras dos comentários)
 async function iaTexto(pedido, max = 200) {
   if (!OPENAI_API_KEY && process.env.IA_FALSA) return [...pedido.matchAll(/\d+\) ([^:]+):/g)].map(m => m[1] + ', resposta rápida de teste aqui.').join(' || '); // só pra testar no computador do Claude
-  if (!OPENAI_API_KEY) return '';
+  if (!OPENAI_API_KEY) return GEMINI_API_KEY ? geminiTexto(pedido, max) : '';
   for (const model of [...new Set([OPENAI_MODEL, 'gpt-4o-mini'])]) {
     try {
       const body = { model, messages: [{ role: 'system', content: PERSONA }, { role: 'user', content: pedido }] };
@@ -618,6 +631,7 @@ async function iaTexto(pedido, max = 200) {
       const j = await r.json(); const t = j.choices?.[0]?.message?.content?.trim(); if (t) return t;
     } catch (e) { console.log('Erro OpenAI (rajada):', e.message); break; }
   }
+  if (GEMINI_API_KEY) return geminiTexto(pedido, max);
   return '';
 }
 
