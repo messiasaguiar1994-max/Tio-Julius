@@ -29,10 +29,11 @@
   /* placa do bairro */
   #converse { display: none; position: absolute; top: calc(var(--u) * 10.2); left: 50%; transform: translateX(-50%); z-index: 2; white-space: nowrap; color: #fff; font: 900 calc(var(--u) * 2.9) 'Arial Black', Arial, sans-serif; letter-spacing: .5px; background: rgba(0,0,0,.45); border-radius: 99px; padding: calc(var(--u) * .55) calc(var(--u) * 2.4); text-shadow: 0 1px 2px #000; animation: converse 2.4s ease-in-out infinite; }
   .modo-jogo #converse { display: block; }
-  #rosa-aj { display: none; position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--u) * 37.4); z-index: 2; align-items: center; gap: calc(var(--u) * 1.2); white-space: nowrap;
-    padding: calc(var(--u) * .5) calc(var(--u) * 2.4) calc(var(--u) * .5) calc(var(--u) * .9); border-radius: 99px; background: rgba(0,0,0,.55); border: calc(var(--u) * .35) solid #fbbf24;
-    color: #fde68a; font: 900 calc(var(--u) * 3.1) 'Arial Black', Arial, sans-serif; letter-spacing: .5px; text-shadow: 0 2px 4px rgba(0,0,0,.7); }
-  #rosa-aj img { height: calc(var(--u) * 5.2); width: auto; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+  /* discreto, no estilo do "Desejos dos espectadores" do TikTok: cartãozinho escuro meio transparente */
+  #rosa-aj { display: none; position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--u) * 37); z-index: 2; align-items: center; gap: calc(var(--u) * .9); white-space: nowrap;
+    padding: calc(var(--u) * .4) calc(var(--u) * 1.8) calc(var(--u) * .4) calc(var(--u) * .7); border-radius: calc(var(--u) * 1.6); background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.14);
+    color: rgba(255,255,255,.88); font: 700 calc(var(--u) * 2.3) Arial, sans-serif; letter-spacing: .2px; }
+  #rosa-aj img { height: calc(var(--u) * 3.6); width: auto; opacity: .95; }
   .modo-jogo #rosa-aj { display: flex; }
   #rosa-aj .so-moto, .fase-moto #rosa-aj .so-jornal { display: none; }
   .fase-moto #rosa-aj .so-moto { display: inline; }
