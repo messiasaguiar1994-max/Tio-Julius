@@ -613,7 +613,8 @@ async function listaModelosGoogle() {
   return modelosGoogle;
 }
 async function geminiTexto(pedido, max = 200) {
-  for (const model of await listaModelosGoogle()) {
+  const lista = await listaModelosGoogle();
+  for (const model of geminiOk && lista.includes(geminiOk) ? [geminiOk, ...lista.filter(m => m !== geminiOk)] : lista) {
     if ((descansoModelo.get(model) || 0) > Date.now()) continue;
     const gemma = /^gemma/.test(model);
     for (const semPensar of gemma ? [false] : [true, false]) {
@@ -622,15 +623,16 @@ async function geminiTexto(pedido, max = 200) {
         const body = gemma
           ? { contents: [{ role: 'user', parts: [{ text: `INSTRUÇÕES DO PERSONAGEM (siga sempre):\n${PERSONA}\n\n---\n${pedido}` }] }], generationConfig: cfg }
           : { systemInstruction: { parts: [{ text: PERSONA }] }, contents: [{ role: 'user', parts: [{ text: pedido }] }], generationConfig: cfg };
-        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(12000) });
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(gemma ? 7000 : 6000) });
         if (r.status === 400 && semPensar) continue;
+        if (r.status === 503 || r.status === 500) { descansoModelo.set(model, Date.now() + 120e3); console.log('Modelo ocupado', model); break; }
         if (r.status === 429) { descansoModelo.set(model, Date.now() + 60e3); console.log('Limite do modelo', model, '— descansando 1 min'); break; }
-        if (r.status === 404 || r.status === 400 || r.status === 403) { descansoModelo.set(model, Date.now() + 30 * 60e3); console.log('Modelo', model, r.status); break; }
+        if (r.status === 404 || r.status === 400 || r.status === 403) { descansoModelo.set(model, Date.now() + (r.status === 404 ? 24 * 3600e3 : 10 * 60e3)); console.log('Modelo', model, r.status); break; }
         if (!r.ok) throw new Error(r.status + ' ' + (await r.text()).slice(0, 200));
         const j = await r.json(); const t = (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text).join('').trim();
         if (t) { if (geminiOk !== model) { geminiOk = model; console.log('IA do Google usando', model); } return t; }
         break;
-      } catch (e) { console.log('Erro Google', model, e.message); break; }
+      } catch (e) { descansoModelo.set(model, Date.now() + 120e3); console.log('Erro Google', model, e.message); break; }
     }
   }
   return '';
