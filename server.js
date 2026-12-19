@@ -419,18 +419,68 @@ const AGRADECE_JORNAL_GRANDE = [
   (n) => `${n}! Eu vou contar pro bairro inteiro que você carregou esse monte de jornal comigo. Obrigado!`,
 ];
 // modo jogo: na fase do jornal, cada diamante = 1 ajudante; na moto, jornal entregue
+// modo jogo: cada faixa de diamantes vira uma coisa diferente no jogo
+//   1 = ajudante · 2 a 9 = café turbo · 10 a 29 = pássaro ladrão ou ventania · 30 a 99 = carrinho de mão · 100+ = empilhadeira
+let vezBaguncaJogo = 0;
+const CAFE_PENDENTE = new Map();
+function tipoJogo(moedas) {
+  const m = Math.max(1, Number(moedas) || 1);
+  if (m <= 1) return 'ajudante';
+  if (m < 10) return 'cafe';
+  if (m < 30) return (vezBaguncaJogo++ % 2) ? 'vento' : 'passaro';
+  if (m < 100) return 'carrinho';
+  return 'empilhadeira';
+}
 function linhaAgradeceJogo(it) {
   const n = limpaNome(it.nome);
   const q = Math.max(1, (it.moedas || 1) * (it.qtd || 1));
-  if ((sessao.jogo || {}).fase === 'moto') return q > 1 ? daPilha('peixes', AGRADECE_PEIXES)(n, q) : daPilha('peixe', AGRADECE_PEIXE)(n); // peixaria: ajudantes cortando peixe
+  const ev = it.evJogo || tipoJogo(it.moedas);
+  if (ev === 'passaro') return daPilha('passaro', RECLAMA_PASSARO)(n);
+  if (ev === 'vento') return daPilha('vento', RECLAMA_VENTO)(n);
+  if (ev === 'carrinho') return daPilha('carrinho', AGRADECE_CARRINHO)(n);
+  if (ev === 'empilhadeira') return daPilha('empilhadeira', AGRADECE_EMPILHADEIRA)(n);
+  if (ev === 'cafe') return daPilha('cafe', AGRADECE_CAFE)(n);
   return q > 1 ? daPilha('ajudantes', AGRADECE_AJUDANTES)(n, q) : daPilha('ajudante', AGRADECE_AJUDANTE)(n);
 }
+const RECLAMA_PASSARO = [
+  (n) => `${n}! Você soltou um pássaro ladrão em cima de mim?! Esse pacote era contado!`,
+  (n) => `Ô ${n}, esse passarinho aí levou meu jornal! Agora ele vai ler as notícias e eu vou ficar sem salário!`,
+  (n) => `${n}, pássaro ladrão! Nem o patrão me rouba assim tão rápido!`,
+  (n) => `${n}! Até os pássaros do bairro estão contra mim! Devolve meu pacote, bicho!`,
+  (n) => `Pássaro ladrão, ${n}! Se ele quiser jornal, que pague a assinatura igual todo mundo!`,
+];
+const RECLAMA_VENTO = [
+  (n) => `${n}, que ventania foi essa?! Meus jornais tão voando pelo bairro inteiro!`,
+  (n) => `Ô ${n}! Você mandou vento? Agora vou ter que catar jornal até no telhado da vizinha!`,
+  (n) => `${n}, essa ventania levou meu jornal! Pelo menos o calor passou, isso eu agradeço.`,
+  (n) => `${n}! Vento de graça eu aceito pra secar a camisa, não pra espalhar o meu serviço!`,
+];
+const AGRADECE_CARRINHO = [
+  (n) => `${n}, mandou um carrinho de mão cheio de pacote?! Isso sim é ajuda de verdade! Muito obrigado!`,
+  (n) => `Olha o carrinho de mão do ${n}! Rodinha rangendo, mas carregando tudo! Valeu demais!`,
+  (n) => `${n}, que carrinho bonito! Depois me empresta pra eu levar as compras do mês. Obrigado!`,
+  (n) => `Valeu, ${n}! Com esse carrinho eu economizo umas dez viagens e a sola do sapato agradece!`,
+];
+const AGRADECE_EMPILHADEIRA = [
+  (n) => `${n}! Uma EMPILHADEIRA?! Isso é coisa de rico! Muito obrigado, você é demais!`,
+  (n) => `Meu Deus, ${n} mandou a empilhadeira! Um palete inteiro de jornal! Eu vou até chorar... de economia!`,
+  (n) => `${n}, que máquina! Nunca vi tanto jornal subir de uma vez! Obrigado de coração!`,
+  (n) => `Olha a empilhadeira do ${n}! Agora sim o caminhão enche! Valeu demais, meu patrão do coração!`,
+];
+const AGRADECE_CAFE = [
+  (n) => `${n}, que cafezinho foi esse?! Me deu um poder que eu voei! E o melhor: foi de graça! Obrigado!`,
+  (n) => `Ô ${n}, esse café é dos bons! Carreguei tudo num piscar de olho! Pode mandar outro, hein?`,
+  (n) => `${n}, valeu pelo café! Eu tomo até a borra! Olha a velocidade que eu fiquei!`,
+  (n) => `Obrigado, ${n}! Café de graça é o melhor café do mundo. Me senti com vinte anos!`,
+  (n) => `${n}, esse café me deixou mais rápido que o caminhão do patrão! Muito obrigado!`,
+];
 // agradece NA HORA, fora da fila: o chat ouve o obrigado enquanto o ajudante está trabalhando
 const AGRADECEU_JOGO = new Map();
 async function agradeceNaHora(it) {
   try {
+    if (it.evJogo === 'cafe' && !it.depoisDoTurbo) return; // o tio agradece o café depois de usar o turbo
     const agora = Date.now(), ult = AGRADECEU_JOGO.get(it.nome) || 0;
-    if (agora - ult < 15e3) { console.log('  (já agradeceu', it.nome, 'agora há pouco: só os ajudantes)'); return; }
+    if (agora - ult < 15e3 && !it.depoisDoTurbo && it.evJogo !== 'passaro' && it.evJogo !== 'vento') { console.log('  (já agradeceu', it.nome, 'agora há pouco: só os ajudantes)'); return; }
     AGRADECEU_JOGO.set(it.nome, agora); if (AGRADECEU_JOGO.size > 500) AGRADECEU_JOGO.clear();
     const resposta = linhaAgradeceJogo(it);
     let buf = null, qual = 'fish';
@@ -814,6 +864,8 @@ const GEMIDOS = ['Aiii... minhas costas... ai, ai, ai...', 'Ooowww... quebrei tu
 const gritoCache = new Map();
 // modo jogo: o tio xingando o cachorro e reclamando do tombo (voz guardada; cada frase só é gerada uma vez)
 const GRITOS_JOGO = {
+  passaro: ['Pássaro ladrão! Devolve meu jornal!', 'Ei! Pássaro ladrão! Isso aí não é comida!', 'Volta aqui, pássaro ladrão! Esse pacote é contado!', 'Pássaro ladrão! Vai roubar do patrão, que ele tem mais!'],
+  vento: ['Ô ventania! Meus jornais!', 'Segura, segura! Lá se vai o jornal!', 'Ai, meu Deus, que vento é esse?!', 'Volta aqui, jornal! Vento sem vergonha!'],
   cachorro: ['Sai pra lá, cachorro! Essa calça é a única que eu tenho!', 'Xô! Vai morder o patrão, que ele tem plano de saúde!', 'Cachorro, eu não tenho nem pra mim, imagina pra você!', 'Sai daqui, totó! Essa canela já tá toda remendada!', 'Vai pra casa, cachorro! Eu não tenho dinheiro pra vacina!', 'Para de correr atrás de mim! Gasolina tá cara!'],
   mordida: ['Ai! Mordeu minha canela! Cachorro sem vergonha!', 'Ai, ai! Essa calça era nova! Comprei em mil novecentos e oitenta!', 'Ai! Agora vou ter que pagar vacina! Cachorro miserável!'],
   queda: ['Ai, minha coluna! Remédio tá caro!', 'Ai! Quem botou isso no meio da rua?!', 'Ooow... a farda! Agora vou ter que costurar!', 'Ai, ai... ainda bem que o chão é de graça...', 'Ai! Minha mobilete! Peça não dá em árvore!'],
@@ -1434,8 +1486,10 @@ async function conectar(usuario) {
     if (ehRosa(giftName) && !jogoAtivo()) { if (gImg && /^rose$/i.test(giftName.trim())) { BAL.imgRosa = '/foto?u=' + encodeURIComponent(gImg); } somaBaloes(qtd, nome); }
     const jaJogo = jogoAtivo(); // no modo jogo os jornais (ou cachorros) vão pra tela na hora; o agradecimento vem na vez dele
     if (jaJogo) {
-      io.emit('jogoPresente', { tipo: 'presente', nome: limpaNome(nome), foto: fotoGrande(d.user), gift: giftName, moedas: moedas || 1, qtd });
-      agradeceNaHora({ tipo: 'presente', nome, arroba: d.user?.displayId || d.user?.uniqueId || '', foto: foto(d.user), gift: giftName, moedas: moedas || 1, qtd, valor, giftImg: gImg ? '/foto?u=' + encodeURIComponent(gImg) : '' });
+      const evJogo = tipoJogo(moedas || 1);
+      if (evJogo === 'cafe') { CAFE_PENDENTE.set(limpaNome(nome), Date.now()); if (CAFE_PENDENTE.size > 300) CAFE_PENDENTE.clear(); }
+      io.emit('jogoPresente', { tipo: 'presente', nome: limpaNome(nome), foto: fotoGrande(d.user), gift: giftName, moedas: moedas || 1, qtd, evJogo });
+      agradeceNaHora({ evJogo, tipo: 'presente', nome, arroba: d.user?.displayId || d.user?.uniqueId || '', foto: foto(d.user), gift: giftName, moedas: moedas || 1, qtd, valor, giftImg: gImg ? '/foto?u=' + encodeURIComponent(gImg) : '' });
       return;
     }
     enfileira({ tipo: 'presente', nome, arroba: d.user?.displayId || d.user?.uniqueId || '', foto: foto(d.user), texto: giftName + (qtd > 1 ? ' x' + qtd : ''), gift: giftName, moedas: moedas || 1, giftImg: gImg ? '/foto?u=' + encodeURIComponent(gImg) : (IMG_EVENTO[evento] || ''), valor, valioso: valor >= 99, qtd, tamanho: evento ? 'pequeno' : tamanho, top, evento, jornaisJa: jaJogo }, true);
@@ -1515,7 +1569,7 @@ io.on('connection', (s) => {
       s.emit('status', { texto: 'Modo teste (versão 06/12 15h25): clique uma vez na tela e depois nos botões', ok: true });
     } else if (teste) {
       clearInterval(testeTimer);
-      const tick = () => { const [n, t] = TESTE[testeK++ % TESTE.length]; enfileira(itemComentario(n, '', t)); if (testeK % 3 === 0) io.emit('seguiu', { nome: n, foto: '' }); if (testeK % 3 === 0) { const ev = [null, 'garca', 'patrao', 'touro'][(testeK / 3) % 4]; const gn = ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : ev === 'touro' ? 'Capybara' : 'Rose'; const jj = jogoAtivo(); if (jj) { io.emit('jogoPresente', { tipo: 'presente', nome: limpaNome(n), foto: '', gift: gn, moedas: 1, qtd: 1 }); agradeceNaHora({ tipo: 'presente', nome: n, foto: '', gift: gn, moedas: 1, qtd: 1, valor: 1 }); return; } enfileira({ tipo: 'presente', nome: n, foto: '', texto: gn, gift: gn, moedas: 1, qtd: 1, tamanho: 'pequeno', evento: jj ? null : ev, jornaisJa: jj }, true); } };
+      const tick = () => { const [n, t] = TESTE[testeK++ % TESTE.length]; enfileira(itemComentario(n, '', t)); if (testeK % 3 === 0) io.emit('seguiu', { nome: n, foto: '' }); if (testeK % 3 === 0) { const ev = [null, 'garca', 'patrao', 'touro'][(testeK / 3) % 4]; const gn = ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : ev === 'touro' ? 'Capybara' : 'Rose'; const jj = jogoAtivo(); if (jj) { io.emit('jogoPresente', { tipo: 'presente', nome: limpaNome(n), foto: '', gift: gn, moedas: 1, qtd: 1, evJogo: 'ajudante' }); agradeceNaHora({ evJogo: 'ajudante', tipo: 'presente', nome: n, foto: '', gift: gn, moedas: 1, qtd: 1, valor: 1 }); return; } enfileira({ tipo: 'presente', nome: n, foto: '', texto: gn, gift: gn, moedas: 1, qtd: 1, tamanho: 'pequeno', evento: jj ? null : ev, jornaisJa: jj }, true); } };
       setTimeout(tick, 2000); testeTimer = setInterval(tick, 15000);
     } else if (usuario) conectar(usuario.replace(/^@/, '').trim());
   });
@@ -1523,6 +1577,11 @@ io.on('connection', (s) => {
   // ---------- modo jogo
   s.on('jogoEstado', (d) => { if (!d) return; const ant = sessao.jogo || {}; sessao.jogo = { caiu: ant.caiu, caes: Math.max(0, Number(d.caes) || 0), ajudantes: Math.max(0, Number(d.ajudantes) || 0), fase: d.fase === 'moto' ? 'moto' : 'jornal', nivel: Number(d.nivel) || 1, feitos: Number(d.feitos) || 0, meta: Number(d.meta) || 20, entregas: Number(d.entregas) || 0, metaE: Number(d.metaE) || 15, carregando: !!d.carregando, piloto: !!d.piloto, t: Date.now() }; io.emit('jogoPlacar', sessao.jogo); });
   s.on('jogoPiloto', (d) => io.emit('jogoPlacar', { ...(sessao.jogo || {}), piloto: !!(d && d.on), pilotoAte: (d && d.ate) || 0 }));
+  s.on('jogoAgradece', (d) => { // fim do turbo do café: agradece quem mandou
+    if (!d || d.tipo !== 'cafe' || !Array.isArray(d.nomes)) return;
+    for (const nome of d.nomes.slice(0, 3)) { const n = limpaNome(String(nome || '')); const t = CAFE_PENDENTE.get(n); if (!t || Date.now() - t > 5 * 60e3) continue; CAFE_PENDENTE.delete(n);
+      agradeceNaHora({ evJogo: 'cafe', depoisDoTurbo: true, tipo: 'presente', nome: n, foto: '', moedas: 5, qtd: 1 }); }
+  });
   s.on('jogoGrito', async (tipo, cb) => { cb = typeof cb === 'function' ? cb : () => { };
     const L = GRITOS_JOGO[tipo]; if (!L || Date.now() - (s.data.grito || 0) < 3000) return cb({});
     if (sessao.jogo && (tipo === 'queda' || tipo === 'mordida')) sessao.jogo.caiu = { t: Date.now(), tipo };

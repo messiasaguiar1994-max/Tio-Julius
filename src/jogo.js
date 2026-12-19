@@ -151,7 +151,7 @@ new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
   const p1 = tio.walker.pts[0]; tio.yaw = Math.atan2(p1.x - p0.x, p1.y - p0.y);
   pronto = true;
   if (CFG.jogo) try {
-    trabalho = criaTrabalho({ turma: () => turmaKit, clonaPessoa, ossosBraco, ikBraco, grito: gritoJogo, scene, tio, trocar, nodePos, texturaJornal, criaCaminhao, batida, ctxSom, saida: () => saida(), relata, poeira, qs, anima });
+    trabalho = criaTrabalho({ criaAve: () => criaGarca(), turma: () => turmaKit, clonaPessoa, ossosBraco, ikBraco, grito: gritoJogo, scene, tio, trocar, nodePos, texturaJornal, criaCaminhao, batida, ctxSom, saida: () => saida(), relata, poeira, qs, anima });
     window.__jogo = trabalho;
     // carros estacionados na rua do trabalho saem (o caminhão do jornal fica ali)
     for (const [i, X, Z] of parados) if (Math.abs(X - trabalho.RUA) < 6 && Z > trabalho.AZ0 - 10 && Z < trabalho.AZ1 + 14) cars.set(i, 999, 999, 0);
@@ -2477,10 +2477,14 @@ function botoesTeste() {
     bt('💪 Torcida', () => trabalho && trabalho.torcida({ nome: 'teste' }));
     bt('🤖 Piloto', () => trabalho && trabalho.piloto(!trabalho.estado.piloto));
     bt('🔁 Zerar dias', () => trabalho && trabalho.zera());
-    bt('🐟 Fase peixaria', () => trabalho && trabalho.irPara('moto'));
     bt('👋 Tchau', () => trabalho && trabalho.tchau());
-    bt('📰 Fase jornal', () => trabalho && trabalho.irPara('jornal'));
     bt('🌹 x10 ajudantes', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Rose', qtd: 10, moedas: 1 }));
+    bt('☕ Café turbo (5)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Finger Heart', qtd: 1, moedas: 5 }));
+    bt('🐦 Pássaro ladrão', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'X', qtd: 1, moedas: 10, evJogo: 'passaro' }));
+    bt('🌪️ Ventania', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'X', qtd: 1, moedas: 10, evJogo: 'vento' }));
+    bt('🛒 Carrinho (30)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Capybara', qtd: 1, moedas: 30 }));
+    bt('🚜 Empilhadeira (100)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'X', qtd: 1, moedas: 100 }));
+    bt('🎉 Festa', () => trabalho && trabalho.festa && trabalho.festa());
   }
   document.getElementById('palco').appendChild(box);
 }

@@ -38,6 +38,22 @@ export function criaAjudantes(A) {
   let faseDosAjudantes = null;
   const voos = [];
 
+  // ---------- carrinho de mão (pra quem manda presente de 30 a 99 diamantes)
+  function montaCarrinho(nPac) {
+    const g = new THREE.Group();
+    const verde = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: .5, metalness: .3 }), ferro = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: .5, metalness: .6 });
+    const bacia = new THREE.Mesh(new THREE.CylinderGeometry(.42, .3, .3, 4, 1, true), verde); bacia.rotation.y = Math.PI / 4; bacia.scale.set(1, 1, 1.4); bacia.position.set(0, .55, .1); bacia.material.side = THREE.DoubleSide; g.add(bacia);
+    const fundo = new THREE.Mesh(new THREE.BoxGeometry(.42, .03, .58), verde); fundo.position.set(0, .41, .1); g.add(fundo);
+    const roda = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .09, 16), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: .8 })); roda.rotation.z = Math.PI / 2; roda.position.set(0, .17, .58); g.add(roda);
+    for (const x of [-.22, .22]) {
+      const cabo = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, 1.25, 8), ferro); cabo.rotation.x = Math.PI / 2 - .32; cabo.position.set(x, .5, -.12); g.add(cabo);
+      const pe = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .38, 6), ferro); pe.position.set(x * .8, .2, -.15); g.add(pe);
+    }
+    const carga = new THREE.Group(); g.add(carga);
+    for (let i = 0; i < Math.min(10, nPac); i++) { const pc = A.novoPacote(); scene.remove(pc); pc.position.set(((i % 2) - .5) * .26, .52 + Math.floor(i / 4) * .2, -.08 + (Math.floor(i / 2) % 2) * .3); pc.scale.setScalar(.85); carga.add(pc); }
+    g.userData = { roda, carga, maos: [new THREE.Vector3(-.24, .74, -.66), new THREE.Vector3(.24, .74, -.66)] };
+    return g;
+  }
   function novo(item) {
     const kits = A.turma(); if (!kits || !kits.length) return false;
     const R = rotaDe(item.fase); if (!R) return false;
@@ -57,6 +73,11 @@ export function criaAjudantes(A) {
       pos: R.inicio(i), pega: R.pega(i), corta: R.corta ? R.corta(i) : null, joga: R.joga(i), volta: R.volta(i), sai: R.sai(i),
       vel, v: 1.55 * pressa, obj: null, obj0: null, yaw: Math.PI, braco: 0, golpes: 0, faca: null,
     };
+    if (item.carrinho) { // já chega com o carrinho cheio, direto pro caminhão
+      const c = montaCarrinho(item.pac); c.position.set(0, 0, .95); g.add(c); h.carrinho = c; h.estado = 'leva'; h.v = 2.0;
+      if (R.fase === 'jornal') h.pos.set(RUA + 6.6 + Math.random() * .8, 0, PILHA.z + 2.5);
+      h.joga = R.joga(1).add(new THREE.Vector3(0, 0, .5));
+    }
     h.pos.y = R.chao(h.pos.x);
     h.andar.play();
     lista.push(h);
@@ -75,6 +96,7 @@ export function criaAjudantes(A) {
   function tira(h) {
     if (h.obj) (h.R.tira || ((o) => scene.remove(o)))(h.obj);
     if (h.faca && h.R.tiraCutelo) h.R.tiraCutelo(h.faca);
+    if (h.carrinho) h.carrinho.userData.carga.clear();
     soltaRotulo(h.nome, h.sp);
     scene.remove(h.g); h.mixer.stopAllAction();
     h.g.traverse(o => { if (o.isMesh) o.material.dispose?.(); }); // a textura é do modelo (dividida): não descarta
@@ -121,6 +143,17 @@ export function criaAjudantes(A) {
       } else if (h.estado === 'leva') {
         segura = true;
         if (anda(h, h.joga, dt * .92)) { h.estado = 'joga'; h.t = 0; }
+      } else if (h.estado === 'joga' && h.carrinho) {
+        vira(h, R.yawJoga, dt);
+        const pacs = h.carrinho.userData.carga.children;
+        h.solta = h.solta || 0;
+        if (h.t > .4 && pacs.length && h.t > .4 + h.solta * .15) {
+          const pc = pacs[pacs.length - 1]; pc.updateMatrixWorld(true); const w = pc.getWorldPosition(new THREE.Vector3()); h.carrinho.userData.carga.remove(pc); pc.position.copy(w); pc.scale.setScalar(1); scene.add(pc); h.solta++;
+          const ultimo = pacs.length === 0, n = h.n; if (A.somJogar) A.somJogar();
+          voos.push({ o: pc, R, de: w, para: R.alvo(), t: 0, dur: .55, h: .9, n: ultimo ? n : 0, so: !ultimo });
+          if (ultimo) h.n = 0;
+        }
+        if (!pacs.length && h.t > .4 + h.solta * .15 + .5) { h.estado = 'volta'; h.t = 0; }
       } else if (h.estado === 'joga') {
         vira(h, R.yawJoga, dt);
         segura = h.t < .3;
@@ -139,6 +172,15 @@ export function criaAjudantes(A) {
       h.g.position.copy(h.pos); h.g.rotation.y = h.yaw;
       h.mixer.update(dt);
       h.g.updateMatrixWorld(true);
+      if (h.carrinho) {
+        h.carrinho.userData.roda.rotation.x += (h.andar.timeScale > 0 ? h.v : 0) * dt / .17;
+        if (h.ossos) { h.carrinho.updateMatrixWorld(true); const [me, md] = h.carrinho.userData.maos; _f.set(Math.sin(h.yaw), 0, Math.cos(h.yaw)); _l.set(_f.z, 0, -_f.x);
+          A.ikBraco([h.ossos.Lupperarm, h.ossos.Lforearm, h.ossos.Lhand], h.carrinho.localToWorld(md.clone()), _l.clone());
+          A.ikBraco([h.ossos.Rupperarm, h.ossos.Rforearm, h.ossos.Rhand], h.carrinho.localToWorld(me.clone()), _l.clone().negate()); }
+        if (h.osCab) h.osCab.getWorldPosition(_a); else _a.copy(h.pos).setY(h.pos.y + h.alt);
+        h.sp.position.set(_a.x, _a.y + .4 * h.alt / 1.75, _a.z);
+        continue;
+      }
       // braços: sobem pra segurar a carga e descem quando solta
       h.braco = Math.max(0, Math.min(1, h.braco + (segura || h.estado === 'corta' ? dt * 6 : -dt * 4)));
       if (h.estado === 'corta' && h.obj) {
@@ -165,7 +207,7 @@ export function criaAjudantes(A) {
     for (let i = voos.length - 1; i >= 0; i--) {
       const v = voos[i]; v.t += dt / v.dur; const k = Math.min(1, v.t);
       v.o.position.lerpVectors(v.de, v.para, k); v.o.position.y += Math.sin(k * Math.PI) * v.h; v.o.rotation.z += dt * 8;
-      if (k >= 1) { voos.splice(i, 1); (v.R.tira || ((o) => scene.remove(o)))(v.o); v.R.libera(v.n); v.R.chegou(v.n); }
+      if (k >= 1) { voos.splice(i, 1); (v.R.tira || ((o) => scene.remove(o)))(v.o); if (v.n) { v.R.libera(v.n); v.R.chegou(v.n); } }
     }
   }
   // cada diamante = um ajudante (um pacote de jornal / um peixe). Devolve quantas unidades foram reservadas.
@@ -180,11 +222,17 @@ export function criaAjudantes(A) {
     }
     return usado;
   }
+  function chegaCarrinho(f, pacotes) {
+    const R = rotaDe(J.fase); if (!R) return 0;
+    const n = Math.min(Math.max(1, pacotes) * R.por, R.restam()); if (n <= 0) return 0;
+    R.reserva(n); fila.unshift({ n, pac: Math.max(1, pacotes), carrinho: true, fase: J.fase, nome: (f.nome || '?').slice(0, 24), foto: f.foto || '' });
+    return n;
+  }
   function limpa() {
     for (const h of lista) { tira(h); if (h.n) h.R.libera(h.n); }
     for (const it of fila) { const R = rotaDe(it.fase); if (R) R.libera(it.n); }
     for (const v of voos) { (v.R.tira || ((o) => scene.remove(o)))(v.o); v.R.libera(v.n); }
     lista.length = 0; fila.length = 0; voos.length = 0;
   }
-  return { update, chegam, limpa, quantos: () => lista.length + fila.length, dbg: () => ({ fila: fila.length, l: lista.map(h => [h.estado, +h.pos.x.toFixed(1), +h.pos.z.toFixed(1)]) }) };
+  return { update, chegam, chegaCarrinho, limpa, quantos: () => lista.length + fila.length, dbg: () => ({ fila: fila.length, l: lista.map(h => [h.estado, +h.pos.x.toFixed(1), +h.pos.z.toFixed(1)]) }) };
 }

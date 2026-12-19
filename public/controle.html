@@ -40,10 +40,9 @@
 </div>
 <div id="ctrl">
   <div id="topo"><h1>CONTROLE DO TIO JULIUS</h1><div id="placar">📰 —</div><div id="st">conectando…</div></div>
-  <div id="dica">No PC: use <b>W A S D</b> e <b>ESPAÇO</b> com esta página aberta e clicada.<br><b>📰 Jornal:</b> ESPAÇO pega na banca e joga no caminhão.<br><b>🐟 Peixaria:</b> ESPAÇO dá uma facada (3 facadas = um peixe no balde).</div>
+  <div id="dica">No PC: use <b>W A S D</b> e <b>ESPAÇO</b> com esta página aberta e clicada.<br><b>📰 Jornal:</b> ESPAÇO pega na banca e joga no caminhão.</div>
   <div id="pad"><button id="bW">▲</button><button id="bA">◀</button><button id="bS">▼</button><button id="bD">▶</button></div>
   <button class="bt" id="bEsp">ESPAÇO · PEGAR / JOGAR</button>
-  <div id="linha"><button class="bt" id="bJornal">📰 Fase jornal</button><button class="bt" id="bMoto">🐟 Fase peixaria</button></div>
   <div id="linha"><button class="bt" id="bPiloto">🤖 Piloto automático</button></div>
   <div id="linha"><button class="bt" id="bZera">🔄 Zerar placar (live nova)</button></div>
 </div>
@@ -89,8 +88,6 @@
   }
   $('bEsp').addEventListener('touchstart', (e) => { e.preventDefault(); acao(); }, { passive: false });
   $('bEsp').addEventListener('mousedown', acao);
-  $('bJornal').onclick = () => { if (entrou) sock.emit('jogoCtrl', { fase: 'jornal' }); };
-  $('bMoto').onclick = () => { if (entrou) sock.emit('jogoCtrl', { fase: 'moto' }); };
   $('bZera').onclick = () => { if (entrou && confirm('Zerar o placar? Volta pro dia 1, com o caminhão e o balde vazios.')) sock.emit('jogoCtrl', { zera: 1 }); };
   $('bPiloto').onclick = () => { if (!entrou) return; sock.emit('jogoCtrl', { piloto: !pilotoOn }); };
   const MAPA = { w: 'w', arrowup: 'w', a: 'a', arrowleft: 'a', s: 's', arrowdown: 's', d: 'd', arrowright: 'd', shift: 'shift' };

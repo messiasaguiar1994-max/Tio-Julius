@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { criaPeixaria } from './peixe.js'; // a fase 2 (internamente ainda chamada de 'moto') agora é a peixaria do mercado
+import { criaPresentes, tipoDoPresente } from './presentes.js'; // presentes do jogo: café turbo, pássaro, ventania, carrinho, empilhadeira, festa
 import { criaAjudantes } from './ajudantes.js';
 import { criaRotulos } from './rotulos.js';
 
@@ -56,7 +56,7 @@ export function criaTrabalho(C) {
   const jornaisDoPresente = (f) => { const q = Math.max(1, Number(f.qtd) || 1); const m = Number(f.moedas) || Math.max(1, Math.round((Number(f.valor) || q) / q)); return jornaisPorUnidade(m) * q; };
   J.meta = metaDo(J.nivel); if (J.feitos >= J.meta) J.feitos = 0;
   J.voando = 0; // jornais voando pro caminhão agora
-  J.fase = salvoJ.fase === 'moto' ? 'moto' : 'jornal'; J.metaE = metaEDo(J.nivel); J.entregas = Math.min(J.metaE - 1, Math.max(0, salvoJ.entregas | 0));
+  J.fase = 'jornal'; // só a fase do caminhão de jornal (a peixaria saiu) J.metaE = metaEDo(J.nivel); J.entregas = Math.min(J.metaE - 1, Math.max(0, salvoJ.entregas | 0));
   const guarda = () => { try { localStorage.setItem('tioTrabalho', JSON.stringify({ nivel: J.nivel, feitos: J.feitos, fase: J.fase, entregas: J.entregas })); } catch { } };
   let moto = null;
 
@@ -181,8 +181,8 @@ export function criaTrabalho(C) {
   }
   function ajuda() {
     aviso(J.fase === 'moto'
-      ? '🐟 COMANDOS<small>ESPAÇO dá uma facada (3 facadas = peixe no balde)<br>P piloto automático<br>1 fase do caminhão · 2 fase da peixaria · 0 zera o placar</small>'
-      : '📰 COMANDOS<small>W A S D anda · SHIFT corre · ESPAÇO pega na banca / joga no caminhão / pula<br>P piloto automático · 1 fase do caminhão · 2 fase da peixaria · 0 zera o placar</small>', 6000);
+      ? '🐟 COMANDOS<small>ESPAÇO dá uma facada (3 facadas = peixe no balde)<br>P piloto automático<br>0 zera o placar</small>'
+      : '📰 COMANDOS<small>W A S D anda · SHIFT corre · ESPAÇO pega na banca / joga no caminhão / pula<br>P piloto automático · 0 zera o placar</small>', 6000);
   }
   function aviso(txt, ms = 4500) { if (!banner) return; banner.innerHTML = txt; banner.classList.add('mostra'); clearTimeout(aviso.t); aviso.t = setTimeout(() => banner.classList.remove('mostra'), ms); }
 
@@ -212,7 +212,7 @@ export function criaTrabalho(C) {
   }
   // live nova: placar do zero (dia 1, caminhão vazio, balde vazio) e volta pra fase do jornal
   function zeraTudo() {
-    try { ajud.limpa(); } catch { }
+    try { ajud.limpa(); pres.limpa(); } catch { }
     J.nivel = 1; J.feitos = 0; J.meta = metaDo(1); J.entregas = 0; J.metaE = metaEDo(1); J.voando = 0; J.voandoP = 0; J.fim = false;
     if (J.carregando) { tiraPacote(J.carregando); J.carregando = null; } for (const c of J.chao) tiraPacote(c); J.chao = [];
     guarda(); desenhaCarga(); desenhaPilha(); placar();
@@ -252,9 +252,9 @@ export function criaTrabalho(C) {
   function viraPara(p) { tio.yawAlvo = Math.atan2(p.x - tio.pos.x, p.z - tio.pos.z); }
   function pegar(doChao) {
     J.estado = 'pegar'; J.t = 0; J.doChao = doChao; viraPara(doChao ? doChao.position : PILHA);
-    anim('pegando_objeto', .15, 1.6);
+    anim('pegando_objeto', .15, J.cafe && J.cafe.fase === 'turbo' ? 2.3 : 1.6);
   }
-  function jogar() { J.estado = 'jogar'; J.t = 0; viraPara(BOCA); anim('arremessando', .15, 1.35); }
+  function jogar() { J.estado = 'jogar'; J.t = 0; viraPara(BOCA); anim('arremessando', .15, J.cafe && J.cafe.fase === 'turbo' ? 1.95 : 1.35); }
   function pular() { J.estado = 'pular'; J.t = 0; anim('pulo', .1, 1.05); }
   function soltar() {
     const c = J.carregando; if (!c) return; J.carregando = null;
@@ -297,14 +297,17 @@ export function criaTrabalho(C) {
       if (J.carregando) soltar();
       J.estado = 'comemora'; J.t = 0; anim('comemorando', .2, 1); somFanfarra();
       aviso(`🎉 CAMINHÃO CHEIO!<small>${J.meta} jornais carregados</small>`, 6000);
+      if (J.cafe) pres.fimCafe();
+      pres.festa();
     }, 600);
     // fecha as portas e o caminhão sai
     let t = 0; const portas = caminhao.userData.portas, z0 = caminhao.position.z;
     C.anima((dt) => {
       t += dt;
-      const k = Math.min(1, t / 1.2); portas.forEach((p, i) => { p.rotation.y = (i ? 1 : -1) * 1.95 * (1 - k); });
-      if (t > 2.2) { const tt = t - 2.2; caminhao.position.z = z0 - 2.4 * tt * tt; for (const r of caminhao.userData.rodas) r.rotation.x += dt * tt * 6; }
-      if (t > 8) { vaiPraEntregas(); return false; }
+      const k = Math.min(1, Math.max(0, t - 8.2) / 1.2); portas.forEach((p, i) => { p.rotation.y = (i ? 1 : -1) * 1.95 * (1 - k); });
+      const T0 = 9.5; // espera a festa
+      if (t > T0) { const tt = t - T0; caminhao.position.z = z0 - 2.4 * tt * tt; for (const r of caminhao.userData.rodas) r.rotation.x += dt * tt * 6; }
+      if (t > T0 + 5.5) { escurece(() => { tio.pos.set((AX0 + AX1) / 2, .16, PEGA.z - 2); tio.yaw = 0; tio.yawAlvo = 0; J.estado = 'livre'; J.top = {}; novoDia(); }); return false; }
     });
   }
   // depois de carregar o caminhão: hora das entregas na mobilete
@@ -366,13 +369,17 @@ export function criaTrabalho(C) {
     }
     J.t += dt;
     if (J.tchauAte > performance.now() && !J.carregando && J.estado === 'livre') { anim('parado', .2); tio.yawAlvo = 0; return; } // dando tchau: para e vira pra câmera
+    if (J.cafe && J.cafe.fase === 'bebe') { // tomando o café: parado, de frente pra câmera
+      anim(J.carregando ? 'carregando_caixa' : 'parado', .2); tio.yawAlvo = 0; let d = -tio.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); tio.yaw += d * Math.min(1, dt * 10); return; }
+    const turbo = !!(J.cafe && J.cafe.fase === 'turbo');
+    if (turbo) J.t += dt * 1.4; // pega e joga bem mais rápido
     // volta pra área do trabalho se uma cena levou ele pra longe
     if (tio.pos.x < AX0 - .3 || tio.pos.x > AX1 + .3 || tio.pos.z < AZ0 - .3 || tio.pos.z > AZ1 + .3) { tio.pos.x = clampX(tio.pos.x); tio.pos.z = clampZ(tio.pos.z); tio.pos.y = .16; }
     let ix = 0, iz = 0;
     const agora = performance.now();
     if (J.piloto && agora > J.piloto) piloto(false);
     const manual = tecla.w || tecla.a || tecla.s || tecla.d || remoto.w || remoto.a || remoto.s || remoto.d;
-    if (J.piloto && !manual && agora - ultimoManual > 1500) { // piloto automático: busca, leva e joga
+    if (turbo || (J.piloto && !manual && agora - ultimoManual > 1500)) { // piloto automático (e o turbo do café): busca, leva e joga
       const alvo = J.carregando ? ENTREGA : (J.chao[0] ? J.chao[0].position : PEGA);
       const dx = alvo.x - tio.pos.x, dz = alvo.z - tio.pos.z, d = Math.hypot(dx, dz);
       if (J.estado === 'livre' && !J.fim) {
@@ -389,13 +396,13 @@ export function criaTrabalho(C) {
     if (livre && k > .01 && !J.fim) {
       ix /= k; iz /= k;
       // anda normal; segurando SHIFT, corre (o piloto automático corre)
-      const corre = tecla.shift || remoto.shift || (J.piloto && !manual);
-      const vel = (J.carregando ? (corre ? 2.7 : 1.7) : (corre ? 3.6 : 1.9)) * (agora < J.boost ? 1.3 : 1);
+      const corre = turbo || tecla.shift || remoto.shift || (J.piloto && !manual);
+      const vel = (J.carregando ? (corre ? 2.7 : 1.7) : (corre ? 3.6 : 1.9)) * (agora < J.boost ? 1.3 : 1) * (turbo ? 3.2 : 1);
       tio.pos.x = clampX(tio.pos.x + ix * vel * dt); tio.pos.z = clampZ(tio.pos.z + iz * vel * dt); tiraDoCaminhao(tio.pos); tio.pos.y = Math.abs(tio.pos.x - RUA) < 3.65 ? .02 : .16; // no asfalto ou na calçada (o meio-fio começa antes dos 4 m)
       tio.yawAlvo = Math.atan2(ix, iz);
       if (J.estado === 'livre') {
-        if (J.carregando) anim('correndo_com_caixa', .2, vel / 2.7);
-        else if (corre) anim('correndo', .2, vel / 2.9);
+        if (J.carregando) anim('correndo_com_caixa', .2, Math.min(2.6, vel / 2.7));
+        else if (corre) anim('correndo', .2, Math.min(2.6, vel / 2.9));
         else anim('andar', .25, vel / (tio.passo || 1.5));
       }
     } else if (J.estado === 'livre') anim(J.carregando ? 'carregando_caixa' : 'parado', .25, 1);
@@ -412,6 +419,7 @@ export function criaTrabalho(C) {
       if (J.t > .62 && J.carregando) {
         const c = J.carregando; J.carregando = null; somJogar(); J.voando += PACOTE;
         J.voos.push({ obj: c, de: c.position.clone(), para: bocaMundo(new THREE.Vector3()).add(_a.set((Math.random() - .5) * .6, 0, -.4)), t: 0, dur: .6, h: 1.2, gira: true, fim: (o) => { tiraPacote(o); J.voando -= PACOTE; chegouNoCaminhao(PACOTE); pop('📰 +' + PACOTE, '#fde68a'); } });
+        pres.pacoteEntregue();
       }
       if (J.t > 1.15) J.estado = 'livre';
     } else if (J.estado === 'pular') { if (J.t > .85) J.estado = 'livre'; }
@@ -457,28 +465,27 @@ export function criaTrabalho(C) {
 
   // ---------------- presentes e chat
   // presente: o tio agradece (a fala dele começa) e logo depois os jornais voam pro caminhão / pras caixas
+  let vezBagunca = 0;
   function presente(f) {
     if (!f || f.tipo !== 'presente') return;
-    const n = jornaisDoPresente(f);
     setTimeout(() => {
       if (f.evento || J.fim) return;
-      if (J.fase === 'moto') { // peixaria: cada diamante = um ajudante que corta um peixe
-        const q = Math.max(1, (Number(f.moedas) || 1) * (Number(f.qtd) || 1));
-        const usado = ajud.chegam(f, q); if (usado <= 0) return;
-        somPlim(); pop('🙋 ' + (f.nome || '').slice(0, 16) + (usado > 1 ? ' trouxe ' + usado + ' ajudantes' : ' trouxe um ajudante') + ' +' + usado + ' 🐟', '#fda4af');
-        return;
-      }
-      if (J.fase === 'jornal') { // cada diamante = um ajudante, com o nome e a foto de quem mandou
-        const q = Math.max(1, (Number(f.moedas) || 1) * (Number(f.qtd) || 1));
-        const usado = ajud.chegam(f, q); if (usado <= 0) return;
+      const q = Math.max(1, Number(f.qtd) || 1), m = Math.max(1, Number(f.moedas) || 1);
+      let tipo = f.evJogo || tipoDoPresente(m);
+      if (tipo === 'bagunca') tipo = (vezBagunca++ % 2) ? 'vento' : 'passaro';
+      if (tipo === 'ajudante') { // cada diamante = um ajudante, com o nome e a foto de quem mandou
+        const usado = ajud.chegam(f, m * q); if (usado <= 0) return; pres.soma(f.nome, f.foto, usado);
         const nAj = Math.ceil(usado / PACOTE);
         somPlim(); pop('🙋 ' + (f.nome || '').slice(0, 16) + (nAj > 1 ? ' trouxe ' + nAj + ' ajudantes' : ' trouxe um ajudante') + ' +' + usado + ' 📰', '#fda4af');
         return;
       }
-      const m = Math.min(n, restam()); if (m <= 0) return;
-      const vis = Math.min(8, Math.ceil(m / PACOTE)); let resto = m;
-      for (let i = 0; i < vis; i++) { const parte = i === vis - 1 ? resto : Math.floor(m / vis); resto -= parte; pacoteVoando(i * .2, parte); }
-      somPlim(); pop('🎁 ' + (f.nome || '').slice(0, 16) + ' +' + m + ' 📰', '#fde68a');
+      if (tipo === 'carrinho') { // carrinho de mão: 1 pacote por diamante
+        let total = 0; for (let i = 0; i < Math.min(q, 5); i++) total += ajud.chegaCarrinho(f, m);
+        if (total <= 0) return; pres.soma(f.nome, f.foto, total);
+        somPlim(); pop('🛒 ' + (f.nome || '').slice(0, 14) + ' +' + total + ' 📰', '#fde68a');
+        return;
+      }
+      pres.presente(f, tipo);
     }, 250);
   }
   function torcida(d) {
@@ -498,12 +505,14 @@ export function criaTrabalho(C) {
 
   // ---------------- começa
   montaCaminhao(); desenhaPilha(); placar();
-  moto = criaPeixaria(C, { rotulos, J, anim, pop, aviso, placar, ruido, guarda, fimEntregas: () => fimEntregas() });
+  moto = null;
+  const pres = criaPresentes({ C, J, scene, tio, anim, pop, aviso, ruido, ctxSom, saida, somJogar, somPlim, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, restam, PACOTE, RUA, PILHA, PEGA, ENTREGA, BOCA, CAMINHAO, rotulos,
+    criaAve: C.criaAve, texturaJornal, grito: (t) => C.grito && C.grito(t), turma: () => (C.turma && C.turma()), clonaPessoa: C.clonaPessoa, ossosBraco: C.ossosBraco, ikBraco: C.ikBraco, desenhaPilha });
   tio.pos.set((AX0 + AX1) / 2, .16, PEGA.z - 2); tio.yaw = 0; tio.yawAlvo = 0;
   setTimeout(() => aviso(`📰 DIA ${J.nivel}<small>carregar o caminhão do jornal</small>`, 4000), 1500);
   if (qs.get('piloto') === '1') setTimeout(() => piloto(true), 2500);
   const api = { depoisRender: (r) => { if (moto) moto.pip(r); }, mover, camera, presente, torcida, controleRemoto, piloto, naArea, estado: J, RUA, AZ0, AZ1, AX0, AX1,
-    irPara, moto: () => moto, tchau: () => { J.tchauAte = performance.now() + 3600; }, ajudantes: () => ajud.quantos(), ajudDbg: () => ajud.dbg(),
+    irPara, moto: () => moto, festa: () => pres.festa(), tchau: () => { J.tchauAte = performance.now() + 3600; }, ajudantes: () => ajud.quantos(), ajudDbg: () => ajud.dbg(),
     tropecar: () => tropecar('teste'), ajuda: (n) => presente({ tipo: 'presente', nome: 'teste', valor: n, gift: 'Rose' }), atrapalha: () => presente({ tipo: 'presente', nome: 'teste', gift: 'GG' }), zera: () => { J.nivel = 1; J.feitos = 0; J.meta = metaDo(1); guarda(); desenhaCarga(); desenhaPilha(); placar(); } };
   return api;
 }
