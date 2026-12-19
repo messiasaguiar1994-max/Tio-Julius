@@ -187,7 +187,7 @@ export function criaPresentes(P) {
   function cenaVento(f) {
     
     let somV = null, de = null, gritou = {}, perdeu = false;
-    poeNaFila({ tipo: 'vento', agradece: nomeDe(f), prendeTio: true, leva: 4 + Math.floor(Math.random() * 5),
+    poeNaFila({ tipo: 'vento', agradece: nomeDe(f), prendeTio: true, leva: 6,
       inicio() { musica('silencio'); somV = tocar('sons/cena_vento.mp3', .95); de = tio.pos.clone(); },
       update() {
         const t = this.t;
@@ -253,6 +253,7 @@ export function criaPresentes(P) {
         if (t > 3.6 && !this.g2) { this.g2 = 1; grita('passaros2'); }
         if (t > 6.2 && !foi) { // cada um pega um jornal e vai embora pro horizonte
           foi = true;
+          { const tir = P.tiraJornais ? P.tiraJornais(10 * PACOTE) : 0; if (tir > 0) P.pop('🐦 -' + tir + ' 📰', '#93c5fd'); }
           for (const b of aves) { b.pac = P.novoPacote(); b.pac.scale.setScalar(.55); b.pac.position.copy(b.ave.position); b.sai = V(tio.pos.x + (Math.random() - .5) * 20, 12 + Math.random() * 6, tio.pos.z + (this.var ? this.var.dir : -1) * (60 + Math.random() * 20)); }
         }
         if (t > 6.8 && !this.g3) { this.g3 = 1; grita('passarosFoge'); }
