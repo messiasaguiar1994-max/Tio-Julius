@@ -5,10 +5,10 @@ export function criaRotulos(scene) {
   function rotulo(nome, foto) {
     let r = rotulos.get(nome);
     if (!r) {
-      const c = document.createElement('canvas'); c.width = 256; c.height = 300; const g = c.getContext('2d');
-      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const c = document.createElement('canvas'); c.width = 512; c.height = 600; const g = c.getContext('2d'); g.scale(2, 2); g.imageSmoothingQuality = 'high'; // o dobro de pixels: foto nítida
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
       const desenha = (img) => {
-        g.clearRect(0, 0, 256, 300);
+        g.clearRect(0, 0, 256, 300); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
         g.fillStyle = '#1b1b1b'; g.beginPath(); g.arc(128, 104, 100, 0, Math.PI * 2); g.fill();
         g.fillStyle = '#f97316'; g.beginPath(); g.arc(128, 104, 94, 0, Math.PI * 2); g.fill();
         g.save(); g.beginPath(); g.arc(128, 104, 82, 0, Math.PI * 2); g.clip();
@@ -26,7 +26,7 @@ export function criaRotulos(scene) {
     }
     r.n++;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: r.tex, transparent: true, depthWrite: false }));
-    sp.scale.set(.5, .5 * 300 / 256, 1); sp.renderOrder = 3;
+    sp.scale.set(.55, .55 * 300 / 256, 1); // 10% maior sp.renderOrder = 3;
     return sp;
   }
   function soltaRotulo(nome, sp) {

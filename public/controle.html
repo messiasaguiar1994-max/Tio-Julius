@@ -40,10 +40,10 @@
 </div>
 <div id="ctrl">
   <div id="topo"><h1>CONTROLE DO TIO JULIUS</h1><div id="placar">📰 —</div><div id="st">conectando…</div></div>
-  <div id="dica">No PC: use <b>W A S D</b> e <b>ESPAÇO</b> com esta página aberta e clicada.<br><b>📰 Jornal:</b> ESPAÇO pega na banca e joga no caminhão.<br><b>🛵 Moto:</b> W acelera, S freia, A/D desvia, ESPAÇO joga o jornal.</div>
+  <div id="dica">No PC: use <b>W A S D</b> e <b>ESPAÇO</b> com esta página aberta e clicada.<br><b>📰 Jornal:</b> ESPAÇO pega na banca e joga no caminhão.<br><b>🐟 Peixaria:</b> ESPAÇO dá uma facada (3 facadas = um peixe no balde).</div>
   <div id="pad"><button id="bW">▲</button><button id="bA">◀</button><button id="bS">▼</button><button id="bD">▶</button></div>
   <button class="bt" id="bEsp">ESPAÇO · PEGAR / JOGAR</button>
-  <div id="linha"><button class="bt" id="bJornal">📰 Fase jornal</button><button class="bt" id="bMoto">🛵 Fase moto</button></div>
+  <div id="linha"><button class="bt" id="bJornal">📰 Fase jornal</button><button class="bt" id="bMoto">🐟 Fase peixaria</button></div>
   <div id="linha"><button class="bt" id="bPiloto">🤖 Piloto automático</button></div>
 </div>
 <script src="/socket.io/socket.io.js"></script>
@@ -63,7 +63,7 @@
   sock.on('disconnect', () => { $('st').textContent = 'sem conexão… tentando de novo'; });
   function placar(p) {
     if (!p) return;
-    if (p.meta) $('placar').innerHTML = p.fase === 'moto' ? `🛵 DIA ${p.nivel} <b>${p.entregas}/${p.metaE}</b>` : `📰 DIA ${p.nivel} <b>${p.feitos}/${p.meta}</b>`;
+    if (p.meta) $('placar').innerHTML = p.fase === 'moto' ? `🐟 DIA ${p.nivel} <b>${p.entregas}/${p.metaE}</b>` : `📰 DIA ${p.nivel} <b>${p.feitos}/${p.meta}</b>`;
     if ('piloto' in p) { pilotoOn = !!p.piloto; if (p.pilotoAte) pilotoAte = p.pilotoAte; if (!pilotoOn) pilotoAte = 0; botaoPiloto(); }
   }
   sock.on('jogoPlacar', placar);

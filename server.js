@@ -172,15 +172,15 @@ const RE_FE = /\b(deus|jesus|cristo|senhor jesus|nossa senhora|virgem maria|esp[
 function agoraNoJogo() {
   const j = sessao.jogo || {}; const c = j.caiu && Date.now() - j.caiu.t < 14e3 ? j.caiu : null;
   const fazendo = j.fase === 'moto'
-    ? `está pilotando sua mobilete velha pelas ruas do bairro, entregando jornal nas caixas de correio das casas (já entregou ${j.entregas || 0} de ${j.metaE || 200} jornais hoje)`
+    ? `está atrás da bancada da peixaria do mercado, cortando peixe com um cutelo e jogando num balde transparente enorme (já cortou ${j.entregas || 0} de ${j.metaE || 200} peixes hoje)${j.ajudantes ? `, com ${j.ajudantes} ajudante${j.ajudantes > 1 ? 's' : ''} cortando peixe junto` : ''}`
     : `está carregando pacotes de jornal da banca até o caminhão do jornal, na calçada (já colocou ${j.feitos || 0} de ${j.meta || 1000} jornais no caminhão hoje)${j.carregando ? ', com um pacote nos braços agora' : ''}${j.ajudantes ? `, e tem ${j.ajudantes} ajudante${j.ajudantes > 1 ? 's' : ''} carregando jornal junto com ele agora` : ''}`;
   const caiu = c ? (c.tipo === 'mordida' ? ' Neste instante você ACABOU de ser derrubado da mobilete por um cachorro e está se levantando do chão, todo dolorido.' : ' Neste instante você ACABOU de cair da mobilete (buraco ou batida) e está se levantando do chão, todo dolorido.') : '';
   const caes = j.caes ? ` Tem ${j.caes} cachorro${j.caes > 1 ? 's' : ''} correndo atrás de você agora.` : '';
   return { fazendo, caiu, caes };
 }
-function contextoJogo(curto) {
-  const { fazendo, caiu, caes } = agoraNoJogo(); const j = sessao.jogo || {};
-  return `(SITUAÇÃO REAL AGORA: você ${fazendo}, enquanto conversa com o chat.${caiu}${caes} Isso é o que você está fazendo de verdade: se perguntarem o que você está fazendo, responda com ISSO. NUNCA diga que está fazendo outra coisa (procurando moedinha, no bingo, em casa, na feira, dormindo, passeando...). Tudo que você disser tem que combinar com essa situação.${caiu ? ' Se for comentar algo, reclame da queda primeiro.' : ''} Você sabe que o seu dia é puxado (primeiro carrega o caminhão na mão, depois entrega de mobilete casa por casa), mas NÃO fique repetindo isso.${curto ? ` Responda o comentário normalmente e, SÓ se combinar, emende uma frase bem curta do trabalho (${j.fase === 'moto' ? 'a mobilete, os buracos, o cachorro, a gasolina cara' : 'o peso do pacote, o caminhão, a pressa, o patrão'}), do seu jeito pão-duro.` : ''} Nunca fale de presente nem peça ajuda.)`;
+function contextoJogo() {
+  const { fazendo, caiu, caes } = agoraNoJogo();
+  return `(PANO DE FUNDO, só pra você não se contradizer: neste momento você ${fazendo}.${caiu}${caes} NÃO fale do trabalho nem diga o que está fazendo, a não ser que perguntem o que você está fazendo ou o comentário seja sobre isso; aí responda com essa situação real e NUNCA invente outra atividade (procurando moedinha, no bingo, em casa, na feira...). Em todas as outras respostas, seja o Tio Julius de sempre: mesquinho, econômico, miserável, pão-duro, com as piadas de quem economiza em tudo. Frases como "tô aqui carregando jornal" ou "tô aqui cortando peixe" estão PROIBIDAS se ninguém perguntou.${caiu ? ' Você acabou de cair: pode reclamar da queda.' : ''} Nunca fale de presente nem peça ajuda.)`;
 }
 async function respostaIA(nome, texto, tipo, it = {}) {
   if (tipo === 'rajada') return iaTexto(it.pedido, 260);
@@ -219,7 +219,7 @@ async function respostaIA(nome, texto, tipo, it = {}) {
     pedido += `\n(Andam com você pela rua agora: ${lista}. Os nomes são EXATAMENTE estes, use só eles e nunca invente outro. SÓ se a pessoa estiver perguntando quem são essas pessoas/personagens com você, responda RÁPIDO, em uma frase curta, no estilo: "É meu amigão ${limpaNome(sessao.turma[sessao.turma.length - 1].nome)}, que deu uma ajuda danada pra pagar a conta de luz!" (troque a conta: gás, água, internet, prestação da geladeira...). NÃO fale a palavra presente nesse caso. Se a pergunta não for sobre eles, ignore esta informação e não cite essas pessoas.${sessao.turma.some(p => p.nome === nome) ? ' Quem está comentando agora é um desses amigos que anda com você.' : ''})`;
   }
   if (tipo === 'comentario' && RE_CUIDADO.test(texto || '')) return /com(er|endo|ida)|fome/i.test(texto) ? `${limpaNome(nome)}, comer vem antes de qualquer economia, viu? Ninguém deve ficar sem comer. Se estiver difícil, conversa com alguém de confiança ou liga pro CVV, no 188. É de graça, a qualquer hora. Se cuida.` : `${limpaNome(nome)}, fala com alguém de confiança agora, tá? E liga pro CVV, no 188. É de graça, a qualquer hora, e tem gente pronta pra te ouvir. Você importa. Se cuida.`;
-  if (jogoAtivo() && (tipo === 'comentario' || tipo === 'chegada' || tipo === 'monologo')) pedido += '\n' + contextoJogo(true);
+  if (jogoAtivo() && (tipo === 'comentario' || tipo === 'chegada' || tipo === 'monologo')) pedido += '\n' + contextoJogo();
   const fe = tipo === 'comentario' && RE_FE.test(texto || '');
   if (fe) pedido += `\n(Esse comentário fala de Deus/fé: responda com MUITO respeito e sinceridade, sem piada, sem ironia e sem falar de dinheiro ou economia.)`;
   if (tipo === 'comentario' && sessao.fila.filter(i => i.tipo === 'comentario').length > 5) pedido += `\n(O chat está cheio: responda CURTO, no máximo 18 palavras.)`;
@@ -361,19 +361,19 @@ const MONOLOGOS_JOGO = [
   'Já pensei em levar um carrinho de mão, mas o pneu custa caro. Braço não fura.',
   'A banca tá cheia, o caminhão tá vazio e eu tô no meio, que nem o recheio do pão sem recheio.',
 ];
-const MONOLOGOS_MOTO = [
-  'Essa mobilete é de mil novecentos e setenta e nove. Fumaça preta é o perfume dela.',
-  'Gasolina tá cara, então eu desço as ladeiras em ponto morto e subo empurrando com fé.',
-  'Capacete? O meu é o boné. Se cair, pelo menos o boné eu compro outro barato.',
-  'Jornal na caixa de correio é arte. Jornal na vidraça é prejuízo, e prejuízo eu não pago.',
-  'Essa buraqueira do bairro já engoliu dois parafusos da minha moto. Guardei os outros na gaveta.',
-  'Cachorro correndo atrás de moto é a única academia que eu não pago mensalidade.',
-  'Freio a gente usa pouco, que a lona gasta. Eu freio com o pé e com oração.',
-  'Entregar jornal de mobilete é luxo. Antigamente era a pé e com o jornal na cabeça.',
-  'Se a moto falhar, eu dou um tapinha no tanque. Mecânico cobra, tapinha é de graça.',
-  'O vento no rosto é de graça. Por isso eu ando de boca aberta, pra aproveitar bem.',
-  'Pneu careca roda igual. Só não pode passar em poça, que aí vira patinação artística.',
-  'Cada casa que recebe o jornal é uma moedinha a mais no fim do mês. Moedinha, eu disse. Não sonha alto.',
+const MONOLOGOS_MOTO = [ // fase 2 do jogo: a peixaria (o nome ficou da antiga fase da moto)
+  'Cabeça de peixe não se joga fora. Vira caldo, e caldo com farinha vira almoço de domingo.',
+  'Escama eu guardo. Ainda não sei pra quê, mas um dia alguém vai querer comprar.',
+  'Peixe fresco é o que tem olho brilhando. Igual o meu quando vejo promoção.',
+  'Esse cutelo é do meu avô. Afiei tanto que já tá do tamanho de uma colher.',
+  'O gelo dessa caixa eu levo pra casa no fim do dia. Geladeira lá de casa agradece.',
+  'Cliente pediu pra limpar o peixe. Limpar é cobrado à parte, que água não cai do céu. Cai, mas demora.',
+  'Peixe pequeno eu chamo de sardinha. Sardinha grande eu chamo de promoção que eu não faço.',
+  'Rabo de peixe frito é o petisco mais barato que existe. Tô guardando todos num potinho.',
+  'Esse balde transparente é pra mostrar que eu não roubo no peso. Honestidade é de graça, então eu uso.',
+  'O cheiro de peixe sai da mão com limão. Como limão é caro, eu espero sair sozinho. Leva uns três dias.',
+  'Quem compra um quilo leva um quilo. Chorinho aqui só se o cliente chorar de verdade.',
+  'Na peixaria nada se perde: o peixe vende, a cabeça vira caldo e o jornal de ontem embrulha tudo.',
 ];
 let baralhoJogo = [], baralhoMoto = [];
 const DEPOIS_DA_QUEDA = [
@@ -422,7 +422,7 @@ const AGRADECE_JORNAL_GRANDE = [
 function linhaAgradeceJogo(it) {
   const n = limpaNome(it.nome);
   const q = Math.max(1, (it.moedas || 1) * (it.qtd || 1));
-  if ((sessao.jogo || {}).fase === 'moto') return daPilha('cao', RECLAMA_CAO)(n, q); // na moto cada diamante solta um cachorro: ele reclama
+  if ((sessao.jogo || {}).fase === 'moto') return q > 1 ? daPilha('peixes', AGRADECE_PEIXES)(n, q) : daPilha('peixe', AGRADECE_PEIXE)(n); // peixaria: ajudantes cortando peixe
   return q > 1 ? daPilha('ajudantes', AGRADECE_AJUDANTES)(n, q) : daPilha('ajudante', AGRADECE_AJUDANTE)(n);
 }
 // agradece NA HORA, fora da fila: o chat ouve o obrigado enquanto o ajudante está trabalhando
@@ -443,6 +443,20 @@ async function agradeceNaHora(it) {
     io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: null, vip: false, danca: false, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: '', presenteImg: it.giftImg || 'img/coracao.png', resposta, audio, tipo: 'presente', evento: null, gift: it.gift || '', moedas: it.moedas || 1, jornaisJa: true, urgente: true, prioridade: false });
   } catch (e) { console.log('Erro no agradecimento na hora:', e.message); }
 }
+const AGRADECE_PEIXE = [
+  (n) => `Valeu, ${n}! Chegou ajudante na peixaria! Só não leva peixe pra casa, que eu conto um por um.`,
+  (n) => `${n}, obrigado! Mais uma mão cortando peixe. Avental eu não tenho pra emprestar, vai sujar a sua roupa mesmo.`,
+  (n) => `Obrigado, ${n}! Esse ajudante corta peixe de graça? Então já é o funcionário do mês.`,
+  (n) => `${n}, você é demais! Agora enche esse balde rapidinho, que o gelo derrete e gelo custa dinheiro.`,
+  (n) => `Valeu, ${n}! Ajudante bom é esse: corta, joga no balde e não pede nem a cabeça do peixe.`,
+  (n) => `Muito obrigado, ${n}! Cuidado com o cutelo, que se quebrar eu desconto do salário... que não tem.`,
+];
+const AGRADECE_PEIXES = [
+  (n, q) => `${n}! ${q} ajudantes na peixaria?! Virou mutirão do peixe! Muito obrigado!`,
+  (n, q) => `Olha isso, ${n} mandou ${q} ajudantes! Esse balde vai encher antes do gelo derreter! Obrigado!`,
+  (n, q) => `${n}, ${q} ajudantes cortando peixe! Eu vou só fiscalizar, que fiscal não suja a mão. Valeu demais!`,
+  (n, q) => `Valeu, ${n}! Com ${q} ajudantes eu nem preciso afiar o cutelo hoje. Economia de pedra de amolar!`,
+];
 const AGRADECE_AJUDANTE = [
   (n) => `Valeu, ${n}! Chegou reforço! Enquanto ele carrega, eu respiro um pouquinho.`,
   (n) => `${n}, mandou um ajudante! Agora sim, minhas costas tiram cinco minutos de folga.`,
@@ -520,8 +534,11 @@ function proximoMonologo() {
   if (Math.random() < .4) { const r = reclamaBaloes(); if (r) return r; }
   if (jogoAtivo()) {
     const c = sessao.jogo.caiu; if (c && Date.now() - c.t < 14e3) return daPilha('queda', DEPOIS_DA_QUEDA);
-    if (sessao.jogo.fase === 'moto') { if (!baralhoMoto.length) baralhoMoto = [...MONOLOGOS_MOTO].sort(() => Math.random() - .5); return baralhoMoto.pop(); }
-    if (!baralhoJogo.length) baralhoJogo = [...MONOLOGOS_JOGO].sort(() => Math.random() - .5); return baralhoJogo.pop();
+    // no jogo ele continua o pão-duro de sempre: só 30% das vezes fala do trabalho
+    if (Math.random() < .3) {
+      if (sessao.jogo.fase === 'moto') { if (!baralhoMoto.length) baralhoMoto = [...MONOLOGOS_MOTO].sort(() => Math.random() - .5); return baralhoMoto.pop(); }
+      if (!baralhoJogo.length) baralhoJogo = [...MONOLOGOS_JOGO].sort(() => Math.random() - .5); return baralhoJogo.pop();
+    }
   }
   if (!baralho.length) { baralho = [...MONOLOGOS]; for (let i = baralho.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [baralho[i], baralho[k]] = [baralho[k], baralho[i]]; } }
   const f = baralho.pop(), i = MONOLOGOS.indexOf(f);
@@ -1132,7 +1149,7 @@ async function processaRajada() {
   let respostas = [];
   if (paraIA.length) {
     const lista = paraIA.map((i, k) => `${k + 1}) ${limpaNome(i.nome)}: "${String(i.texto).slice(0, 160)}"${RE_FE.test(i.texto) ? ' (fala de Deus/fé: responda com respeito, sem piada)' : ''}`).join('\n');
-    const t = await iaTexto(`O chat está muito cheio. Responda RAPIDINHO estes ${paraIA.length} comentários, na MESMA ordem, separados por "||" (duas barras). Cada resposta: no MÁXIMO 14 palavras, começando pelo nome da pessoa, com o MESMO jeito de sempre do Tio Julius (bom humor, o lado pão-duro${jogoAtivo() ? '' : ', bingo, loteria, o bairro e a turma'}), só que mais curto. Não repita a mesma piada nem o mesmo começo entre elas.${jogoAtivo() ? '\n' + contextoJogo(false) : ''}\n${lista}`, 70 * paraIA.length);
+    const t = await iaTexto(`O chat está muito cheio. Responda RAPIDINHO estes ${paraIA.length} comentários, na MESMA ordem, separados por "||" (duas barras). Cada resposta: no MÁXIMO 14 palavras, começando pelo nome da pessoa, com o MESMO jeito de sempre do Tio Julius (bom humor, o lado pão-duro${jogoAtivo() ? '' : ', bingo, loteria, o bairro e a turma'}), só que mais curto. Não repita a mesma piada nem o mesmo começo entre elas.${jogoAtivo() ? '\n' + contextoJogo() : ''}\n${lista}`, 70 * paraIA.length);
     respostas = t.split(/\s*\|\|\s*/).map(x => x.replace(/^\s*\d+\)\s*/, '').trim()).filter(Boolean);
   }
   const falas = [];
@@ -1293,6 +1310,11 @@ setInterval(() => { if (sessao.pendentes > 0 && Date.now() - (sessao.ultimoTocou
 function foto(u) {
   return u?.profilePicture?.url?.[0] || u?.profilePicture?.urls?.[0] || u?.avatarThumb?.urlList?.[0] || u?.avatarThumb?.url?.[0] || u?.avatarMedium?.urlList?.[0] || u?.avatarLarge?.urlList?.[0] || u?.profilePictureUrl || '';
 }
+// foto maior (pra aparecer nítida em cima dos ajudantes): tenta a versão grande primeiro
+function fotoGrande(u) {
+  const lista = (x) => (x && (x.urlList || x.urls || x.url)) || [];
+  return lista(u?.avatarLarge)[0] || lista(u?.avatarMedium)[0] || lista(u?.profilePicture).slice(-1)[0] || foto(u);
+}
 // dança: qualquer pessoa pode pedir, no máximo uma dança por minuto
 const INTERVALO_DANCA = 60e3;
 // prioridade: cada presente dá direito a UM comentário passar na frente da fila
@@ -1412,7 +1434,7 @@ async function conectar(usuario) {
     if (ehRosa(giftName) && !jogoAtivo()) { if (gImg && /^rose$/i.test(giftName.trim())) { BAL.imgRosa = '/foto?u=' + encodeURIComponent(gImg); } somaBaloes(qtd, nome); }
     const jaJogo = jogoAtivo(); // no modo jogo os jornais (ou cachorros) vão pra tela na hora; o agradecimento vem na vez dele
     if (jaJogo) {
-      io.emit('jogoPresente', { tipo: 'presente', nome: limpaNome(nome), foto: foto(d.user), gift: giftName, moedas: moedas || 1, qtd });
+      io.emit('jogoPresente', { tipo: 'presente', nome: limpaNome(nome), foto: fotoGrande(d.user), gift: giftName, moedas: moedas || 1, qtd });
       agradeceNaHora({ tipo: 'presente', nome, arroba: d.user?.displayId || d.user?.uniqueId || '', foto: foto(d.user), gift: giftName, moedas: moedas || 1, qtd, valor, giftImg: gImg ? '/foto?u=' + encodeURIComponent(gImg) : '' });
       return;
     }
@@ -1543,7 +1565,7 @@ io.on('connection', (s) => {
     if (d.acao === 'recado') { if (!txt) return cb({ erro: 'Escreva o recado.' }); io.emit('recado', { texto: txt }); console.log('Painel: recado na tela |', txt.slice(0, 60)); return cb({ ok: true }); }
     if (d.acao === 'falar') { if (!txt) return cb({ erro: 'Escreva o que o tio vai falar.' }); enfileira({ tipo: 'operador', nome: '', foto: '', texto: txt }, true); console.log('Painel: tio vai falar |', txt.slice(0, 60)); return cb({ ok: true }); }
     if (d.acao === 'destaque') { if (!nome) return cb({ erro: 'Escreva o nome de quem vai ser destacado.' }); enfileira({ tipo: 'destaque', nome, foto: '', texto: '' }, true); console.log('Painel: morador do dia |', nome); return cb({ ok: true }); }
-    if (d.acao === 'movimento') { const m = ['danca', 'cambalhota', 'flutuar', 'alongar', 'sentar', 'bravo'].includes(d.mov) ? d.mov : null; if (!m) return cb({ erro: 'Movimento desconhecido.' }); io.emit('movimentoJa', m); console.log('Painel: movimento', m); return cb({ ok: true }); }
+    if (d.acao === 'movimento') { const m = ['danca', 'cambalhota', 'flutuar', 'alongar', 'sentar', 'bravo', 'tchau'].includes(d.mov) ? d.mov : null; if (!m) return cb({ erro: 'Movimento desconhecido.' }); io.emit('movimentoJa', m); console.log('Painel: movimento', m); return cb({ ok: true }); }
     if (d.acao === 'cena') {
       const ev = ['garca', 'patrao', 'touro', 'diva'].includes(d.cena) ? d.cena : null;
       if (!ev) return cb({ erro: 'Cena desconhecida.' });

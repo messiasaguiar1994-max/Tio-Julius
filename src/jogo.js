@@ -2477,10 +2477,10 @@ function botoesTeste() {
     bt('💪 Torcida', () => trabalho && trabalho.torcida({ nome: 'teste' }));
     bt('🤖 Piloto', () => trabalho && trabalho.piloto(!trabalho.estado.piloto));
     bt('🔁 Zerar dias', () => trabalho && trabalho.zera());
-    bt('🛵 Fase moto', () => trabalho && trabalho.irPara('moto'));
+    bt('🐟 Fase peixaria', () => trabalho && trabalho.irPara('moto'));
+    bt('👋 Tchau', () => trabalho && trabalho.tchau());
     bt('📰 Fase jornal', () => trabalho && trabalho.irPara('jornal'));
-    bt('🐕 Cachorro', () => trabalho && trabalho.moto().soltaCachorro());
-    bt('🌹 x10 (moto)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Rose', qtd: 10, moedas: 1 }));
+    bt('🌹 x10 ajudantes', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Rose', qtd: 10, moedas: 1 }));
   }
   document.getElementById('palco').appendChild(box);
 }
@@ -2499,7 +2499,7 @@ export function iniciar(cfg) {
   sock.on('jogoCtrl', (d) => { if (trabalho) trabalho.controleRemoto(d); });
   sock.on('torcida', (d) => { if (trabalho) trabalho.torcida(d); });
   sock.on('jogoPresente', (f) => { if (trabalho) try { trabalho.presente(f); } catch (e) { relata('presente no jogo: ' + e.message); } }); // jornais voam na hora
-  if (CFG.jogo) setInterval(() => { if (trabalho && sock.connected) { const J = trabalho.estado; sock.emit('jogoEstado', { fase: J.fase, nivel: J.nivel, feitos: J.feitos, meta: J.meta, entregas: J.entregas, metaE: J.metaE, carregando: !!J.carregando, piloto: !!J.piloto, ajudantes: trabalho.ajudantes ? trabalho.ajudantes() : 0, caes: (trabalho.moto && trabalho.moto() && trabalho.moto().M.ativo) ? trabalho.moto().M.caes.filter(c => !c.vai).length : 0 }); } }, 5000);
+  if (CFG.jogo) setInterval(() => { if (trabalho && sock.connected) { const J = trabalho.estado; sock.emit('jogoEstado', { fase: J.fase, nivel: J.nivel, feitos: J.feitos, meta: J.meta, entregas: J.entregas, metaE: J.metaE, carregando: !!J.carregando, piloto: !!J.piloto, ajudantes: trabalho.ajudantes ? trabalho.ajudantes() : 0, caes: 0 }); } }, 5000);
   sock.on('status', (s) => setStatus(s.texto, s.ok));
   sock.on('fala', (f) => { f.onDone = () => sock.emit('tocou', f.id); receberFala(f); });
   sock.on('seguiu', novoSeguidor);
@@ -2509,7 +2509,7 @@ export function iniciar(cfg) {
   let timerRecado = null;
   sock.on('recado', (d) => { const el = document.getElementById('recado'), t = document.getElementById('recado-txt'); if (!el || !t || !d || !d.texto) return;
     t.textContent = d.texto; el.classList.add('mostra'); clearTimeout(timerRecado); timerRecado = setTimeout(() => el.classList.remove('mostra'), Math.min(20000, 6000 + d.texto.length * 90)); });
-  sock.on('movimentoJa', (m) => { if (tio.estado !== 'evento') acao(m); });
+  sock.on('movimentoJa', (m) => { if (m === 'tchau') { if (trabalho && trabalho.tchau) trabalho.tchau(); return; } if (tio.estado !== 'evento') acao(m); });
   sock.on('baloes', (d) => {
     if (d.teste && !CFG.modoTeste) return;
     let guardado = 0; try { guardado = parseInt(localStorage.getItem('tioBaloes') || '0', 10) || 0; } catch { }
