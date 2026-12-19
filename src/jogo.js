@@ -2456,6 +2456,7 @@ function botoesTeste() {
       receberFalaJa(f);
     });
   };
+  if (!CFG.jogo) { // botões das cenas antigas: só no modo normal (no jogo não existem)
   bt('🦢 Garça', pede('garca', () => receberFalaJa({ nome: 'teste_garca', foto: '', pergunta: '', presenteImg: 'img/coracao.png', resposta: 'Ah, como você faz uma coisa dessas? Agora vou gastar sabão pra limpar essa farda!', tipo: 'presente', evento: 'garca' })));
   bt('🚚 Patrão', pede('patrao', () => receberFalaJa({ nome: 'teste_patrao', foto: '', pergunta: '', presenteImg: 'img/dino.png', resposta: 'Não acredito que você chamou meu patrão! Eu não tenho paz!', resposta2: 'Hoje é minha folga! Não inventem de me colocar pra trabalhar!', tipo: 'presente', evento: 'patrao' })));
   bt('🐌 Peruca e vestido', pede('diva', () => receberFalaJa({ nome: 'Joao', foto: '', pergunta: '', presenteImg: 'img/caracol.png', resposta: 'Joao! Que vergonha! Meus vizinhos tão tudo vendo isso!', resposta2: 'Essa peruca nem é minha! Se rasgar, quem paga é você!', tipo: 'presente', evento: 'diva' })));
@@ -2470,14 +2471,12 @@ function botoesTeste() {
   bt('🔄 Morador @trocar', () => { const n = ultimo(); if (!n) return; moradorTroca(n); moradorFala(n, 'trocou de personagem 🔄'); });
   bt('👏 Tio agradece', () => receberFalaJa({ nome: 'teste_rosa', foto: '', qtd: 3, pergunta: '', presenteImg: 'img/coracao.png', resposta: 'Muito obrigado pela rosa! Vou até tomar um banho pra comemorar, reaproveitando a toalha!', tipo: 'presente', acao: 'danca' }));
   bt('🧹 Limpar turma', () => sincronizaTurma([]));
+  }
   if (CFG.jogo) {
-    bt('📰 Ajuda +1', () => trabalho && trabalho.ajuda(1));
-    bt('📰 Ajuda +10', () => trabalho && trabalho.ajuda(10));
-    bt('😵 Atrapalha', () => trabalho && trabalho.atrapalha());
-    bt('💪 Torcida', () => trabalho && trabalho.torcida({ nome: 'teste' }));
     bt('🤖 Piloto', () => trabalho && trabalho.piloto(!trabalho.estado.piloto));
-    bt('🔁 Zerar dias', () => trabalho && trabalho.zera());
+    bt('🔄 Zerar placar', () => trabalho && trabalho.controleRemoto({ zera: 1 }));
     bt('👋 Tchau', () => trabalho && trabalho.tchau());
+    bt('🌹 1 ajudante', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Rose', qtd: 1, moedas: 1 }));
     bt('🌹 x10 ajudantes', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Rose', qtd: 10, moedas: 1 }));
     bt('☕ Café turbo (5)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Finger Heart', qtd: 1, moedas: 5 }));
     bt('🐦 Pássaro ladrão', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'X', qtd: 1, moedas: 10, evJogo: 'passaro' }));
