@@ -45,6 +45,7 @@
   <button class="bt" id="bEsp">ESPAÇO · PEGAR / JOGAR</button>
   <div id="linha"><button class="bt" id="bJornal">📰 Fase jornal</button><button class="bt" id="bMoto">🐟 Fase peixaria</button></div>
   <div id="linha"><button class="bt" id="bPiloto">🤖 Piloto automático</button></div>
+  <div id="linha"><button class="bt" id="bZera">🔄 Zerar placar (live nova)</button></div>
 </div>
 <script src="/socket.io/socket.io.js"></script>
 <script>
@@ -90,6 +91,7 @@
   $('bEsp').addEventListener('mousedown', acao);
   $('bJornal').onclick = () => { if (entrou) sock.emit('jogoCtrl', { fase: 'jornal' }); };
   $('bMoto').onclick = () => { if (entrou) sock.emit('jogoCtrl', { fase: 'moto' }); };
+  $('bZera').onclick = () => { if (entrou && confirm('Zerar o placar? Volta pro dia 1, com o caminhão e o balde vazios.')) sock.emit('jogoCtrl', { zera: 1 }); };
   $('bPiloto').onclick = () => { if (!entrou) return; sock.emit('jogoCtrl', { piloto: !pilotoOn }); };
   const MAPA = { w: 'w', arrowup: 'w', a: 'a', arrowleft: 'a', s: 's', arrowdown: 's', d: 'd', arrowright: 'd', shift: 'shift' };
   addEventListener('keydown', (e) => { if (e.target && e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase(); if (MAPA[k]) { manda(MAPA[k], 1); e.preventDefault(); } else if (k === ' ') { if (!e.repeat) acao(); e.preventDefault(); } });

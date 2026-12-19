@@ -1533,8 +1533,8 @@ io.on('connection', (s) => {
     s.data.controle = true; cb({ ok: true, placar: sessao.jogo }); });
   s.on('jogoCtrl', (d) => {
     if (!s.data.controle || !d) return;
-    const ok = {}; if (['w', 'a', 's', 'd', 'shift'].includes(d.k)) { ok.k = d.k; ok.v = d.v ? 1 : 0; } if (d.acao) ok.acao = 1; if ('piloto' in d) ok.piloto = !!d.piloto; if (d.fase === 'moto' || d.fase === 'jornal') ok.fase = d.fase;
-    if (Object.keys(ok).length) io.emit('jogoCtrl', ok);
+    const ok = {}; if (['w', 'a', 's', 'd', 'shift'].includes(d.k)) { ok.k = d.k; ok.v = d.v ? 1 : 0; } if (d.acao) ok.acao = 1; if ('piloto' in d) ok.piloto = !!d.piloto; if (d.fase === 'moto' || d.fase === 'jornal') ok.fase = d.fase; if (d.zera) ok.zera = 1;
+    if (Object.keys(ok).length) { io.emit('jogoCtrl', ok); if (ok.zera) console.log('Controle: placar zerado'); }
   });
   // a tela guarda quantos balões tinha: se o servidor reiniciou e perdeu a conta, recupera dela
   s.on('baloesTela', (d) => { const t = Number(d && d.t) || 0; let n = Math.max(0, Math.min(BAL_MAX - 1, Number(d && d.n) || 0)); if (s.data.teste || BAL.voo || BAL.n || !n || Date.now() - t > 30 * 60e3) return; BAL.n = n; BAL.ultima = t; salvaBaloes(); console.log('Balões recuperados da tela:', n); io.emit('baloes', { ...estadoBaloes(0), inicio: true }); });

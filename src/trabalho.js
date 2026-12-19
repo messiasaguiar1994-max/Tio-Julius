@@ -181,8 +181,8 @@ export function criaTrabalho(C) {
   }
   function ajuda() {
     aviso(J.fase === 'moto'
-      ? '🐟 COMANDOS<small>ESPAÇO dá uma facada (3 facadas = peixe no balde)<br>P piloto automático<br>1 fase do caminhão · 2 fase da peixaria</small>'
-      : '📰 COMANDOS<small>W A S D anda · SHIFT corre · ESPAÇO pega na banca / joga no caminhão / pula<br>P piloto automático · 1 fase do caminhão · 2 fase da peixaria</small>', 6000);
+      ? '🐟 COMANDOS<small>ESPAÇO dá uma facada (3 facadas = peixe no balde)<br>P piloto automático<br>1 fase do caminhão · 2 fase da peixaria · 0 zera o placar</small>'
+      : '📰 COMANDOS<small>W A S D anda · SHIFT corre · ESPAÇO pega na banca / joga no caminhão / pula<br>P piloto automático · 1 fase do caminhão · 2 fase da peixaria · 0 zera o placar</small>', 6000);
   }
   function aviso(txt, ms = 4500) { if (!banner) return; banner.innerHTML = txt; banner.classList.add('mostra'); clearTimeout(aviso.t); aviso.t = setTimeout(() => banner.classList.remove('mostra'), ms); }
 
@@ -195,6 +195,7 @@ export function criaTrabalho(C) {
     if (MAPA[k]) { tecla[MAPA[k]] = 1; ultimoManual = performance.now(); e.preventDefault(); }
     else if (k === ' ' || k === 'spacebar') { if (!e.repeat) pedeAcao = true; ultimoManual = performance.now(); e.preventDefault(); }
     else if (k === 'p' && !e.repeat) piloto(!J.piloto);
+    else if (k === '0' && !e.repeat) zeraTudo(); // 0 = zera o placar (começo de live)
     else if (k === 't' && !e.repeat) ajuda();
     else if (k === '1' && !e.repeat) irPara('jornal');
     else if (k === '2' && !e.repeat) irPara('moto');
@@ -207,6 +208,16 @@ export function criaTrabalho(C) {
     if (d.acao) { pedeAcao = true; ultimoManual = performance.now(); }
     if ('piloto' in d) piloto(!!d.piloto);
     if (d.fase === 'moto' || d.fase === 'jornal') irPara(d.fase);
+    if (d.zera) zeraTudo();
+  }
+  // live nova: placar do zero (dia 1, caminhão vazio, balde vazio) e volta pra fase do jornal
+  function zeraTudo() {
+    try { ajud.limpa(); } catch { }
+    J.nivel = 1; J.feitos = 0; J.meta = metaDo(1); J.entregas = 0; J.metaE = metaEDo(1); J.voando = 0; J.voandoP = 0; J.fim = false;
+    if (J.carregando) { tiraPacote(J.carregando); J.carregando = null; } for (const c of J.chao) tiraPacote(c); J.chao = [];
+    guarda(); desenhaCarga(); desenhaPilha(); placar();
+    if (J.fase !== 'jornal') irPara('jornal');
+    aviso('🔄 PLACAR ZERADO<small>dia 1 · caminhão e balde vazios</small>', 3000);
   }
   // segurança: se o controle remoto cair com uma tecla apertada, ela solta sozinha
   setInterval(() => { if (remoto.t && performance.now() - remoto.t > 4000 && (remoto.w || remoto.a || remoto.s || remoto.d)) remoto.w = remoto.a = remoto.s = remoto.d = 0; }, 1000);
