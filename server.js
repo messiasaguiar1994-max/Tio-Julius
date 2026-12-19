@@ -454,6 +454,8 @@ const RECLAMA_PASSARO = [
   (n) => `Pássaro ladrão, ${n}! Se ele quiser jornal, que pague a assinatura igual todo mundo!`,
 ];
 const RECLAMA_VENTO = [
+  (n) => `${n}! Essa ventania levou meus jornais do caminhão! Agora vou ter que carregar tudo de novo!`,
+  (n) => `Ô ${n}, o vento carregou um monte de jornal meu! Quem vai pagar esse prejuízo? Eu é que não!`,
   (n) => `${n}, que ventania foi essa?! Meus jornais tão voando pelo bairro inteiro!`,
   (n) => `Ô ${n}! Você mandou vento? Agora vou ter que catar jornal até no telhado da vizinha!`,
   (n) => `${n}, essa ventania levou meu jornal! Pelo menos o calor passou, isso eu agradeço.`,
@@ -475,13 +477,14 @@ const AGRADECE_EMPILHADEIRA = [
   (n) => `${n}, que máquina! Nunca vi tanto jornal subir de uma vez! Obrigado de coração!`,
   (n) => `Olha a empilhadeira do ${n}! Agora sim o caminhão enche! Valeu demais, meu patrão do coração!`,
 ];
-const AGRADECE_CAFE = [
-  (n) => `${n}, que cafezinho foi esse?! Me deu um poder que eu voei! E o melhor: foi de graça! Obrigado!`,
-  (n) => `Ô ${n}, esse café é dos bons! Carreguei tudo num piscar de olho! Pode mandar outro, hein?`,
-  (n) => `${n}, valeu pelo café! Eu tomo até a borra! Olha a velocidade que eu fiquei!`,
-  (n) => `Obrigado, ${n}! Café de graça é o melhor café do mundo. Me senti com vinte anos!`,
-  (n) => `${n}, esse café me deixou mais rápido que o caminhão do patrão! Muito obrigado!`,
-];
+const AGRADECE_CAFE = [ // a "pastilha turbo" (Finger Heart)
+  (n) => `${n}, que pastilha foi essa?! Me deu um poder que eu voei! E o melhor: foi de graça! Obrigado!`,
+  (n) => `Ô ${n}, essa pastilha é das boas! Carreguei tudo num piscar de olho! Pode mandar outra, hein?`,
+  (n) => `${n}, valeu pela pastilha! Vou guardar o papelzinho de lembrança. Olha a velocidade que eu fiquei!`,
+  (n) => `Obrigado, ${n}! Pastilha de graça é a melhor pastilha do mundo. Me senti com vinte anos!`,
+  (n) => `${n}, essa pastilha me deixou mais rápido que o caminhão do patrão! Muito obrigado!`,
+  (n) => `${n}! Uma pastilha só e eu virei um foguete! Imagina se fosse o pacote inteiro!`,
+]
 // agradece NA HORA, fora da fila: o chat ouve o obrigado enquanto o ajudante está trabalhando
 const AGRADECEU_JOGO = new Map();
 async function agradeceNaHora(it) {
@@ -874,6 +877,8 @@ const gritoCache = new Map();
 const GRITOS_JOGO = {
   ventoEstranha: ['Ué... que vento é esse?', 'Hum... tá ventando de repente. Estranho...', 'Que ventinho esquisito é esse aí?'],
   ventoForte: ['Ai, ai, ai! Que ventania! Não consigo andar!', 'Segura, Julius! Esse vento tá me empurrando!', 'Meu Deus, que vento! Eu ando e não saio do lugar!'],
+  ventoLevou: ['Meus jornais! O vento tá levando meus jornais!', 'Não! Volta aqui, jornal! Era tudo contado!', 'Ai, meu Deus! Lá se vai o meu trabalho todinho!'],
+  ventoLevou2: ['Pronto... agora vou ter que carregar tudo de novo. Que prejuízo!', 'Lá se foram meus jornais... e o patrão vai descontar de mim!'],
   ventoPoste: ['Socorro! Eu vou sair voando! Segura no poste, Julius!', 'Não solta, Julius, não solta! O vento vai me levar!', 'Ai, meus jornais! Tão voando tudo!'],
   passaros: ['Sai! Sai daqui, passarada! Xô! Xô!', 'Ai! Que tanto de passarinho é esse?! Sai da minha careca!', 'Xô, xô! Vai bicar o patrão, que ele é mais gordo!'],
   passaros2: ['Para, para! Eu não sou ninho! Sai daqui!', 'Ai, minha careca! Isso aqui não é pista de pouso!'],

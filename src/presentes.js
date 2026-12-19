@@ -71,11 +71,11 @@ export function criaPresentes(P) {
   function soltaCarga() { if (J.carregando) { const c = J.carregando; J.carregando = null; return c; } return null; }
 
   // =================================================================== CAFÉ TURBO (Finger Heart)
+  // a pastilha turbo (cada vez de uma cor)
+  const CORES_PASTILHA = [0xffd23f, 0x22c55e, 0x3b82f6, 0xf472b6, 0xf97316, 0xa855f7];
   const copo = (() => { const g = new THREE.Group();
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(.045, .035, .09, 14), mat(0xffffff, .5)); g.add(c);
-    const cafe = new THREE.Mesh(new THREE.CircleGeometry(.04, 14), mat(0x4a2c17, .3)); cafe.rotation.x = -Math.PI / 2; cafe.position.y = .04; g.add(cafe);
-    const vap = new THREE.Mesh(new THREE.ConeGeometry(.03, .14, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .35, depthWrite: false })); vap.position.y = .12; g.add(vap);
-    g.scale.setScalar(1.7); g.visible = false; scene.add(g); return g; })();
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .014, 18), new THREE.MeshStandardMaterial({ color: 0xffd23f, roughness: .3, emissive: 0x332200 })); p.rotation.x = Math.PI / 2; g.add(p); g.userData.p = p;
+    g.visible = false; scene.add(g); return g; })();
   const luz = new THREE.PointLight(0xffd23f, 0, 7, 1.4); scene.add(luz);
   const cone = new THREE.Mesh(new THREE.CylinderGeometry(.35, 1.1, 4.2, 28, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   cone.renderOrder = 6; scene.add(cone);
@@ -84,33 +84,33 @@ export function criaPresentes(P) {
   const faiscaG = new THREE.SphereGeometry(.035, 6, 4), faiscaM = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   const faiscas = [];
   const somPoder = () => { const a = P.ctxSom(); if (!a) return; [392, 523, 659, 784, 1046].forEach((f, i) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; o.frequency.value = f; const t = a.currentTime + i * .07; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16, t + .03); g.gain.exponentialRampToValueAtTime(.001, t + .5); o.connect(g); g.connect(P.saida()); o.start(t); o.stop(t + .55); }); P.ruido(.6, 300, 3000, .25, .8); };
-  const somGole = () => P.ruido(.25, 400, 180, .35, 2.2);
+  const somGole = () => { P.ruido(.08, 3000, 1500, .35, 1.5); setTimeout(() => P.ruido(.12, 1200, 500, .3, 1.8), 220); setTimeout(() => P.ruido(.1, 1300, 600, .25, 1.8), 420); }; // põe na boca e mastiga
 
   function cenaCafe(f, pacotes) {
     const n = Math.max(1, Math.min(25, pacotes));
     soma(f.nome, f.foto, n * PACOTE);
     // café chegando no meio do turbo: só aumenta o turbo
     if (J.cafe && J.cafe.fase === 'turbo') { J.cafe.falta += n; P.pop('☕ +' + n + ' pacotes no turbo', '#fde68a'); return; }
-    P.pop('☕ Café de ' + (f.nome || '').slice(0, 14), '#fde68a');
+    
     poeNaFila({ tipo: 'cafe', agradece: nomeDe(f), prendeTio: false,
       inicio() { J.cafe = { fase: 'espera', t: 0, falta: n, quem: [nomeDe(f)], nome: f.nome }; },
       update() { return !!J.cafe; }, // acaba quando o turbo termina
       cam(cp, cl) { // zoom de 2 s no rosto dele quando a luz desce
         const c = J.cafe; if (!c || c.fase !== 'bebe' || c.t < 1.0 || c.t > 3.2) return false;
         const fr = _a.set(Math.sin(tio.yaw), 0, Math.cos(tio.yaw));
-        cp.copy(tio.pos).addScaledVector(fr, 1.9).add(_b.set(.25, 1.75, 0)); cl.copy(tio.pos).add(_b.set(0, 1.5, 0)); return true;
+        const vr = c.var || { lado: 1, zoom: 1.9 }; cp.copy(tio.pos).addScaledVector(fr, vr.zoom).add(_b.set(.35 * vr.lado, 1.75, 0)); cl.copy(tio.pos).add(_b.set(0, 1.5, 0)); return true;
       } });
   }
   function pacoteEntregue() { const c = J.cafe; if (!c || c.fase !== 'turbo') return; c.falta--; if (c.falta <= 0 || P.restam() <= 0) fimCafe(); }
-  function fimCafe() { if (!J.cafe) return; J.cafe = null; P.pop('⚡ Turbo do café acabou', '#fde68a'); }
+  function fimCafe() { if (!J.cafe) return; J.cafe = null;  }
   function updateCafe(dt) {
     const c = J.cafe, agora = performance.now();
     let brilho = 0;
     if (c) {
-      if (c.fase === 'espera') { if (J.estado === 'livre') { c.fase = 'bebe'; c.t = 0; musica('cafe'); } }
+      if (c.fase === 'espera') { if (J.estado === 'livre') { c.fase = 'bebe'; c.t = 0; musica('cafe'); copo.userData.p.material.color.setHex(CORES_PASTILHA[Math.floor(Math.random() * CORES_PASTILHA.length)]); c.var = { lado: Math.random() < .5 ? 1 : -1, sacode: .3 + Math.random() * .3, zoom: 1.6 + Math.random() * .6 }; } }
       else if (c.fase === 'bebe') {
         c.t += dt;
-        copo.visible = c.t < 2.0;
+        copo.visible = c.t < .62; // some quando entra na boca
         if (os.RightArm && os.Head) {
           tio.obj.updateMatrixWorld(true);
           os.Head.getWorldPosition(_a); const fr = _b.set(Math.sin(tio.yaw), 0, Math.cos(tio.yaw)), dir = _c.set(-Math.cos(tio.yaw), 0, Math.sin(tio.yaw));
@@ -118,12 +118,12 @@ export function criaPresentes(P) {
           const baixo = _a.clone().addScaledVector(fr, .35).addScaledVector(dir, .22).add(V(0, -.55, 0));
           const k = c.t < .5 ? c.t / .5 : c.t < 1.1 ? 1 : Math.max(0, 1 - (c.t - 1.1) / .4);
           P.ikBraco([os.RightArm, os.RightForeArm, os.RightHand], baixo.clone().lerp(boca, k), dir);
-          os.RightHand.getWorldPosition(copo.position); copo.position.y += .02;
-          copo.rotation.set(k > .9 ? -.9 * fr.z : 0, 0, k > .9 ? .9 * fr.x : 0);
+          os.RightHand.getWorldPosition(copo.position); copo.position.addScaledVector(fr, .05); copo.rotation.set(0, tio.yaw, 0);
           if (c.t > .55 && !c.gole) { c.gole = 1; somGole(); }
-          if (c.t > 1.15 && c.t < 2.1) { const s = Math.sin((c.t - 1.15) * 26) * .45 * (1 - (c.t - 1.15) / .95); os.Head.rotation.y += s; os.Head.updateMatrixWorld(true); }
+          if (c.t > .7 && c.t < 1.1) { os.Head.rotation.x += Math.abs(Math.sin((c.t - .7) * 24)) * .12; os.Head.updateMatrixWorld(true); } // mastigando
+          if (c.t > 1.15 && c.t < 2.1) { const s = Math.sin((c.t - 1.15) * 26) * (c.var ? c.var.sacode : .45) * (1 - (c.t - 1.15) / .95); os.Head.rotation.y += s; os.Head.updateMatrixWorld(true); }
         }
-        if (c.t > 1.2 && !c.poder) { c.poder = 1; somPoder(); P.aviso('☕⚡ SUPER CAFÉ!<small>' + (c.nome || '').slice(0, 18) + ' deu o poder da velocidade pro Tio</small>', 3200); }
+        if (c.t > 1.2 && !c.poder) { c.poder = 1; somPoder(); }
         if (c.t > 3.2) { c.fase = 'turbo'; c.t = 0; copo.visible = false; }
       } else if (c.fase === 'turbo') { c.t += dt; if (c.t > 60) fimCafe(); }
       brilho = c.fase === 'bebe' ? Math.max(0, Math.min(1, (c.t - 1.15) / .4)) : c.fase === 'turbo' ? 1 : 0;
@@ -170,19 +170,35 @@ export function criaPresentes(P) {
       return true;
     } });
   }
+  // o vento arranca pacotes de jornal do caminhão e da banca e leva embora
+  function pacotesVoando(n) {
+    const tirados = P.tiraJornais ? P.tiraJornais(n * PACOTE) : 0; // sai do placar do caminhão
+    const deCaminhao = Math.ceil(tirados / PACOTE);
+    for (let i = 0; i < n; i++) {
+      const pc = P.novoPacote(); const doCaminhao = i < deCaminhao;
+      const de = doCaminhao ? P.bocaMundo(new THREE.Vector3()).add(V((Math.random() - .5) * .8, .2, 0)) : PILHA.clone().add(V(-.3, .9 + Math.random() * .4, (Math.random() - .5) * .6));
+      pc.position.copy(de);
+      const v = V(-(4 + Math.random() * 4), 3 + Math.random() * 3, (Math.random() - .5) * 4), r = V(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      let t = -i * .18;
+      tudo.push({ update(dt) { t += dt; if (t < 0) return true; v.x -= 2 * dt; v.y += (Math.sin(t * 4 + i) * 2 - .8) * dt; pc.position.addScaledVector(v, dt); pc.rotation.x += r.x * dt; pc.rotation.y += r.y * dt; pc.rotation.z += r.z * dt; if (t > 5) { P.tiraPacote(pc); return false; } return true; } });
+    }
+    if (tirados > 0) P.pop('🌪️ -' + tirados + ' 📰', '#93c5fd');
+  }
   function cenaVento(f) {
-    P.pop('🌪️ Vento de ' + (f.nome || '').slice(0, 14), '#93c5fd');
+    
     let somV = null, de = null, gritou = {}, perdeu = false;
-    poeNaFila({ tipo: 'vento', agradece: nomeDe(f), prendeTio: true,
+    poeNaFila({ tipo: 'vento', agradece: nomeDe(f), prendeTio: true, leva: 4 + Math.floor(Math.random() * 5),
       inicio() { musica('silencio'); somV = tocar('sons/cena_vento.mp3', .95); de = tio.pos.clone(); },
       update() {
         const t = this.t;
         if (t > .6 && !gritou.a) { gritou.a = 1; grita('ventoEstranha'); }
         if (t > 3 && !perdeu) { perdeu = true; const c = soltaCarga(); if (c) { const o = c.position.clone(); P.tiraPacote(c); folhasVoando(o, 18, 1.2, 4); } folhasVoando(PILHA.clone().add(_a.set(-.3, 1.1, 0)), 14, .9, 5); }
         if (t > 3.4 && !gritou.b) { gritou.b = 1; grita('ventoForte'); }
-        if (t > 7 && !gritou.c) { gritou.c = 1; folhasVoando(PILHA.clone().add(_a.set(-.3, 1.2, 0)), 30, 1.6, 5); P.aviso('🌪️ VENTANIA!<small>os jornais estão voando</small>', 3000); }
+        if (t > 7 && !gritou.c) { gritou.c = 1; folhasVoando(PILHA.clone().add(_a.set(-.3, 1.2, 0)), 30, 1.6, 5); pacotesVoando(this.leva); }
         if (t > 7.6 && !gritou.d) { gritou.d = 1; grita('ventoPoste'); }
-        return t < 15.5;
+        if (t > 10.2 && !gritou.e) { gritou.e = 1; grita('ventoLevou'); }
+        if (t > 14.2 && !gritou.f) { gritou.f = 1; grita('ventoLevou2'); }
+        return t < 17;
       },
       tio(dt) {
         const t = this.t;
@@ -195,6 +211,7 @@ export function criaPresentes(P) {
         } else if (t < 12) { P.anim('correndo', .2, .55); } // segurando no poste (a pose é feita depois do esqueleto)
         else if (t < 12.15) { P.anim('caindo_de_cara', .1, 1.4); tio.pos.set(POSTE.x - 1.2, chaoY(POSTE.x - 1.2), POSTE.z); tio.yaw = -Math.PI / 2; }
         else if (t > 13.4 && t < 13.6) P.anim('levantando_do_chao', .15, 1.3);
+        else if (t > 15.6) { P.anim('parado', .3); tio.yaw = -Math.PI / 2 + Math.sin(t * 3) * .4; } // olhando os jornais indo embora
       },
       pose() { // vento máximo: na horizontal, segurando no poste com uma mão (igual a foto)
         const t = this.t; if (t < 7 || t > 12) return;
@@ -207,21 +224,22 @@ export function criaPresentes(P) {
       },
       cam(cp, cl) {
         const t = this.t; if (t < 6.8 || t > 12.3) return false;
-        cp.set(POSTE.x - 1.2, 2.0, POSTE.z + 5.0); cl.set(POSTE.x - 1.1, 1.35, POSTE.z); return true;
+        const v = this.var || (this.var = { cx: -1.8 + Math.random() * 1.4, cy: 1.6 + Math.random() * .8, cz: 4.2 + Math.random() * 1.8 }); cp.set(POSTE.x + v.cx, v.cy, POSTE.z + v.cz); cl.set(POSTE.x - 1.1, 1.35, POSTE.z); return true;
       },
       fim() { tio.obj.rotation.set(0, 0, 0); if (somV) { try { somV.pause(); } catch { } } } });
   }
 
   // =================================================================== PASSARADA (Slow Motion)
   function cenaPassaros(f) {
-    P.pop('🐦 Passarada de ' + (f.nome || '').slice(0, 14), '#fca5a5');
+    
     const aves = []; let somT = 0, foi = false;
     let sp = null;
     poeNaFila({ tipo: 'passaros', agradece: nomeDe(f), prendeTio: true,
       inicio() {
         musica('silencio');
         const c = soltaCarga(); if (c) P.tiraPacote(c); // derruba o que estava carregando
-        for (let i = 0; i < 14; i++) {
+        this.var = { n: 10 + Math.floor(Math.random() * 7), cx: (Math.random() - .5) * 2.4, cy: 2.4 + Math.random() * .8, cz: 3.8 + Math.random() * 1.6, dir: Math.random() < .6 ? -1 : 1 };
+        for (let i = 0; i < this.var.n; i++) {
           const ave = P.criaAve(); if (!ave) break; ave.scale.multiplyScalar(.42); scene.add(ave);
           const a = Math.random() * Math.PI * 2; ave.position.set(tio.pos.x + Math.cos(a) * 14, 8 + Math.random() * 4, tio.pos.z + Math.sin(a) * 14);
           aves.push({ ave, fase: Math.random() * 6, r: .9 + Math.random() * 1.1, h: 2.05 + Math.random() * 1.1, v: 1.6 + Math.random() * 1.4, pac: null, sai: null });
@@ -235,8 +253,7 @@ export function criaPresentes(P) {
         if (t > 3.6 && !this.g2) { this.g2 = 1; grita('passaros2'); }
         if (t > 6.2 && !foi) { // cada um pega um jornal e vai embora pro horizonte
           foi = true;
-          for (const b of aves) { b.pac = P.novoPacote(); b.pac.scale.setScalar(.55); b.pac.position.copy(b.ave.position); b.sai = V(tio.pos.x + (Math.random() - .5) * 20, 12 + Math.random() * 6, tio.pos.z - 60 - Math.random() * 20); }
-          P.pop('🐦 Levaram os jornais!', '#fca5a5');
+          for (const b of aves) { b.pac = P.novoPacote(); b.pac.scale.setScalar(.55); b.pac.position.copy(b.ave.position); b.sai = V(tio.pos.x + (Math.random() - .5) * 20, 12 + Math.random() * 6, tio.pos.z + (this.var ? this.var.dir : -1) * (60 + Math.random() * 20)); }
         }
         if (t > 6.8 && !this.g3) { this.g3 = 1; grita('passarosFoge'); }
         const agora = performance.now();
@@ -259,8 +276,8 @@ export function criaPresentes(P) {
         const t = this.t;
         if (t < 6.2) { P.anim('parado', .2); tio.yaw += Math.sin(t * 7) * dt * 6; }
         else if (t < 11.5) { // corre atrás deles, desesperado
-          P.anim('correndo', .2, 1.3); tio.yaw = Math.PI;
-          tio.pos.z = Math.max(P.AZ0 + .5, tio.pos.z - 4.2 * dt); tio.pos.y = chaoY(tio.pos.x);
+          const dz = this.var ? this.var.dir : -1; P.anim('correndo', .2, 1.3); tio.yaw = dz < 0 ? Math.PI : 0;
+          tio.pos.z = Math.max(P.AZ0 + .5, Math.min(P.AZ1 - .5, tio.pos.z + dz * 4.2 * dt)); tio.pos.y = chaoY(tio.pos.x);
         } else P.anim('parado', .3);
       },
       pose() { // tentando espantar os pássaros: braços pra cima, abanando
@@ -273,7 +290,7 @@ export function criaPresentes(P) {
       },
       cam(cp, cl) {
         if (this.t > 6.4) return false;
-        cp.copy(tio.pos).add(_b.set(.7, 2.7, 4.6)); cl.copy(tio.pos).add(_b.set(0, 1.9, 0)); return true;
+        const v = this.var || { cx: .7, cy: 2.7, cz: 4.6 }; cp.copy(tio.pos).add(_b.set(v.cx, v.cy, v.cz)); cl.copy(tio.pos).add(_b.set(0, 1.9, 0)); return true;
       },
       fim() { for (const b of aves) { scene.remove(b.ave); if (b.pac) P.tiraPacote(b.pac); } if (sp) P.rotulos.solta(nomeDe(f), sp); } });
   }
@@ -302,16 +319,17 @@ export function criaPresentes(P) {
     return p;
   }
   // carro esportivo vermelho com porta que abre
-  function montaCarro() {
-    const g = new THREE.Group(), verm = mat(0xc1121f, .25, .5), vidro = mat(0x1e293b, .1, .6, { transparent: true, opacity: .75 }), preto = mat(0x111111, .7), cromo = mat(0xd1d5db, .2, .9);
+  const CORES_CARRO = [0xc1121f, 0x1d4ed8, 0x111827, 0xf59e0b, 0xf8fafc, 0x16a34a, 0x7c3aed];
+  function montaCarro(lado = 1) {
+    const g = new THREE.Group(), verm = mat(CORES_CARRO[Math.floor(Math.random() * CORES_CARRO.length)], .25, .5), vidro = mat(0x1e293b, .1, .6, { transparent: true, opacity: .75 }), preto = mat(0x111111, .7), cromo = mat(0xd1d5db, .2, .9);
     const corpo = new THREE.Mesh(new THREE.BoxGeometry(1.75, .5, 4.1), verm); corpo.position.y = .5; g.add(corpo);
     const cab = new THREE.Mesh(new THREE.BoxGeometry(1.5, .45, 1.9), vidro); cab.position.set(0, .97, -.25); g.add(cab);
     const teto = new THREE.Mesh(new THREE.BoxGeometry(1.52, .06, 1.6), verm); teto.position.set(0, 1.21, -.3); g.add(teto);
     for (const [x, z] of [[-.85, 1.3], [.85, 1.3], [-.85, -1.35], [.85, -1.35]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .26, 18), preto); w.rotation.z = Math.PI / 2; w.position.set(x, .34, z); g.add(w); const cal = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .27, 12), cromo); cal.rotation.z = Math.PI / 2; cal.position.copy(w.position); g.add(cal); }
     for (const x of [-.6, .6]) { const f = new THREE.Mesh(new THREE.BoxGeometry(.3, .12, .04), new THREE.MeshBasicMaterial({ color: 0xfff7c2 })); f.position.set(x, .6, 2.06); g.add(f); const r = new THREE.Mesh(new THREE.BoxGeometry(.3, .1, .04), new THREE.MeshBasicMaterial({ color: 0xff2222 })); r.position.set(x, .62, -2.06); g.add(r); }
-    const piv = new THREE.Group(); piv.position.set(.88, .55, .45); g.add(piv); // porta do lado da calçada, dobradiça na frente
+    const piv = new THREE.Group(); piv.position.set(.88 * lado, .55, .45); g.add(piv); // porta do lado da calçada, dobradiça na frente
     const porta = new THREE.Mesh(new THREE.BoxGeometry(.06, .7, 1.2), verm); porta.position.set(0, .1, -.6); piv.add(porta);
-    g.userData = { porta: piv }; return g;
+    g.userData = { porta: piv, sinal: lado }; return g;
   }
 
   // =================================================================== CARRINHO DE MÃO (Capivara)
@@ -324,22 +342,24 @@ export function criaPresentes(P) {
     const X = RUA + 1.75;
     poeNaFila({ tipo: 'carrinho', agradece: nomeDe(f), prendeTio: true,
       inicio() {
-        musica('silencio');
+        musica('acao'); // Eye of the Tiger de fundo
         zPara = Math.max(P.AZ0 + 3, Math.min(P.AZ1 - 1, tio.pos.z - 1.5));
-        carro = montaCarro(); carro.position.set(X, 0, zPara - 34); scene.add(carro); v = 16;
+        this.lado = Math.random() < .5 ? 1 : -1; // o carro vem de um lado ou do outro da rua
+        this.var = { cx: 4.4 + Math.random() * 1.8, cy: 1.6 + Math.random() * .8, cz: 2.4 + Math.random() * 2.2 };
+        carro = montaCarro(this.lado); carro.position.set(X, 0, zPara - 34 * this.lado); carro.rotation.y = this.lado > 0 ? 0 : Math.PI; scene.add(carro); v = 16;
         car = P.montaCarrinho(0); car.position.set(PILHA.x - 1.4, chaoY(PILHA.x - 1.4), PILHA.z + 1.4); car.rotation.y = Math.PI; scene.add(car);
       },
       update(dt) {
         te += dt; const t = this.t;
         if (est === 'chega') {
-          const falta = zPara - carro.position.z; v = Math.max(1.5, Math.min(16, falta * 1.6)); carro.position.z += Math.min(falta, v * dt);
+          const falta = (zPara - carro.position.z) * this.lado; v = Math.max(1.5, Math.min(16, falta * 1.6)); carro.position.z += Math.min(falta, v * dt) * this.lado;
           if (falta < 7 && !this.freou) { this.freou = 1; if (P.efeito) P.efeito('freio', 1); }
           if (falta < .05) { est = 'parou'; te = 0; grita('freio'); }
         } else if (est === 'parou') {
-          if (te > .7) carro.userData.porta.rotation.y = Math.min(1.1, (te - .7) * 3);
+          if (te > .7) carro.userData.porta.rotation.y = Math.min(1.1, (te - .7) * 3) * carro.userData.sinal;
           if (te > 1.0 && !pe) { pe = pessoa(f); if (!pe) { est = 'sai'; te = 0; return true; } pe.g.position.set(X + 1.1, 0, zPara + .2); pe.yaw = Math.PI / 2; }
           if (pe && te > 1.0 && te < 1.8) pe.anda(V(X + 2.3, 0, zPara + .2), 1.6, dt);
-          if (pe && te > 1.8) { est = 'danca1'; te = 0; pe.yaw = 0; pe.toca(['danca1', 'robo', 'danca2'][Math.floor(Math.random() * 3)]); P.aviso('😎 ' + (f.nome || '').slice(0, 18) + '<small>chegou o rei da cocada preta</small>', 3000); }
+          if (pe && te > 1.8) { est = 'danca1'; te = 0; pe.yaw = 0; pe.toca(['danca1', 'robo', 'danca2'][Math.floor(Math.random() * 3)]); }
         } else if (est === 'danca1') {
           if (te > 3.2) { est = 'vaiCarrinho'; te = 0; }
         } else if (est === 'vaiCarrinho') {
@@ -376,8 +396,8 @@ export function criaPresentes(P) {
         } else if (est === 'volta') {
           if (pe.anda(V(X + 1.1, 0, zPara + .2), 3.4, dt)) { pe.tira(); pe = null; est = 'sai'; te = 0; }
         } else if (est === 'sai') {
-          carro.userData.porta.rotation.y = Math.max(0, carro.userData.porta.rotation.y - dt * 4);
-          if (te > .4) { v = Math.min(18, v + dt * 9); carro.position.z += v * dt; }
+          carro.userData.porta.rotation.y *= Math.max(0, 1 - dt * 6);
+          if (te > .4) { v = Math.min(18, v + dt * 9); carro.position.z += v * dt * this.lado; }
           if (te > 4) return false;
         }
         if (pe) pe.quadro(dt);
@@ -389,8 +409,8 @@ export function criaPresentes(P) {
         if (alvo) tio.yaw = Math.atan2(alvo.x - tio.pos.x, alvo.z - tio.pos.z);
       },
       cam(cp, cl) {
-        if (est === 'chega' && carro) { cp.set(RUA - .8, 1.8, Math.min(carro.position.z + 6, zPara + 6)); cl.set(carro.position.x, .9, carro.position.z); return true; }
-        if ((est === 'parou' || est === 'danca1') && carro) { cp.set(X + 5.2, 2.0, zPara + 3.4); cl.set(X + 1.6, 1.15, zPara + .1); return true; }
+        if (est === 'chega' && carro) { cp.set(RUA - .8, 1.8, zPara + 6 * this.lado * -1 + (this.lado > 0 ? 0 : 0)); cp.z = this.lado > 0 ? Math.min(carro.position.z + 6, zPara + 6) : Math.max(carro.position.z - 6, zPara - 6); cl.set(carro.position.x, .9, carro.position.z); return true; }
+        if ((est === 'parou' || est === 'danca1') && carro) { const v = this.var; cp.set(X + v.cx, v.cy, zPara + v.cz); cl.set(X + 1.6, 1.15, zPara + .1); return true; }
         return false;
       },
       fim() { if (pe) pe.tira(); if (carro) scene.remove(carro); if (car) scene.remove(car); for (let i = soltos; i < carga.length; i++) P.tiraPacote(carga[i]); if (!this.entregou) { J.voando = Math.max(0, J.voando - n); P.chegouNoCaminhao(n); } } }); // cena interrompida: o jornal conta mesmo assim
@@ -443,14 +463,15 @@ export function criaPresentes(P) {
           if (te > .5 && !this.g1) { this.g1 = 1; grita('empilhadeira'); }
           if (te > 2.4) {
             est = 'vem'; te = 0; musica('tensao');
-            g = montaEmpilhadeira(); scene.add(g); g.position.set(RUA - 2.2, 0, T0.z + 30); g.rotation.y = Math.PI; vel = 11;
+            this.var = { x: RUA - 2.8 + Math.random() * 1.6, para: 11 + Math.random() * 5, lado: Math.random() < .5 ? 1 : -1, vel: 10 + Math.random() * 3 };
+            g = montaEmpilhadeira(); scene.add(g); g.position.set(this.var.x, 0, T0.z + 30); g.rotation.y = Math.PI; vel = this.var.vel;
             const kits = P.turma(); if (kits && kits.length) { mot = P.clonaPessoa(kits[Math.floor(Math.random() * kits.length)]); mot.inner.position.set(0, .6, -.28); g.add(mot.inner); for (const nm in mot.acts) mot.acts[nm].stop(); (mot.acts.sentar || mot.acts.andar).reset().play(); }
             sp = P.rotulos.pega(nomeDe(f), f.foto || ''); sp.scale.multiplyScalar(1.6); scene.add(sp);
             pacs = g.userData.carga.children.slice();
           }
         } else if (est === 'vem') { // vuado pela outra pista
           g.position.z -= vel * dt; motorNivel(.12, 1); for (const r of g.userData.rodas) r.rotation.x += vel * dt / .3;
-          if (g.position.z < T0.z + 13) { est = 'pausa'; te = 0; P.aviso('🚜 ' + (f.nome || '').slice(0, 18) + '<small>chegou pra ajudar</small>', 2400); }
+          if (g.position.z < T0.z + this.var.para) { est = 'pausa'; te = 0; }
         } else if (est === 'pausa') { // 2 s parado pra pessoa se ver
           motorNivel(.06, .4);
           if (te > 2) { est = 'ataca'; te = 0; tocar('sons/sai_da_frente.mp3', 1); caminho = [V(T0.x - .85, 0, T0.z + 2.2), V(T0.x - .85, 0, T0.z - 2.5), U.clone()]; vel = 12; }
@@ -505,7 +526,7 @@ export function criaPresentes(P) {
       },
       cam(cp, cl) {
         if (est === 'pausa' && g) { // pausa de 2 s: câmera bem de frente pro motorista, pra pessoa se ver
-          const k = Math.min(1, te / .6); cp.set(g.position.x + .9, 1.9, g.position.z - 3.6 - 3 * (1 - k)); cl.set(g.position.x, 1.45, g.position.z); return true; }
+          const k = Math.min(1, te / .6), ld = this.var ? this.var.lado : 1; cp.set(g.position.x + .9 * ld, 1.9, g.position.z - 3.6 - 3 * (1 - k)); cl.set(g.position.x, 1.45, g.position.z); return true; }
         if (est === 'vem' || est === 'pausa') { // câmera do lado do tio, olhando a outra pista
           cp.set(T0.x - 1.3, 1.6, T0.z - 3.8); const alvo = g ? g.position : V(RUA - 2.2, 0, T0.z + 14); cl.set(alvo.x, 1.4, alvo.z); return true; }
         if (est === 'ataca' && !caiu) { cp.set(T0.x + 1.6, 2.1, T0.z - 5.5); cl.set(T0.x - .5, 1.0, T0.z + 2); return true; }
@@ -554,10 +575,10 @@ export function criaPresentes(P) {
     const lista = Object.entries(J.top || {}).sort((a, b) => b[1].n - a[1].n).slice(0, 3);
     const medalha = ['🥇', '🥈', '🥉'];
     const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    el.innerHTML = '<div class="tt">🏆 TOP 3 AJUDANTES DO DIA</div>' + (lista.length ? lista.map(([nome, d], i) =>
+    el.innerHTML = '<div class="tt">🎉 CAMINHÃO CHEIO! · 🏆 TOP 3</div>' + (lista.length ? lista.map(([nome, d], i) =>
       `<div class="lin"><span class="md">${medalha[i]}</span>${d.foto ? `<img src="${/^https?:/.test(d.foto) ? 'foto?u=' + encodeURIComponent(d.foto) : esc(d.foto)}" onerror="this.style.visibility='hidden'">` : '<span class="sf">🙂</span>'}<span class="nm">${esc(nome.slice(0, 18))}</span><span class="qt">${d.n} 📰</span></div>`).join('')
       : '<div class="lin"><span class="nm">O Tio carregou tudo sozinho hoje!</span></div>');
-    el.classList.add('mostra'); clearTimeout(top3.t); top3.t = setTimeout(() => el.classList.remove('mostra'), 9000);
+    el.classList.add('mostra'); document.body.classList.add('na-festa'); clearTimeout(top3.t); top3.t = setTimeout(() => { el.classList.remove('mostra'); document.body.classList.remove('na-festa'); }, 9000);
   }
   function festa() { fogos(8); turmaDanca(8.5); top3(); }
 

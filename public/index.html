@@ -36,10 +36,11 @@
   #rosa-aj .lin { display: flex; align-items: center; gap: calc(var(--u) * 1.05); }
   #rosa-aj b { color: #fde68a; margin-right: calc(var(--u) * .5); }
   #rosa-aj i { font-style: normal; width: calc(var(--u) * 4.7); text-align: center; font-size: calc(var(--u) * 3.6); }
-  #top3 { position: absolute; left: 50%; top: calc(var(--u) * 52); transform: translate(-50%, 20px) scale(.9); opacity: 0; transition: .5s; z-index: 6; pointer-events: none;
+  #top3 { position: absolute; left: 50%; top: calc(var(--u) * 40); transform: translate(-50%, 20px) scale(.9); opacity: 0; transition: .5s; z-index: 6; pointer-events: none;
     background: rgba(17,24,39,.86); border: calc(var(--u) * .45) solid #fbbf24; border-radius: calc(var(--u) * 3); padding: calc(var(--u) * 2) calc(var(--u) * 3); min-width: 62%; box-shadow: 0 0 calc(var(--u) * 4) rgba(251,191,36,.5);
     color: #fff; font: 800 calc(var(--u) * 3.3) Arial, sans-serif; }
   #top3.mostra { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  .na-festa #rosa-aj { opacity: 0; transition: .4s; }
   #top3 .tt { text-align: center; color: #fde68a; font: 900 calc(var(--u) * 3.6) 'Arial Black', Arial; margin-bottom: calc(var(--u) * 1.4); }
   #top3 .lin { display: flex; align-items: center; gap: calc(var(--u) * 1.4); margin: calc(var(--u) * 1) 0; }
   #top3 .md { font-size: calc(var(--u) * 4.4); }
@@ -134,7 +135,7 @@
 <div id="palco">
 <div id="cena"></div>
 <div id="grao"></div>
-<div id="placa">BAIRRO DO TIO JULIUS</div><div id="converse">💬 CONVERSE COM ELE</div><div id="rosa-aj"><div class="lin"><img src="img/g_chapeu.png" alt=""><span>empilhadeira</span></div><div class="lin"><img src="img/g_capivara.png" alt=""><span>carrinho de mão</span></div><div class="lin"><img src="img/g_dino.png" alt=""><span>ventania</span></div><div class="lin"><img src="img/g_coracao.png" alt=""><span>café turbo</span></div><div class="lin"><img src="img/g_caracol.png" alt=""><span>passarada</span></div><div class="lin"><img src="img/g_rosa.png" alt=""><span>ajudante</span></div></div><div id="top3"></div>
+<div id="placa">BAIRRO DO TIO JULIUS</div><div id="converse">💬 CONVERSE COM ELE</div><div id="rosa-aj"><div class="lin"><img src="img/g_chapeu.png" alt=""><span>empilhadeira</span></div><div class="lin"><img src="img/g_capivara.png" alt=""><span>carrinho de mão</span></div><div class="lin"><img src="img/g_dino.png" alt=""><span>ventania</span></div><div class="lin"><img src="img/g_coracao.png" alt=""><span>pastilha turbo</span></div><div class="lin"><img src="img/g_caracol.png" alt=""><span>passarada</span></div><div class="lin"><img src="img/g_rosa.png" alt=""><span>ajudante</span></div></div><div id="top3"></div>
 <div id="recado"><b>📢 Recado do dono da live</b><span id="recado-txt"></span></div><div id="cardapio"><div class="item"><img src="img/coracao.png" alt=""><span>garça</span></div><div class="item"><img src="img/dino.png" alt=""><span>patrão</span></div><div class="item"><img src="img/caracol.png" alt=""><span>peruca e vestido</span></div><div class="item"><img src="img/capivara.png" alt=""><span>touro raivoso</span></div><div class="item"><img src="img/rosa.png" alt=""><span>costas<em id="cont-baloes">🎈 0/50</em><i class="linha-barra"><i class="barra"><i id="barra-baloes"></i></i><i class="voo">(voo)</i></i></span></div></div>
 <div id="pip-nome">TIO JULIUS</div><div id="jogo-banner"></div><div id="jogo-fade"></div><div id="jogo-pops"></div>
 <div id="balao"><div class="b-topo"><img id="b-foto" alt=""><span id="b-nome"></span></div><div id="b-perg"></div><div id="b-resp"></div></div>
