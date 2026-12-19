@@ -1362,6 +1362,7 @@ setInterval(() => { if (live && liveUser && !conectandoUser && !reconTimer && io
 // UMA conexão por vez: antes, cada tentativa que falhava criava a sua própria repetição a cada 30 s,
 // e elas se multiplicavam; quando a live abria, 2 ou 3 conexões entravam juntas e cada presente chegava repetido
 let conexGen = 0, retryTimer = null, conectandoUser = '';
+let semInfoSala = false;
 async function conectar(usuario) {
   if (!usuario) return;
   // já conectado nessa conta e recebendo eventos? então não precisa reconectar
@@ -1371,7 +1372,8 @@ async function conectar(usuario) {
   const gen = ++conexGen;
   try { live?.disconnect(); } catch { }
   liveUser = usuario; conectandoUser = usuario;
-  const opts = { processInitialData: false };
+  // confere se a sala está mesmo AO VIVO (evita ficar preso numa live antiga que já terminou)
+  const opts = { processInitialData: false, fetchRoomInfoOnConnect: !semInfoSala };
   if (EULER_API_KEY) opts.signApiKey = EULER_API_KEY;
   live = new TikTokLiveConnection(usuario, opts);
   const esta = live; // eventos de uma conexão antiga (que não fechou direito) não contam
@@ -1447,6 +1449,8 @@ async function conectar(usuario) {
     try { esta.disconnect(); } catch { }
     if (gen !== conexGen) return; // uma tentativa mais nova já assumiu
     console.log('Erro ao conectar:', e.message);
+    if (/online|offline/i.test(e.message)) console.log('A live de @' + usuario + ' ainda não está no ar (ou é uma live antiga). Tentando de novo...');
+    else if (!semInfoSala && /room ?info|roominfo|fetchRoomInfo/i.test(e.message)) { semInfoSala = true; console.log('Sem informação da sala: conectando sem conferir'); }
     sessao.ultimoErro = new Date().toISOString().slice(11, 19) + ' ' + e.message; io.emit('status', { texto: `Não consegui conectar em @${usuario} (a live está aberta?). Tentando de novo em 30 s…` });
     live = null; const u = usuario; liveUser = '';
     retryTimer = setTimeout(() => { retryTimer = null; conectar(u); }, 30000);
