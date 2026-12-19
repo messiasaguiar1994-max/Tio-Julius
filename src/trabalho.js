@@ -211,9 +211,9 @@ export function criaTrabalho(C) {
   // segurança: se o controle remoto cair com uma tecla apertada, ela solta sozinha
   setInterval(() => { if (remoto.t && performance.now() - remoto.t > 4000 && (remoto.w || remoto.a || remoto.s || remoto.d)) remoto.w = remoto.a = remoto.s = remoto.d = 0; }, 1000);
   function piloto(on) {
-    J.piloto = on ? performance.now() + 10 * 60e3 : 0; // no máximo 10 minutos seguidos
-    try { window.__sock && window.__sock.emit('jogoPiloto', { on: !!on, ate: J.piloto ? Date.now() + 10 * 60e3 : 0 }); } catch { }
-    console.log('piloto automático', on ? 'ligado (10 min)' : 'desligado');
+    J.piloto = on ? Infinity : 0; // fica ligado até apertar P de novo (sem limite de tempo)
+    try { window.__sock && window.__sock.emit('jogoPiloto', { on: !!on, ate: 0 }); } catch { }
+    console.log('piloto automático', on ? 'ligado' : 'desligado');
   }
 
   // ---------------- ações

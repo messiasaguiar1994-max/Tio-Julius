@@ -70,7 +70,7 @@
   function botaoPiloto() {
     $('bPiloto').classList.toggle('on', pilotoOn);
     const resta = pilotoAte ? Math.max(0, Math.ceil((pilotoAte - Date.now()) / 60000)) : 0;
-    $('bPiloto').textContent = pilotoOn ? `🤖 Piloto ligado${resta ? ' (' + resta + ' min)' : ''} · desligar` : '🤖 Piloto automático (10 min)';
+    $('bPiloto').textContent = pilotoOn ? `🤖 Piloto ligado${resta ? ' (' + resta + ' min)' : ''} · desligar` : '🤖 Piloto automático';
   }
   setInterval(botaoPiloto, 15000);
   // teclas: manda quando aperta e quando solta; enquanto segura, repete de vez em quando (se a conexão piscar, o jogo solta sozinho)
