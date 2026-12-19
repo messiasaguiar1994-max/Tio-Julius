@@ -83,7 +83,7 @@ export function criaPeixaria(C, T) {
   }
   const caixa = (w, h, d, cor) => { const g = new THREE.Group(); const cx = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(cor, .6)); cx.position.y = h / 2; g.add(cx);
     const gelo = new THREE.Mesh(new THREE.BoxGeometry(w * .92, .04, d * .92), mat(0xf3fbff, .25, 0, { emissive: 0x223344 })); gelo.position.y = h - .02; g.add(gelo); return g; };
-  const caixaFrente = caixa(.42, .22, .42, 0x1f6fd1); add(caixaFrente, -.72, 1.0, .58);
+  const caixaFrente = caixa(.42, .22, .42, 0x1f6fd1); add(caixaFrente, -.55, 1.0, .62);
   const caixaFundo = caixa(.9, .42, .7, 0x1f6fd1); add(caixaFundo, -2.85, 0, -1.25);
 
   // ---------------- o peixe (corpo + rabo num desenho só; cor prateada com a barriga clara)
@@ -115,32 +115,51 @@ export function criaPeixaria(C, T) {
     cx.add(p);
   }
 
-  // ---------------- o balde transparente enorme (vai enchendo de peixe)
-  const BALDE = { x: 1.02, z: -.45, r: .6, h: 1.4 };
-  { const vidro = new THREE.MeshPhysicalMaterial({ color: 0xd8f1ff, transparent: true, opacity: .17, roughness: .08, metalness: 0, side: THREE.DoubleSide, depthWrite: false, clearcoat: 1 });
-    const parede = new THREE.Mesh(new THREE.CylinderGeometry(BALDE.r, BALDE.r * .9, BALDE.h, 48, 1, true), vidro); parede.renderOrder = 2; add(parede, BALDE.x, BALDE.h / 2, BALDE.z);
-    const fundo = new THREE.Mesh(new THREE.CircleGeometry(BALDE.r * .9, 40), new THREE.MeshStandardMaterial({ color: 0xbfe3f7, transparent: true, opacity: .5 })); fundo.rotation.x = -Math.PI / 2; add(fundo, BALDE.x, .02, BALDE.z);
-    const borda = new THREE.Mesh(new THREE.TorusGeometry(BALDE.r, .035, 10, 48), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .8, roughness: .2 })); borda.rotation.x = Math.PI / 2; add(borda, BALDE.x, BALDE.h, BALDE.z);
-    const alca = new THREE.Mesh(new THREE.TorusGeometry(BALDE.r * .98, .02, 8, 40, Math.PI), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .55 })); alca.rotation.y = .5; add(alca, BALDE.x, BALDE.h, BALDE.z);
-    const et = tex(512, 160, (x, w, h) => { x.fillStyle = 'rgba(255,255,255,.85)'; x.beginPath(); x.roundRect(4, 4, w - 8, h - 8, 30); x.fill(); x.fillStyle = '#0b4f8a'; x.font = '900 70px Arial Black, Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BALDE DO TIO', w / 2, h / 2 + 4); });
-    const rot = new THREE.Mesh(new THREE.PlaneGeometry(.62, .19), new THREE.MeshBasicMaterial({ map: et, transparent: true })); rot.rotation.y = -.3; add(rot, BALDE.x - .16, 1.12, BALDE.z + BALDE.r * .97);
+  // ---------------- o balde transparente enorme: em cima da bancada, do lado da tábua, de frente pra câmera.
+  // Cada peixe cortado aparece caindo lá dentro, com respingo e a água subindo (é o "ASMR" da fase).
+  const BALDE = { x: .82, z: .6, y: 1.0, r: .42, h: .98 };
+  const FUNDO_Y = BALDE.y + .03;
+  { const vidro = new THREE.MeshPhysicalMaterial({ color: 0xe8f6ff, transparent: true, opacity: .13, roughness: .05, metalness: 0, side: THREE.DoubleSide, depthWrite: false, clearcoat: 1, clearcoatRoughness: .05 });
+    const parede = new THREE.Mesh(new THREE.CylinderGeometry(BALDE.r, BALDE.r * .9, BALDE.h, 48, 1, true), vidro); parede.renderOrder = 5; add(parede, BALDE.x, BALDE.y + BALDE.h / 2, BALDE.z);
+    const fundo = new THREE.Mesh(new THREE.CylinderGeometry(BALDE.r * .9, BALDE.r * .9, .03, 40), new THREE.MeshStandardMaterial({ color: 0xcfeeff, transparent: true, opacity: .55 })); add(fundo, BALDE.x, BALDE.y + .015, BALDE.z);
+    const borda = new THREE.Mesh(new THREE.TorusGeometry(BALDE.r, .025, 10, 48), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .9, roughness: .2 })); borda.rotation.x = Math.PI / 2; add(borda, BALDE.x, BALDE.y + BALDE.h, BALDE.z);
+    const alca = new THREE.Mesh(new THREE.TorusGeometry(BALDE.r * .98, .015, 8, 40, Math.PI), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .6 })); alca.rotation.y = Math.PI / 2 + .3; add(alca, BALDE.x, BALDE.y + BALDE.h, BALDE.z);
+    // plaquinha na frente da bancada, embaixo do balde (não tampa os peixes)
+    const et = tex(512, 140, (x, w, h) => { x.fillStyle = '#0b4f8a'; x.beginPath(); x.roundRect(4, 4, w - 8, h - 8, 26); x.fill(); x.fillStyle = '#fff'; x.font = '900 64px Arial Black, Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BALDE DO TIO', w / 2, h / 2 + 4); });
+    add(new THREE.Mesh(new THREE.PlaneGeometry(.5, .14), new THREE.MeshBasicMaterial({ map: et })), BALDE.x - .05, .82, 1.105);
   }
-  const MAXB = 260;
+  // água azulada que sobe junto com os peixes
+  const agua = new THREE.Mesh(new THREE.CylinderGeometry(BALDE.r * .96, BALDE.r * .88, 1, 40), new THREE.MeshStandardMaterial({ color: 0x4fb3ff, transparent: true, opacity: .2, roughness: .1, depthWrite: false }));
+  agua.renderOrder = 4; agua.scale.y = .001; add(agua, BALDE.x, FUNDO_Y, BALDE.z);
+  const MAXB = 240;
   const noBalde = new THREE.InstancedMesh(peixeG, peixeM, MAXB); noBalde.count = 0; noBalde.frustumCulled = false; grupo.add(noBalde);
-  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
+  const CORES = [0xffffff, 0xff8a4c, 0xffc857, 0xff5d5d, 0x9be7ff, 0xffffff, 0xffa3c4, 0xb5f28a]; // peixes de várias cores, pra ver bem enchendo
+  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _cor = new THREE.Color();
+  const POR_CAMADA = 9, ALT_CAMADA = .04;
+  const alturaDe = (n) => Math.min(BALDE.h - .06, .03 + Math.ceil(n / POR_CAMADA) * ALT_CAMADA);
   function poeNoBalde(i) {
-    const camada = Math.floor(i / 11), a = i * 2.39996 + camada * .7, r = Math.min(BALDE.r * .7, .12 + ((i * 7) % 5) * .12);
-    _p.set(BALDE.x + Math.cos(a) * r, .08 + camada * .085 + ((i * 13) % 7) * .004, BALDE.z + Math.sin(a) * r);
-    _e.set((i % 3 - 1) * .25, a * 1.7, (i % 2 ? .2 : -.2)); _q.setFromEuler(_e); _s.setScalar(.9 + ((i * 31) % 10) * .03);
+    const camada = Math.floor(i / POR_CAMADA), a = i * 2.39996 + camada * .9, r = Math.min(BALDE.r * .42, .03 + ((i * 7) % 4) * .055);
+    _p.set(BALDE.x + Math.cos(a) * r, FUNDO_Y + .03 + camada * ALT_CAMADA + ((i * 13) % 5) * .004, BALDE.z + Math.sin(a) * r);
+    _e.set((i % 3 - 1) * .3, a * 1.7, (i % 2 ? .25 : -.25)); _q.setFromEuler(_e); _s.setScalar(.55 + ((i * 31) % 10) * .012);
     noBalde.setMatrixAt(i, _m.compose(_p, _q, _s));
+    noBalde.setColorAt(i, _cor.setHex(CORES[(i * 5) % CORES.length]));
   }
+  // cada peixe cortado = um peixe a mais no balde (a altura acompanha a meta do dia)
   function enche(n) {
-    const quer = Math.min(MAXB, Math.round(n * Math.min(1, 200 / Math.max(1, J.metaE)) * 1.15));
+    const quer = Math.min(MAXB, Math.round(n * Math.min(1.2, (MAXB * .92) / Math.max(1, J.metaE))));
     while (noBalde.count < quer) { poeNoBalde(noBalde.count); noBalde.count++; }
     if (quer < noBalde.count) noBalde.count = quer;
-    noBalde.instanceMatrix.needsUpdate = true;
+    noBalde.instanceMatrix.needsUpdate = true; if (noBalde.instanceColor) noBalde.instanceColor.needsUpdate = true;
+    agua.userData.alvo = noBalde.count ? alturaDe(noBalde.count) + .02 : .001;
   }
-  const bocaBalde = (out = new THREE.Vector3()) => L(BALDE.x, Math.min(BALDE.h - .1, .25 + noBalde.count * .0075), BALDE.z, out);
+  // respingo quando o peixe cai
+  const gotaG = new THREE.SphereGeometry(.018, 6, 4), gotaM = new THREE.MeshBasicMaterial({ color: 0xbfe8ff, transparent: true, opacity: .85 });
+  const gotas = [];
+  function respingo(onde) {
+    for (let k = 0; k < 9; k++) { const g = new THREE.Mesh(gotaG, gotaM); g.position.copy(onde); const a = Math.random() * Math.PI * 2, v = .6 + Math.random() * .9;
+      gotas.push({ g, v: new THREE.Vector3(Math.cos(a) * v * .6, 1.2 + Math.random() * 1.1, Math.sin(a) * v * .6), t: 0 }); scene.add(g); }
+  }
+  const bocaBalde = (out = new THREE.Vector3()) => L(BALDE.x, FUNDO_Y + alturaDe(noBalde.count + 1) + .04, BALDE.z, out);
 
   // ---------------- o cutelo (faca de peixe) na mão do tio
   const cutelo = (() => { const g = new THREE.Group();
@@ -171,7 +190,7 @@ export function criaPeixaria(C, T) {
   function proximoPeixe() {
     if (M.peixe || J.fim) return;
     const p = novoPeixe(); M.peixe = p; M.golpes = 0;
-    M.chega = { t: 0, de: L(-.72, 1.28, .58), para: TABUA() };
+    M.chega = { t: 0, de: L(-.55, 1.28, .62), para: TABUA() };
     p.position.copy(M.chega.de); p.rotation.set(0, 0, 0);
   }
   function golpe() { // uma facada
@@ -181,7 +200,7 @@ export function criaPeixaria(C, T) {
   function cortou() { // terceira facada: o peixe cortado voa pro balde
     const p = M.peixe; M.peixe = null;
     const juntos = [p, ...M.postas]; M.postas = [];
-    juntos.forEach((o, i) => M.voos.push({ o, de: o.position.clone(), para: bocaBalde().add(_p.set((Math.random() - .5) * .3, 0, (Math.random() - .5) * .3)), t: -i * .05, dur: .55, h: .9, gira: true, conta: i === 0 ? 1 : 0 }));
+    juntos.forEach((o, i) => M.voos.push({ o, de: o.position.clone(), para: bocaBalde().add(_p.set((Math.random() - .5) * .25, 0, (Math.random() - .5) * .25)), t: -i * .05, dur: .5, h: .55, gira: true, conta: i === 0 ? 1 : 0 }));
     M.prox = performance.now() + 120;
     setTimeout(proximoPeixe, 260);
   }
@@ -258,8 +277,10 @@ export function criaPeixaria(C, T) {
       const v = M.voos[i]; v.t += dt / v.dur; if (v.t < 0) continue; const k = Math.min(1, v.t);
       v.o.position.lerpVectors(v.de, v.para, k); v.o.position.y += Math.sin(k * Math.PI) * v.h;
       if (v.gira) v.o.rotation.z += dt * 9;
-      if (k >= 1) { scene.remove(v.o); M.voos.splice(i, 1); if (v.conta) chegouNoBalde(v.conta); if (v.fim) v.fim(); }
+      if (k >= 1) { scene.remove(v.o); M.voos.splice(i, 1); if (v.conta) { chegouNoBalde(v.conta); respingo(v.para); } if (v.fim) v.fim(); }
     }
+    for (let i = gotas.length - 1; i >= 0; i--) { const d = gotas[i]; d.t += dt; d.v.y -= 6 * dt; d.g.position.addScaledVector(d.v, dt); if (d.t > .5) { scene.remove(d.g); gotas.splice(i, 1); } }
+    { const a = agua.userData.alvo || .001; agua.scale.y += (a - agua.scale.y) * Math.min(1, dt * 4); agua.position.y = FUNDO_Y + agua.scale.y / 2; }
     return true;
   });
 
@@ -269,7 +290,7 @@ export function criaPeixaria(C, T) {
   // ---------------- câmera: de frente pra bancada, pertinho do tio
   function camera(cp, cl) {
     if (J.fim) { L(.25, 2.0, 3.3, cp); L(.25, 1.2, 0, cl); return [cp, cl]; }
-    L(.28, 2.15, 2.85, cp); L(.28, 1.3, -.6, cl);
+    L(.5, 2.0, 3.05, cp); L(.5, 1.3, -.4, cl);
     return [cp, cl];
   }
 
@@ -282,9 +303,9 @@ export function criaPeixaria(C, T) {
     origem: () => L(-2.85, .5, -1.25),
     objeto: () => novoPeixe(),
     corta: (i) => ({ pos: L([-2.0, -1.25, -.5, .25][i % 4], 0, -1.6 - Math.floor(i / 4) % 2 * .5), yaw: Math.PI, tabua: L([-2.0, -1.25, -.5, .25][i % 4], .99, -2.26) }),
-    joga: (i) => L(.12 + (i % 2) * .12, 0, -1.25 - (i % 3) * .2), yawJoga: Math.atan2(BALDE.x - .18, BALDE.z + 1.45),
+    joga: (i) => L(.75 + (i % 3) * .3, 0, -.45 - (i % 2) * .3), yawJoga: 0,
     alvo: () => bocaBalde(),
-    chegou: (n) => chegouNoBalde(n),
+    chegou: (n) => { chegouNoBalde(n); respingo(bocaBalde()); },
     volta: (i) => L(2.4, 0, -1.9 - (i % 3) * .3),
     sai: (i) => L(4.6, 0, -1.6 - (i % 3) * .4),
     cutelo: () => cuteloNovo(),
