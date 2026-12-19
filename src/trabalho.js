@@ -368,6 +368,7 @@ export function criaTrabalho(C) {
       return;
     }
     J.t += dt;
+    if (pres.controlaTio()) { pres.moverTio(dt); return; } // uma cena de presente está mandando no tio
     if (J.tchauAte > performance.now() && !J.carregando && J.estado === 'livre') { anim('parado', .2); tio.yawAlvo = 0; return; } // dando tchau: para e vira pra câmera
     if (J.cafe && J.cafe.fase === 'bebe') { // tomando o café: parado, de frente pra câmera
       anim(J.carregando ? 'carregando_caixa' : 'parado', .2); tio.yawAlvo = 0; let d = -tio.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); tio.yaw += d * Math.min(1, dt * 10); return; }
@@ -465,27 +466,17 @@ export function criaTrabalho(C) {
 
   // ---------------- presentes e chat
   // presente: o tio agradece (a fala dele começa) e logo depois os jornais voam pro caminhão / pras caixas
-  let vezBagunca = 0;
   function presente(f) {
     if (!f || f.tipo !== 'presente') return;
     setTimeout(() => {
       if (f.evento || J.fim) return;
       const q = Math.max(1, Number(f.qtd) || 1), m = Math.max(1, Number(f.moedas) || 1);
-      let tipo = f.evJogo || tipoDoPresente(m);
-      if (tipo === 'bagunca') tipo = (vezBagunca++ % 2) ? 'vento' : 'passaro';
-      if (tipo === 'ajudante') { // cada diamante = um ajudante, com o nome e a foto de quem mandou
-        const usado = ajud.chegam(f, m * q); if (usado <= 0) return; pres.soma(f.nome, f.foto, usado);
-        const nAj = Math.ceil(usado / PACOTE);
-        somPlim(); pop('🙋 ' + (f.nome || '').slice(0, 16) + (nAj > 1 ? ' trouxe ' + nAj + ' ajudantes' : ' trouxe um ajudante') + ' +' + usado + ' 📰', '#fda4af');
-        return;
-      }
-      if (tipo === 'carrinho') { // carrinho de mão: 1 pacote por diamante
-        let total = 0; for (let i = 0; i < Math.min(q, 5); i++) total += ajud.chegaCarrinho(f, m);
-        if (total <= 0) return; pres.soma(f.nome, f.foto, total);
-        somPlim(); pop('🛒 ' + (f.nome || '').slice(0, 14) + ' +' + total + ' 📰', '#fde68a');
-        return;
-      }
-      pres.presente(f, tipo);
+      const tipo = f.evJogo || tipoDoPresente(f.gift, m);
+      if (pres.presente(f, tipo)) return; // café, ventania, passarada, carrinho, empilhadeira: cada um com a sua cena
+      // rosa (e qualquer outro presente): um ajudante por diamante, com o nome e a foto de quem mandou
+      const usado = ajud.chegam(f, m * q); if (usado <= 0) return; pres.soma(f.nome, f.foto, usado);
+      const nAj = Math.ceil(usado / PACOTE);
+      somPlim(); pop('🙋 ' + (f.nome || '').slice(0, 16) + (nAj > 1 ? ' trouxe ' + nAj + ' ajudantes' : ' trouxe um ajudante') + ' +' + usado + ' 📰', '#fda4af');
     }, 250);
   }
   function torcida(d) {
@@ -495,6 +486,7 @@ export function criaTrabalho(C) {
   // ---------------- câmera do jogo: alta, de frente pra rua (a banca no fundo, o caminhão perto)
   function camera(cp, cl) {
     if (J.fase === 'moto' && moto && moto.M.ativo) return moto.camera(cp, cl);
+    if (pres.camera(cp, cl)) return [cp, cl]; // câmera da cena do presente
     const cx = CAM_X + (tio.pos.x - CAM_X) * .75; // acompanha o tio de um lado pro outro da rua
     cp.set(cx, tio.pos.y + 4.1, tio.pos.z + 6.4);
     cl.set(cx - .3, 1.0, tio.pos.z - 3.0);
@@ -507,7 +499,7 @@ export function criaTrabalho(C) {
   montaCaminhao(); desenhaPilha(); placar();
   moto = null;
   const pres = criaPresentes({ C, J, scene, tio, anim, pop, aviso, ruido, ctxSom, saida, somJogar, somPlim, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, restam, PACOTE, RUA, PILHA, PEGA, ENTREGA, BOCA, CAMINHAO, rotulos,
-    criaAve: C.criaAve, texturaJornal, grito: (t) => C.grito && C.grito(t), turma: () => (C.turma && C.turma()), clonaPessoa: C.clonaPessoa, ossosBraco: C.ossosBraco, ikBraco: C.ikBraco, desenhaPilha });
+    criaAve: C.criaAve, texturaJornal, grito: (t) => C.grito && C.grito(t), gritoForte: C.gritoForte, efeito: C.efeito, AZ0, AZ1, AX1, montaCarrinho: (n) => ajud.montaCarrinho(n), turma: () => (C.turma && C.turma()), clonaPessoa: C.clonaPessoa, ossosBraco: C.ossosBraco, ikBraco: C.ikBraco, desenhaPilha });
   tio.pos.set((AX0 + AX1) / 2, .16, PEGA.z - 2); tio.yaw = 0; tio.yawAlvo = 0;
   setTimeout(() => aviso(`📰 DIA ${J.nivel}<small>carregar o caminhão do jornal</small>`, 4000), 1500);
   if (qs.get('piloto') === '1') setTimeout(() => piloto(true), 2500);

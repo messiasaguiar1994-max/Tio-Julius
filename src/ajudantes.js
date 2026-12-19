@@ -234,5 +234,5 @@ export function criaAjudantes(A) {
     for (const v of voos) { (v.R.tira || ((o) => scene.remove(o)))(v.o); v.R.libera(v.n); }
     lista.length = 0; fila.length = 0; voos.length = 0;
   }
-  return { update, chegam, chegaCarrinho, limpa, quantos: () => lista.length + fila.length, dbg: () => ({ fila: fila.length, l: lista.map(h => [h.estado, +h.pos.x.toFixed(1), +h.pos.z.toFixed(1)]) }) };
+  return { montaCarrinho, update, chegam, chegaCarrinho, limpa, quantos: () => lista.length + fila.length, dbg: () => ({ fila: fila.length, l: lista.map(h => [h.estado, +h.pos.x.toFixed(1), +h.pos.z.toFixed(1)]) }) };
 }

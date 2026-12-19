@@ -151,7 +151,7 @@ new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
   const p1 = tio.walker.pts[0]; tio.yaw = Math.atan2(p1.x - p0.x, p1.y - p0.y);
   pronto = true;
   if (CFG.jogo) try {
-    trabalho = criaTrabalho({ criaAve: () => criaGarca(), turma: () => turmaKit, clonaPessoa, ossosBraco, ikBraco, grito: gritoJogo, scene, tio, trocar, nodePos, texturaJornal, criaCaminhao, batida, ctxSom, saida: () => saida(), relata, poeira, qs, anima });
+    trabalho = criaTrabalho({ efeito: (n, v) => efeito(n, v), gritoForte: (t) => gritoJogo(t, true), criaAve: () => criaGarca(), turma: () => turmaKit, clonaPessoa, ossosBraco, ikBraco, grito: gritoJogo, scene, tio, trocar, nodePos, texturaJornal, criaCaminhao, batida, ctxSom, saida: () => saida(), relata, poeira, qs, anima });
     window.__jogo = trabalho;
     // carros estacionados na rua do trabalho saem (o caminhão do jornal fica ali)
     for (const [i, X, Z] of parados) if (Math.abs(X - trabalho.RUA) < 6 && Z > trabalho.AZ0 - 10 && Z < trabalho.AZ1 + 14) cars.set(i, 999, 999, 0);
@@ -1958,7 +1958,7 @@ setInterval(() => {
   const alvo = !deveTocar || divaAtiva || tio.musicaCena ? 0 : (tio.falando || window.__gritando > performance.now()) ? trilhaVol * (CFG.jogo ? .2 : .4) : trilhaVol; // a fala do tio é o mais importante (no jogo a música abaixa mais)
   trilha.vol += (alvo - trilha.vol) * .25; trilha.el.volume = Math.max(0, Math.min(1, trilha.vol));
   // músicas das cenas: patrão (continua de onde parou a cada Dino) e tensão (touro, sempre do começo)
-  if (tio.musicaCena && tio.estado !== 'evento') { if ((trilha.foraCena = (trilha.foraCena || 0) + 1) > 30) { tio.musicaCena = null; trilha.foraCena = 0; } } else trilha.foraCena = 0; // segurança: cena acabou e a música ficou
+  if (tio.musicaCena && tio.estado !== 'evento' && !window.__cenaJogo) { if ((trilha.foraCena = (trilha.foraCena || 0) + 1) > 30) { tio.musicaCena = null; trilha.foraCena = 0; } } else trilha.foraCena = 0; // segurança: cena acabou e a música ficou
   for (const m of MUS_CENA) {
     const liga = deveTocar && tio.musicaCena === m.nome;
     if (liga && !m.ligada) { m.ligada = true; if (!m.el) { m.el = new Audio(m.url); m.el.loop = true; m.el.volume = 0; } if (m.doComeco) m.el.currentTime = 0; m.el.play().catch(() => { }); }
@@ -1972,6 +1972,7 @@ setInterval(() => {
 const MUS_CENA = [
   { nome: 'patrao', url: 'sons/patrao_musica.mp3', vol: .85, naFala: .65, doComeco: false, v: 0 },
   { nome: 'tensao', url: 'sons/tensao.mp3', vol: .55, naFala: .7, doComeco: true, v: 0 },
+  { nome: 'cafe', url: 'sons/cafe.mp3', vol: .9, naFala: .55, doComeco: true, v: 0 },
   { nome: 'acao', url: 'sons/acao_touro.mp3', vol: .3, naFala: .6, doComeco: true, v: 0 },
   { nome: 'voo', url: 'sons/balao_magico.mp3', vol: .55, naFala: .5, doComeco: true, v: 0 }, // voo dos balões
 ];
@@ -2478,11 +2479,11 @@ function botoesTeste() {
     bt('👋 Tchau', () => trabalho && trabalho.tchau());
     bt('🌹 1 ajudante', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Rose', qtd: 1, moedas: 1 }));
     bt('🌹 x10 ajudantes', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Rose', qtd: 10, moedas: 1 }));
-    bt('☕ Café turbo (5)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Finger Heart', qtd: 1, moedas: 5 }));
-    bt('🐦 Pássaro ladrão', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'X', qtd: 1, moedas: 10, evJogo: 'passaro' }));
-    bt('🌪️ Ventania', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'X', qtd: 1, moedas: 10, evJogo: 'vento' }));
-    bt('🛒 Carrinho (30)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Capybara', qtd: 1, moedas: 30 }));
-    bt('🚜 Empilhadeira (100)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'X', qtd: 1, moedas: 100 }));
+    bt('☕ Café (Finger Heart)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Finger Heart', qtd: 1, moedas: 5 }));
+    bt('🐦 Passarada (Slow Motion)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Slow Motion', qtd: 1, moedas: 1 }));
+    bt('🌪️ Ventania (Tiny Dino)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Tiny Dino', qtd: 1, moedas: 10 }));
+    bt('🛒 Carrinho (Capivara)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Capybara', qtd: 1, moedas: 30 }));
+    bt('🚜 Empilhadeira (Chapéu)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Hat and Mustache', qtd: 1, moedas: 99 }));
     bt('🎉 Festa', () => trabalho && trabalho.festa && trabalho.festa());
   }
   document.getElementById('palco').appendChild(box);
@@ -2540,8 +2541,8 @@ window.__tempoJogo = () => { let t = 0; anima((dt) => { t += dt; window.__tj = t
 window.__receberFala = (f) => receberFala(f);
 // gritos do tio no modo jogo (cachorro, tombo): voz guardada no servidor, só na tela que fala
 let gritoAte = 0;
-function gritoJogo(tipo) {
-  if (!temVoz || tio.falando || performance.now() < gritoAte || !window.__sock) return;
+function gritoJogo(tipo, forte) { // forte: fala da cena de presente (não espera o intervalo nem a fala do chat)
+  if (!temVoz || !window.__sock || (!forte && (tio.falando || performance.now() < gritoAte))) return;
   gritoAte = performance.now() + 4000;
-  window.__sock.emit('jogoGrito', tipo, (r) => { if (r && r.url && !tio.falando) { const a = new Audio(r.url); a.volume = 1; window.__gritando = performance.now() + 2500; a.onplaying = () => { window.__gritando = performance.now() + Math.max(1500, (a.duration || 2) * 1000 + 300); }; a.play().catch(() => { }); } });
+  window.__sock.emit('jogoGrito', tipo, (r) => { if (r && r.url && (forte || !tio.falando)) { const a = new Audio(r.url); a.volume = 1; window.__gritando = performance.now() + 2500; a.onplaying = () => { window.__gritando = performance.now() + Math.max(1500, (a.duration || 2) * 1000 + 300); }; a.play().catch(() => { }); } });
 }
