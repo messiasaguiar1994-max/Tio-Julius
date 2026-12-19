@@ -12,7 +12,7 @@ import { criaRotulos } from './rotulos.js';
 
 // animações da biblioteca (Mixamo) que o tio usa no trabalho
 const ANIMS = ['correndo', 'correndo_com_caixa', 'carregando_caixa', 'parado', 'pegando_objeto', 'arremessando', 'pulo', 'tropecando', 'comemorando',
-  'pose_sentado_homem', 'caindo_de_cara', 'levantando_do_chao', 'sentado_vitoria'];
+  'pose_sentado_homem', 'caindo_de_cara', 'levantando_do_chao', 'sentado_vitoria', 'sentado_parado', 'sentado_conversando', 'sentado_conversando_2'];
 const UMA_VEZ = new Set(['pegando_objeto', 'arremessando', 'pulo', 'tropecando', 'comemorando', 'caindo_de_cara', 'levantando_do_chao', 'sentado_vitoria']);
 
 export function criaTrabalho(C) {
@@ -50,7 +50,7 @@ export function criaTrabalho(C) {
   const PACOTE = 5;
   const rotulos = criaRotulos(scene);
   const metaDo = () => 1000;
-  const metaEDo = () => 200;  // fase 2: 200 peixes cortados no balde
+  const metaEDo = () => 1000; // fase 2: 1000 peixes cortados no balde
   // quanto cada presente vale em jornais (por unidade): 1 moeda = 5, até 5 = 10, até 10 = 20, até 30 = 30, acima = 1 por moeda
   const jornaisPorUnidade = (m) => m <= 1 ? 5 : m <= 5 ? 10 : m <= 10 ? 20 : m <= 30 ? 30 : Math.round(m);
   const jornaisDoPresente = (f) => { const q = Math.max(1, Number(f.qtd) || 1); const m = Number(f.moedas) || Math.max(1, Math.round((Number(f.valor) || q) / q)); return jornaisPorUnidade(m) * q; };
@@ -309,7 +309,7 @@ export function criaTrabalho(C) {
   // terminou as entregas: comemora na moto e começa o dia seguinte (carregar o caminhão de novo)
   function fimEntregas() {
     J.fim = true; guarda();
-    anim('comemorando', .2, 1); somFanfarra();
+    anim('sentado_vitoria', .2, 1); somFanfarra();
     aviso(`🎉 DIA ${J.nivel} CONCLUÍDO!<small>${J.metaE} peixes no balde</small>`, 5500);
     setTimeout(() => escurece(() => { moto.sai(); J.fase = 'jornal'; tio.pos.set((AX0 + AX1) / 2, .16, PEGA.z - 2); tio.yaw = 0; tio.yawAlvo = 0; J.estado = 'livre'; novoDia(); }), 4500);
   }

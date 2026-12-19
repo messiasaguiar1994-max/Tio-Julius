@@ -81,6 +81,13 @@ export function criaPeixaria(C, T) {
     add(new THREE.Mesh(new THREE.BoxGeometry(3.7, .04, .7), mat(0xbfc8d0, .28, .75)), -.6, .9, -2.35);
     for (const x of [-2.0, -1.25, -.5, .25]) add(new THREE.Mesh(new THREE.BoxGeometry(.55, .035, .36), mat(0x9c6b3c, .85)), x, .935, -2.28);
   }
+  { // banquinho alto onde o tio fica sentado
+    const b = new THREE.Group(); const metal = mat(0x6b7280, .35, .7);
+    const assento = new THREE.Mesh(new THREE.CylinderGeometry(.22, .2, .07, 24), mat(0xb91c1c, .55)); assento.position.y = .8; b.add(assento);
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + .4; const p = new THREE.Mesh(new THREE.CylinderGeometry(.018, .022, .8, 8), metal); p.position.set(Math.cos(a) * .15, .4, Math.sin(a) * .15); p.rotation.set(Math.sin(a) * .1, 0, -Math.cos(a) * .1); b.add(p); }
+    const aro = new THREE.Mesh(new THREE.TorusGeometry(.17, .012, 6, 20), metal); aro.rotation.x = Math.PI / 2; aro.position.y = .32; b.add(aro);
+    add(b, 0, 0, -.3);
+  }
   const caixa = (w, h, d, cor) => { const g = new THREE.Group(); const cx = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(cor, .6)); cx.position.y = h / 2; g.add(cx);
     const gelo = new THREE.Mesh(new THREE.BoxGeometry(w * .92, .04, d * .92), mat(0xf3fbff, .25, 0, { emissive: 0x223344 })); gelo.position.y = h - .02; g.add(gelo); return g; };
   const caixaFrente = caixa(.42, .22, .42, 0x1f6fd1); add(caixaFrente, -.55, 1.0, .62);
@@ -131,16 +138,16 @@ export function criaPeixaria(C, T) {
   // água azulada que sobe junto com os peixes
   const agua = new THREE.Mesh(new THREE.CylinderGeometry(BALDE.r * .96, BALDE.r * .88, 1, 40), new THREE.MeshStandardMaterial({ color: 0x4fb3ff, transparent: true, opacity: .2, roughness: .1, depthWrite: false }));
   agua.renderOrder = 4; agua.scale.y = .001; add(agua, BALDE.x, FUNDO_Y, BALDE.z);
-  const MAXB = 240;
+  const MAXB = 500;
   const noBalde = new THREE.InstancedMesh(peixeG, peixeM, MAXB); noBalde.count = 0; noBalde.frustumCulled = false; grupo.add(noBalde);
   const CORES = [0xffffff, 0xff8a4c, 0xffc857, 0xff5d5d, 0x9be7ff, 0xffffff, 0xffa3c4, 0xb5f28a]; // peixes de várias cores, pra ver bem enchendo
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _cor = new THREE.Color();
-  const POR_CAMADA = 9, ALT_CAMADA = .04;
+  const POR_CAMADA = 13, ALT_CAMADA = .0235;
   const alturaDe = (n) => Math.min(BALDE.h - .06, .03 + Math.ceil(n / POR_CAMADA) * ALT_CAMADA);
   function poeNoBalde(i) {
-    const camada = Math.floor(i / POR_CAMADA), a = i * 2.39996 + camada * .9, r = Math.min(BALDE.r * .42, .03 + ((i * 7) % 4) * .055);
+    const camada = Math.floor(i / POR_CAMADA), a = i * 2.39996 + camada * .9, r = Math.min(BALDE.r * .55, .03 + ((i * 7) % 5) * .055);
     _p.set(BALDE.x + Math.cos(a) * r, FUNDO_Y + .03 + camada * ALT_CAMADA + ((i * 13) % 5) * .004, BALDE.z + Math.sin(a) * r);
-    _e.set((i % 3 - 1) * .3, a * 1.7, (i % 2 ? .25 : -.25)); _q.setFromEuler(_e); _s.setScalar(.55 + ((i * 31) % 10) * .012);
+    _e.set((i % 3 - 1) * .3, a * 1.7, (i % 2 ? .25 : -.25)); _q.setFromEuler(_e); _s.setScalar(.42 + ((i * 31) % 10) * .01);
     noBalde.setMatrixAt(i, _m.compose(_p, _q, _s));
     noBalde.setColorAt(i, _cor.setHex(CORES[(i * 5) % CORES.length]));
   }
@@ -214,8 +221,8 @@ export function criaPeixaria(C, T) {
   // ---------------- entra / sai
   function entra() {
     M.ativo = true; grupo.visible = true; luz.visible = true; cutelo.visible = true;
-    tio.pos.copy(L(0, 0, 0)); tio.yaw = 0; tio.yawAlvo = 0;
-    anim('parado', .2);
+    tio.pos.copy(L(0, 0, -.22)); tio.yaw = 0; tio.yawAlvo = 0;
+    anim('pose_sentado_homem', .2);
     enche(J.entregas);
     for (const v of M.voos) scene.remove(v.o); M.voos = [];
     if (M.peixe) { scene.remove(M.peixe); M.peixe = null; } for (const o of M.postas) scene.remove(o); M.postas = []; M.golpe = null; M.chega = null;
@@ -229,11 +236,14 @@ export function criaPeixaria(C, T) {
 
   // ---------------- todo quadro (chamado no lugar do "andar" do tio)
   function mover(dt, ent) {
-    tio.pos.copy(L(0, 0, 0)); tio.yaw = 0; tio.yawAlvo = 0;
+    tio.pos.copy(L(0, 0, -.22)); tio.yaw = 0; tio.yawAlvo = 0;
     if (J.fim) return;
-    anim('parado', .25);
+    // sentado no banquinho: conversando com o chat ele gesticula; calado, fica pronto pra cortar
+    if (tio.falando && !M.golpe) { if (!M.gesto) M.gesto = Math.random() < .5 ? 'sentado_conversando' : 'sentado_conversando_2'; anim(M.gesto, .35); }
+    else { M.gesto = null; anim('pose_sentado_homem', .3); }
     if (ent.acao) golpe();
-    if (ent.piloto && performance.now() > M.piloto) { golpe(); M.piloto = performance.now() + 330; }
+    // no piloto automático ele para de cortar enquanto conversa (o chat é a graça)
+    if (ent.piloto && !tio.falando && performance.now() > M.piloto) { golpe(); M.piloto = performance.now() + 330; }
   }
   const _alvo = new THREE.Vector3(), _ombro = new THREE.Vector3();
   C.anima((dt) => {
@@ -263,14 +273,17 @@ export function criaPeixaria(C, T) {
       }
       if (g.t > .24) M.golpe = null;
     }
-    // braço direito: tchau, facada, ou descansando com o cutelo em cima da tábua (gesticula quando fala)
+    // sentado no banquinho: o quadril fica na altura do assento
+    if (os.Hips) { tio.obj.updateMatrixWorld(true); const hy = os.Hips.getWorldPosition(_p).y; tio.obj.position.y += (B.y + .9) - hy; tio.obj.updateMatrixWorld(true); }
+    // braço direito: tchau, facada, ou descansando com o cutelo em cima da tábua (falando: a animação gesticula sozinha)
     const tchau = J.tchauAte > agora;
+    const gesticula = tio.falando && !mao && !tchau;
     if (tchau) { os.RightArm.getWorldPosition(_ombro); _alvo.copy(_ombro).add(_p.set(-.32 + Math.sin(agora / 110) * .13, .45, .12)); braco('Right', _alvo, DIR); }
     else if (mao) braco('Right', mao, DIR);
-    else if (tio.falando) braco('Right', L(-.3 + Math.sin(agora / 260) * .08, 1.3 + Math.abs(Math.sin(agora / 190)) * .12, .38), DIR);
+    else if (gesticula) { /* gestos da animação sentado_conversando */ }
     else braco('Right', L(-.22, 1.2, .42), DIR);
     // mão esquerda segurando o peixe na tábua
-    if (M.peixe && !M.chega) braco('Left', L(.2, 1.1, .52), ESQ); else braco('Left', L(.26, 1.12, .4), ESQ);
+    if (!gesticula) { if (M.peixe && !M.chega) braco('Left', L(.2, 1.1, .52), ESQ); else braco('Left', L(.26, 1.12, .4), ESQ); }
     if (os.RightHand && os.RightForeArm) { cutelo.visible = !tchau; seguraCutelo(cutelo, os.RightHand, os.RightForeArm, DIR); }
     // peixes voando pro balde
     for (let i = M.voos.length - 1; i >= 0; i--) {
