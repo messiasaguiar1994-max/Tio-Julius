@@ -353,6 +353,31 @@ export function criaTrabalho(C) {
     });
   }
 
+  // ---------------- pausas do piloto automático: ele para de vez em quando (dança, alonga, acena, reclama...)
+  const PAUSAS = [
+    { tipo: 'danca', clips: ['danca1', 'salsa', 'salsa2', 'cancan', 'silly', 'maraschino', 'robo', 'danca2'], dur: [6, 9], grito: 'pausaDanca', peso: 3 },
+    { tipo: 'alonga', clips: ['alongar'], dur: [5.5, 7.5], grito: 'pausaAlonga', peso: 2 },
+    { tipo: 'tchau', clips: ['parado'], dur: [3.5, 4.5], grito: 'pausaTchau', peso: 2, tchau: true },
+    { tipo: 'comemora', clips: ['comemorando'], dur: [2.9, 2.9], grito: 'pausaComemora', peso: 1 },
+    { tipo: 'bravo', clips: ['bravo'], dur: [5, 7], grito: 'pausaBravo', peso: 1.5 },
+  ];
+  let ultimaPausa = '';
+  J.proxPausa = performance.now() + 25e3;
+  function comecaPausa(forca) {
+    const ops = PAUSAS.filter(p => p.tipo !== ultimaPausa && (!forca || p.tipo === forca));
+    const tot = ops.reduce((a, p) => a + p.peso, 0); let r = Math.random() * tot, p = ops[0];
+    for (const o of ops) { r -= o.peso; if (r <= 0) { p = o; break; } }
+    const clips = p.clips.filter(c => tio.acts[c]); if (!clips.length) return;
+    const dur = p.dur[0] + Math.random() * (p.dur[1] - p.dur[0]);
+    J.pausa = { tipo: p.tipo, clip: clips[Math.floor(Math.random() * clips.length)], ate: performance.now() + dur * 1000, yaw: (Math.random() - .5) * .9 };
+    if (p.tchau) J.tchauAte = J.pausa.ate;
+    ultimaPausa = p.tipo;
+    if (p.grito && Math.random() < .75) C.grito && C.grito(p.grito);
+  }
+  // alguém mandou ajudante: o tio para um pouquinho e acena (no máx. 1 vez a cada 12 s)
+  let ultimoAceno = 0;
+  function acenaAjudante() { const a = performance.now(); if (a - ultimoAceno < 12e3) return; ultimoAceno = a; J.acenaPendente = a + 15e3; }
+
   // ---------------- movimento do tio (chamado em cada quadro quando ele está livre)
   function mover(dt) {
     if (!J.prontoAnim) { anim('parado'); return; }
@@ -379,6 +404,19 @@ export function criaTrabalho(C) {
     const agora = performance.now();
     if (J.piloto && agora > J.piloto) piloto(false);
     const manual = tecla.w || tecla.a || tecla.s || tecla.d || remoto.w || remoto.a || remoto.s || remoto.d;
+    // pausas (só no piloto, sem cena, sem pacote na mão)
+    if (J.pausa && (manual || !J.piloto || turbo || agora > J.pausa.ate)) { J.pausa = null; J.tchauAte = 0; J.proxPausa = agora + 30e3 + Math.random() * 45e3; }
+    const podePausar = J.piloto && !manual && !turbo && J.estado === 'livre' && !J.carregando && !J.fim && agora - ultimoManual > 1500;
+    if (!J.pausa && podePausar && J.acenaPendente) { // aceno pra quem mandou ajudante
+      if (agora < J.acenaPendente) { J.pausa = { tipo: 'aceno', clip: 'parado', ate: agora + 3200, yaw: (Math.random() - .5) * .6 }; J.tchauAte = J.pausa.ate; }
+      J.acenaPendente = 0;
+    }
+    if (!J.pausa && podePausar && agora > J.proxPausa && restam() > 0) comecaPausa();
+    if (J.pausa) { // virado pra câmera, fazendo a pausa
+      anim(J.pausa.clip, .35, 1); tio.yawAlvo = J.pausa.yaw;
+      let d = J.pausa.yaw - tio.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); tio.yaw += d * Math.min(1, dt * 6);
+      return;
+    }
     if (turbo || (J.piloto && !manual && agora - ultimoManual > 1500)) { // piloto automático (e o turbo do café): busca, leva e joga
       const alvo = J.carregando ? ENTREGA : (J.chao[0] ? J.chao[0].position : PEGA);
       const dx = alvo.x - tio.pos.x, dz = alvo.z - tio.pos.z, d = Math.hypot(dx, dz);
@@ -473,7 +511,7 @@ export function criaTrabalho(C) {
       const tipo = f.evJogo || tipoDoPresente(f.gift, m);
       if (pres.presente(f, tipo)) return; // café, ventania, passarada, carrinho, empilhadeira: cada um com a sua cena
       // rosa (e qualquer outro presente): um ajudante por diamante, com o nome e a foto de quem mandou
-      const usado = ajud.chegam(f, m * q); if (usado <= 0) return; pres.soma(f.nome, f.foto, usado);
+      const usado = ajud.chegam(f, m * q); if (usado <= 0) return; pres.soma(f.nome, f.foto, usado); acenaAjudante();
       const nAj = Math.ceil(usado / PACOTE);
       somPlim(); pop('🙋 ' + (f.nome || '').slice(0, 16) + (nAj > 1 ? ' trouxe ' + nAj + ' ajudantes' : ' trouxe um ajudante') + ' +' + usado + ' 📰', '#fda4af');
     }, 250);
@@ -503,7 +541,7 @@ export function criaTrabalho(C) {
   setTimeout(() => aviso(`📰 DIA ${J.nivel}<small>carregar o caminhão do jornal</small>`, 4000), 1500);
   if (qs.get('piloto') === '1') setTimeout(() => piloto(true), 2500);
   const api = { depoisRender: (r) => { if (moto) moto.pip(r); }, mover, camera, presente, torcida, controleRemoto, piloto, naArea, estado: J, RUA, AZ0, AZ1, AX0, AX1,
-    irPara, moto: () => moto, festa: () => pres.festa(), tchau: () => { J.tchauAte = performance.now() + 3600; }, ajudantes: () => ajud.quantos(), ajudDbg: () => ajud.dbg(),
+    irPara, moto: () => moto, festa: () => pres.festa(), tchau: () => { J.tchauAte = performance.now() + 3600; }, pausa: (t) => comecaPausa(t), ajudantes: () => ajud.quantos(), ajudDbg: () => ajud.dbg(),
     tropecar: () => tropecar('teste'), ajuda: (n) => presente({ tipo: 'presente', nome: 'teste', valor: n, gift: 'Rose' }), atrapalha: () => presente({ tipo: 'presente', nome: 'teste', gift: 'GG' }), zera: () => { J.nivel = 1; J.feitos = 0; J.meta = metaDo(1); guarda(); desenhaCarga(); desenhaPilha(); placar(); } };
   return api;
 }
