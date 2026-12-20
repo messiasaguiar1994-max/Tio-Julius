@@ -560,7 +560,7 @@ export function criaPresentes(P) {
           if (g.position.z < T0.z + this.var.para) { est = 'pausa'; te = 0; musica('bc'); } // a cara do motorista aparece: entra o refrão
         } else if (est === 'pausa') { // 2 s parado pra pessoa se ver
           motorNivel(.06, .4);
-          if (te > 2) { est = 'ataca'; te = 0; tocar('sons/sai_da_frente.mp3', 1); caminho = desvia([g.position.clone(), V(T0.x - .85, 0, T0.z + 2.2), V(T0.x - .85, 0, Math.max(T0.z - 2.5, BOCA.z + 3.4)), U.clone()]).slice(1); vel = 12; }
+          if (te > 2) { est = 'ataca'; te = 0; tocar('sons/sai_da_frente.mp3', 1); this.raspa = V(T0.x - .8, 0, T0.z); caminho = [V(T0.x - .8, 0, T0.z + 2.4), this.raspa.clone()].concat(desvia([this.raspa.clone(), V(T0.x - .8, 0, Math.max(T0.z - 2.2, BOCA.z + 3.4)), U.clone()]).slice(1)); vel = 12; } // passa colado no tio: derruba sempre
         } else if (est === 'ataca') {
           const alvo = caminho[0];
           if (!alvo) { est = 'sobe'; te = 0; }
@@ -572,7 +572,7 @@ export function criaPresentes(P) {
             if (d < .15) caminho.shift();
             motorNivel(.13, vv / 12);
           }
-          if (!caiu && Math.hypot(g.position.x - tio.pos.x, g.position.z - tio.pos.z) < 1.4) { // passou raspando: o vento derruba o tio
+          if (!caiu && (Math.hypot(g.position.x - tio.pos.x, g.position.z - tio.pos.z) < 1.4 || (this.raspa && Math.hypot(g.position.x - this.raspa.x, g.position.z - this.raspa.z) < .4))) { // passou raspando: derruba o tio
             caiu = true; this.caiuEm = this.t; somBaque(); folhasVoando(tio.pos.clone().add(_a.set(0, 1, 0)), 8, .8, 2.5);
             const c = soltaCarga(); if (c) P.tiraPacote(c);
           }
@@ -599,12 +599,14 @@ export function criaPresentes(P) {
             this.bip = (this.bip || 0) + dt; if (this.bip > .5) { this.bip = 0; somBip(); }
             motorNivel(.07, .5);
           } else {
-            if (!this.saida) this.saida = desvia([g.position.clone(), V(RUA - 1.6, 0, g.position.z + 5), V(RUA - 1.6, 0, g.position.z + 48)]).slice(1);
+            if (!this.saida) { this.saida = desvia([g.position.clone(), V(RUA - 1.6, 0, g.position.z + 5), V(RUA - 1.6, 0, g.position.z + 48)]).slice(1); g.rotation.order = 'YXZ'; motorNivel(.16, 1.3); }
+            // EMPINANDO: as rodas da frente sobem e ficam balançando no ar
+            const emp = Math.min(1, (te - 1.6) / .45) * (.34 + Math.sin(te * 7) * .07); g.rotation.x = -emp; g.position.y = .62 * Math.sin(emp);
             const alvo = this.saida[0];
             if (alvo) { const dx = alvo.x - g.position.x, dz = alvo.z - g.position.z, d = Math.hypot(dx, dz), vv = Math.min(8, 1 + (te - 1.6) * 4), s2 = Math.min(d, vv * dt);
               if (d > .01) { g.position.x += dx / d * s2; g.position.z += dz / d * s2; const y = Math.atan2(dx, dz); let dy = y - g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.rotation.y += dy * Math.min(1, dt * 5); }
               for (const r of g.userData.rodas) r.rotation.x += vv * dt / .3; if (d < .3) this.saida.shift(); }
-            motorNivel(.1 * Math.max(0, 1 - (te - 6) / 3), .8);
+            motorNivel(.15 * Math.max(0, 1 - (te - 6.5) / 3), 1.25);
           }
           if (te > 9.5 || (this.saida && !this.saida.length)) return false;
         }
@@ -625,6 +627,9 @@ export function criaPresentes(P) {
         if (est === 'vem' || est === 'pausa') { // câmera do lado do tio, olhando a outra pista
           cp.set(T0.x - 1.3, 1.6, T0.z - 3.8); const alvo = g ? g.position : V(RUA - 2.2, 0, T0.z + 14); cl.set(alvo.x, 1.4, alvo.z); return true; }
         if (est === 'ataca' && !caiu) { cp.set(T0.x + 1.6, 2.1, T0.z - 5.5); cl.set(T0.x - .5, 1.0, T0.z + 2); return true; }
+        if (est === 'vai' && g && te > 1.4) { // indo embora empinando: câmera de lado, na frente dela
+          const fw = _a.set(Math.sin(g.rotation.y), 0, Math.cos(g.rotation.y)), rt = _b.set(fw.z, 0, -fw.x);
+          cp.copy(g.position).addScaledVector(fw, 6.8).addScaledVector(rt, 3.8 * (this.var ? this.var.lado : 1)); cp.y = 1.9; cl.copy(g.position).addScaledVector(fw, .6); cl.y = 1.15; return true; }
         return false;
       },
       fim() {
