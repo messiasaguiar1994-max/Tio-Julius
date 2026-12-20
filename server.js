@@ -422,6 +422,8 @@ const AGRADECE_JORNAL_GRANDE = [
 // modo jogo: cada faixa de diamantes vira uma coisa diferente no jogo
 //   1 = ajudante · 2 a 9 = café turbo · 10 a 29 = pássaro ladrão ou ventania · 30 a 99 = carrinho de mão · 100+ = empilhadeira
 const CAFE_PENDENTE = new Map(); // quem mandou presente de cena (o agradecimento vem quando a cena acaba)
+// garantia: se a cena não aconteceu (caminhão cheio, tela recarregou...), agradece (ou reclama) mesmo assim depois de 3 min
+setInterval(() => { const agora = Date.now(); for (const [k, t] of CAFE_PENDENTE) { if (agora - t < 180e3) continue; CAFE_PENDENTE.delete(k); const i = k.lastIndexOf('|'); try { agradeceNaHora({ evJogo: k.slice(i + 1), depoisDoTurbo: true, tipo: 'presente', nome: k.slice(0, i), foto: '', moedas: 1, qtd: 1 }); } catch { } } }, 20e3);
 const CENAS_JOGO = new Set(['cafe', 'vento', 'passaros', 'carrinho', 'empilhadeira']);
 function tipoJogo(gift, moedas) {
   const g = String(gift || '');
@@ -491,7 +493,7 @@ async function agradeceNaHora(it) {
   try {
     if (CENAS_JOGO.has(it.evJogo) && !it.depoisDoTurbo) return; // presente com cena: o tio agradece (ou reclama) quando a cena acaba
     const agora = Date.now(), ult = AGRADECEU_JOGO.get(it.nome) || 0;
-    if (agora - ult < 15e3 && !it.depoisDoTurbo) { console.log('  (já agradeceu', it.nome, 'agora há pouco: só os ajudantes)'); return; }
+    if (agora - ult < 4e3 && !it.depoisDoTurbo) { console.log('  (já agradeceu', it.nome, 'agora mesmo)'); return; } // agradece todo presente (só não repete no mesmo instante)
     AGRADECEU_JOGO.set(it.nome, agora); if (AGRADECEU_JOGO.size > 500) AGRADECEU_JOGO.clear();
     const resposta = linhaAgradeceJogo(it);
     let buf = null, qual = 'fish';
@@ -1608,7 +1610,7 @@ io.on('connection', (s) => {
   s.on('jogoPiloto', (d) => io.emit('jogoPlacar', { ...(sessao.jogo || {}), piloto: !!(d && d.on), pilotoAte: (d && d.ate) || 0 }));
   s.on('jogoAgradece', (d) => { // fim da cena do presente: agradece (ou reclama de) quem mandou
     if (!d || !CENAS_JOGO.has(d.tipo) || !Array.isArray(d.nomes)) return;
-    for (const nome of d.nomes.slice(0, 3)) { const n = limpaNome(String(nome || '')), k = n + '|' + d.tipo; const t = CAFE_PENDENTE.get(k); if (!t || Date.now() - t > 10 * 60e3) continue; CAFE_PENDENTE.delete(k);
+    for (const nome of d.nomes.slice(0, 8)) { const n = limpaNome(String(nome || '')), k = n + '|' + d.tipo; const t = CAFE_PENDENTE.get(k); if (!t || Date.now() - t > 10 * 60e3) continue; CAFE_PENDENTE.delete(k);
       agradeceNaHora({ evJogo: d.tipo, depoisDoTurbo: true, tipo: 'presente', nome: n, foto: '', moedas: 1, qtd: 1 }); }
   });
   s.on('jogoGrito', async (tipo, cb) => { cb = typeof cb === 'function' ? cb : () => { };

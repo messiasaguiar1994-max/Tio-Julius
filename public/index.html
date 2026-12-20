@@ -31,8 +31,9 @@
   .modo-jogo #converse { display: block; }
   /* discreto, no canto de cima à direita, no estilo do "Desejos dos espectadores" do TikTok */
   #rosa-aj { display: none; position: absolute; right: calc(var(--u) * 2); top: calc(var(--u) * 23.8); z-index: 2; flex-direction: column; gap: calc(var(--u) * .65);
-    padding: calc(var(--u) * 1.05) calc(var(--u) * 1.8) calc(var(--u) * 1.05) calc(var(--u) * 1.15); border-radius: calc(var(--u) * 2.1); background: rgba(0,0,0,.32); border: calc(var(--u) * .4) solid rgba(251,191,36,.85);
-    box-shadow: 0 0 calc(var(--u) * 1.2) rgba(251,191,36,.35); color: rgba(255,255,255,.92); font: 700 calc(var(--u) * 2.86) Arial, sans-serif; letter-spacing: .2px; white-space: nowrap; }
+    padding: calc(var(--u) * 1.05) calc(var(--u) * 1.8) calc(var(--u) * 1.05) calc(var(--u) * 1.15); border-radius: calc(var(--u) * 2.1); background: rgba(0,0,0,.4); border: calc(var(--u) * .65) solid #fbbf24;
+    box-shadow: 0 0 calc(var(--u) * 1.8) rgba(251,191,36,.7), inset 0 0 calc(var(--u) * 1) rgba(251,191,36,.25);
+    text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 calc(var(--u) * .6) #000; /* letras com contorno preto */ color: rgba(255,255,255,.92); font: 700 calc(var(--u) * 2.86) Arial, sans-serif; letter-spacing: .2px; white-space: nowrap; }
   #rosa-aj .lin { display: flex; align-items: center; gap: calc(var(--u) * 1.05); }
   #rosa-aj em { font-style: normal; font-size: calc(var(--u) * 2.6); color: #fde68a; opacity: .9; margin-left: calc(var(--u) * .6); }
   #rosa-aj b.mais { color: #86efac; margin-right: 0; }

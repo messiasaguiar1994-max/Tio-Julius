@@ -1956,7 +1956,7 @@ setInterval(() => {
   const deveTocar = pronto && temVoz; // toca também no teste (só na tela que tem a voz)
   if (deveTocar && !trilha.tocando) trilhaToca();
   if (!trilha.el) return;
-  const alvo = !deveTocar || divaAtiva || tio.musicaCena ? 0 : (tio.falando || window.__gritando > performance.now()) ? trilhaVol * (CFG.jogo ? .2 : .4) : trilhaVol; // a fala do tio é o mais importante (no jogo a música abaixa mais)
+  const alvo = !deveTocar || divaAtiva || tio.musicaCena ? 0 : (tio.falando || window.__gritando > performance.now()) ? trilhaVol * (CFG.jogo ? .24 : .4) : trilhaVol; // a fala do tio é o mais importante (no jogo a música abaixa mais)
   trilha.vol += (alvo - trilha.vol) * .25; trilha.el.volume = Math.max(0, Math.min(1, trilha.vol));
   // músicas das cenas: patrão (continua de onde parou a cada Dino) e tensão (touro, sempre do começo)
   if (tio.musicaCena && tio.estado !== 'evento' && !window.__cenaJogo) { if ((trilha.foraCena = (trilha.foraCena || 0) + 1) > 30) { tio.musicaCena = null; trilha.foraCena = 0; } } else trilha.foraCena = 0; // segurança: cena acabou e a música ficou
@@ -1965,7 +1965,7 @@ setInterval(() => {
     if (liga && !m.ligada) { m.ligada = true; if (!m.el) { m.el = new Audio(m.url); m.el.loop = true; m.el.volume = 0; } if (m.doComeco) m.el.currentTime = 0; m.el.play().catch(() => { }); }
     if (!liga && m.ligada) m.ligada = false;
     if (!m.el) continue;
-    const a = liga ? (tio.falando ? m.vol * m.naFala : m.vol) : 0;
+    const a = liga ? (tio.falando ? m.vol * Math.min(1, m.naFala * 1.2) : m.vol) : 0; // falando: a música abaixa um pouco menos (+20%)
     m.v += (a - m.v) * .2; m.el.volume = Math.max(0, Math.min(1, m.v));
     if (!liga && m.v < .01 && !m.el.paused) m.el.pause(); // pausa (não volta pro começo)
   }

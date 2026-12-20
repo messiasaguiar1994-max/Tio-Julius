@@ -94,7 +94,7 @@ export function criaPresentes(P) {
   function acabou() {
     const c = cena; if (!c) return;
     try { c.fim && c.fim(); } catch (e) { console.log('fim da cena:', e.message); }
-    if (c.agradece) try { window.__sock && window.__sock.emit('jogoAgradece', { tipo: c.tipo, nomes: [c.agradece] }); } catch { }
+    if (c.agradece) try { window.__sock && window.__sock.emit('jogoAgradece', { tipo: c.tipo, nomes: [c.agradece].concat(c.mais || []) }); } catch { }
     cena = null; musica(null); proxima();
   }
   // o trabalho pergunta se a cena está mandando no tio / na câmera
@@ -123,7 +123,7 @@ export function criaPresentes(P) {
     const n = Math.max(1, Math.min(25, pacotes));
     soma(f.nome, f.foto, n * PACOTE);
     // café chegando no meio do turbo: só aumenta o turbo
-    if (J.cafe && J.cafe.fase === 'turbo') { J.cafe.falta += n; P.pop('☕ +' + n + ' pacotes no turbo', '#fde68a'); return; }
+    if (J.cafe && J.cafe.fase === 'turbo') { J.cafe.falta += n; P.pop('☕ +' + n + ' pacotes no turbo', '#fde68a'); if (cena && cena.tipo === 'cafe') (cena.mais = cena.mais || []).push(nomeDe(f)); return; }
     
     poeNaFila({ tipo: 'cafe', agradece: nomeDe(f), prendeTio: false,
       inicio() { J.cafe = { fase: 'espera', t: 0, falta: n, quem: [nomeDe(f)], nome: f.nome }; },
