@@ -880,6 +880,8 @@ const GRITOS_JOGO = {
   ventoLevou: ['Meus jornais! O vento tá levando meus jornais!', 'Não! Volta aqui, jornal! Era tudo contado!', 'Ai, meu Deus! Lá se vai o meu trabalho todinho!'],
   ventoLevou2: ['Pronto... agora vou ter que carregar tudo de novo. Que prejuízo!', 'Lá se foram meus jornais... e o patrão vai descontar de mim!'],
   ventoPoste: ['Socorro! Eu vou sair voando! Segura no poste, Julius!', 'Não solta, Julius, não solta! O vento vai me levar!', 'Ai, meus jornais! Tão voando tudo!'],
+  passarosCeu: ['Ué... que nuvem preta é aquela lá no céu?!', 'Minha Nossa Senhora... aquilo ali é passarinho?! É muito passarinho!', 'Eita! O que é aquilo vindo lá de cima?!'],
+  passarosBanca: ['Não! Na minha banca não! Saiam daí!', 'Ei, ei! Isso é jornal, não é comida! Larga isso!', 'Socorro! Tão roubando meus jornais!'],
   passaros: ['Sai! Sai daqui, passarada! Xô! Xô!', 'Ai! Que tanto de passarinho é esse?! Sai da minha careca!', 'Xô, xô! Vai bicar o patrão, que ele é mais gordo!'],
   passaros2: ['Para, para! Eu não sou ninho! Sai daqui!', 'Ai, minha careca! Isso aqui não é pista de pouso!'],
   passarosFoge: ['Ei! Volta aqui, seus ladrões! Esses jornais são meus!', 'Devolve meu jornal, passarada sem vergonha!', 'Ladrões! Pássaros ladrões! Volta aqui!'],

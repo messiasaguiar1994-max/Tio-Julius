@@ -1,14 +1,14 @@
 // =====================================================================
 // PRESENTES DO MODO JOGO (fase do jornal) — cada um tem a sua CENA
 //   Rosa ............ ajudante (ajudantes.js)
-//   Finger Heart .... CAFÉ TURBO: gole, zoom no tio, luz amarela, música, e ele vira um raio
+//   Finger Heart .... PASTILHA TURBO: põe a pastilha na boca, zoom, luz amarela + música Aura, e ele vira um raio
 //   Tiny Dino ....... VENTANIA: vento estranho, vento forte (anda e não sai do lugar), vento máximo
 //                     (se segura no poste na horizontal) e os jornais voam
 //   Slow Motion ..... PASSARADA: um enxame de pássaros em cima do tio, cada um leva um jornal e ele corre atrás
 //   Capivara ........ CARRINHO DE MÃO: carro freia, sai o "rei da cocada preta" de óculos escuros, dança,
 //                     enche o carrinho, despeja no caminhão, dança de novo e vai embora
 //   Chapéu e Bigode . EMPILHADEIRA: barulho, câmera do outro lado da pista, pausa de 2 s no motorista,
-//                     música de missão impossível, "sai da frente!", passa raspando e derruba o tio
+//                     refrão de Descer pra BC na cara do motorista, "sai da frente!", passa raspando e derruba o tio
 // Outros presentes: 1 ajudante por diamante.
 // Só uma cena por vez (as outras esperam na fila). Durante a cena a trilha do jogo para.
 // O agradecimento (ou a reclamação) vem quando a cena termina.
@@ -49,12 +49,45 @@ export function criaPresentes(P) {
   const grita = (t) => { if (P.gritoForte) P.gritoForte(t); else P.grito(t); };
   function musica(nome) { tio.musicaCena = nome; window.__cenaJogo = !!nome; }
 
+  // ---------- coisas fixas da rua que ninguém pode atravessar (poste, hidrante, semáforo, caminhão)
+  let OBST = null;
+  function obstaculos() {
+    if (OBST) return OBST;
+    OBST = [];
+    const nP = P.nodePos;
+    if (nP) for (let j = -1; j <= 6; j++) { const Z = nP(j);
+      OBST.push({ x: RUA + 4.3, z: Z + 11.2, r: .95 }, { x: RUA - 4.3, z: Z - 11.2, r: .95 }, { x: RUA + 4.3, z: Z + 4.3, r: .9 }, { x: RUA - 4.3, z: Z - 4.3, r: .9 }, { x: RUA + 4.3, z: Z - 16, r: .95 }, { x: RUA + 9.55, z: Z + 14, r: 1.05 }); }
+    for (let z = CAMINHAO.z - 3; z <= CAMINHAO.z + 2.6; z += 1.1) OBST.push({ x: CAMINHAO.x, z, r: 1.75 });
+    OBST.push({ x: POSTE.x, z: POSTE.z, r: .95, poste: 1 }, { x: PILHA.x, z: PILHA.z, r: 1.5 }); // o poste verde e a banca de jornais
+    return OBST;
+  }
+  // põe pontos de desvio no caminho quando ele passa perto de algum obstáculo
+  function desvia(pts, extra = []) {
+    const obs = obstaculos().concat(extra);
+    for (let it = 0; it < 10; it++) {
+      let mudou = false;
+      for (let i = 0; i < pts.length - 1 && !mudou; i++) {
+        const a = pts[i], b = pts[i + 1], abx = b.x - a.x, abz = b.z - a.z, L2 = abx * abx + abz * abz || 1e-6;
+        for (const o of obs) {
+          const t = Math.max(0, Math.min(1, ((o.x - a.x) * abx + (o.z - a.z) * abz) / L2)), cx = a.x + abx * t, cz = a.z + abz * t, d = Math.hypot(o.x - cx, o.z - cz);
+          if (d < o.r && t > .03 && t < .97) {
+            let nx = cx - o.x, nz = cz - o.z, nl = Math.hypot(nx, nz); if (nl < 1e-3) { nx = -abz; nz = abx; nl = Math.hypot(nx, nz); }
+            pts.splice(i + 1, 0, V(o.x + nx / nl * (o.r + .35), 0, o.z + nz / nl * (o.r + .35))); mudou = true; break;
+          }
+        }
+      }
+      if (!mudou) break;
+    }
+    return pts;
+  }
+
   // =================================================================== fila de cenas
   const fila = [];
   let cena = null;
   function poeNaFila(c) { fila.push(c); if (!cena) proxima(); }
   function proxima() {
     cena = fila.shift() || null;
+    tio.cenaLivre = !!(cena && cena.prendeTio); // sem carro passando no meio da cena
     if (!cena) { musica(null); return; }
     cena.t = 0; cena.inicio && cena.inicio();
   }
@@ -171,34 +204,35 @@ export function criaPresentes(P) {
     } });
   }
   // o vento arranca pacotes de jornal do caminhão e da banca e leva embora
-  function pacotesVoando(n) {
+  function pacotesVoando(n, wz = -1) {
     const tirados = P.tiraJornais ? P.tiraJornais(n * PACOTE) : 0; // sai do placar do caminhão
-    const deCaminhao = Math.ceil(tirados / PACOTE);
+    const deCaminhao = Math.ceil(tirados / PACOTE), lista = [];
     for (let i = 0; i < n; i++) {
       const pc = P.novoPacote(); const doCaminhao = i < deCaminhao;
       const de = doCaminhao ? P.bocaMundo(new THREE.Vector3()).add(V((Math.random() - .5) * .8, .2, 0)) : PILHA.clone().add(V(-.3, .9 + Math.random() * .4, (Math.random() - .5) * .6));
       pc.position.copy(de);
-      const v = V(-(4 + Math.random() * 4), 3 + Math.random() * 3, (Math.random() - .5) * 4), r = V(Math.random() * 6, Math.random() * 6, Math.random() * 6);
-      let t = -i * .18;
-      tudo.push({ update(dt) { t += dt; if (t < 0) return true; v.x -= 2 * dt; v.y += (Math.sin(t * 4 + i) * 2 - .8) * dt; pc.position.addScaledVector(v, dt); pc.rotation.x += r.x * dt; pc.rotation.y += r.y * dt; pc.rotation.z += r.z * dt; if (t > 5) { P.tiraPacote(pc); return false; } return true; } });
+      const v = V((RUA - de.x) * .14 + (Math.random() - .5) * .6, 2.2 + Math.random() * 1.2, wz * (2.8 + Math.random() * 1.6)), r = V(Math.random() * 4, Math.random() * 4, Math.random() * 4); // voa pela rua (não entra nos prédios)
+      let t = -i * .18; lista.push(pc);
+      tudo.push({ update(dt) { t += dt; if (t < 0) return true; v.x += (RUA - pc.position.x) * .08 * dt; v.y += (Math.sin(t * 2 + i) * 1.3 - .35) * dt; v.z += wz * .3 * dt; pc.position.addScaledVector(v, dt); pc.rotation.x += r.x * dt; pc.rotation.y += r.y * dt; pc.rotation.z += r.z * dt; if (t > 13) { P.tiraPacote(pc); return false; } return true; } });
     }
     if (tirados > 0) P.pop('🌪️ -' + tirados + ' 📰', '#93c5fd');
+    return lista;
   }
   function cenaVento(f) {
     
     let somV = null, de = null, gritou = {}, perdeu = false;
-    poeNaFila({ tipo: 'vento', agradece: nomeDe(f), prendeTio: true, leva: 6,
+    poeNaFila({ tipo: 'vento', agradece: nomeDe(f), prendeTio: true, leva: 6, wz: Math.random() < .5 ? -1 : 1,
       inicio() { musica('silencio'); somV = tocar('sons/cena_vento.mp3', .95); de = tio.pos.clone(); },
       update() {
         const t = this.t;
         if (t > .6 && !gritou.a) { gritou.a = 1; grita('ventoEstranha'); }
         if (t > 3 && !perdeu) { perdeu = true; const c = soltaCarga(); if (c) { const o = c.position.clone(); P.tiraPacote(c); folhasVoando(o, 18, 1.2, 4); } folhasVoando(PILHA.clone().add(_a.set(-.3, 1.1, 0)), 14, .9, 5); }
         if (t > 3.4 && !gritou.b) { gritou.b = 1; grita('ventoForte'); }
-        if (t > 7 && !gritou.c) { gritou.c = 1; folhasVoando(PILHA.clone().add(_a.set(-.3, 1.2, 0)), 30, 1.6, 5); pacotesVoando(this.leva); }
+        if (t > 7 && !gritou.c) { gritou.c = 1; folhasVoando(PILHA.clone().add(_a.set(-.3, 1.2, 0)), 30, 1.6, 5); this.voam = pacotesVoando(this.leva, this.wz); }
         if (t > 7.6 && !gritou.d) { gritou.d = 1; grita('ventoPoste'); }
         if (t > 10.2 && !gritou.e) { gritou.e = 1; grita('ventoLevou'); }
-        if (t > 14.2 && !gritou.f) { gritou.f = 1; grita('ventoLevou2'); }
-        return t < 17;
+        if (t > 14.6 && !gritou.f) { gritou.f = 1; grita('ventoLevou2'); }
+        return t < 19.5;
       },
       tio(dt) {
         const t = this.t;
@@ -211,10 +245,12 @@ export function criaPresentes(P) {
         } else if (t < 12) { P.anim('correndo', .2, .55); } // segurando no poste (a pose é feita depois do esqueleto)
         else if (t < 12.15) { P.anim('caindo_de_cara', .1, 1.4); tio.pos.set(POSTE.x - 1.2, chaoY(POSTE.x - 1.2), POSTE.z); tio.yaw = -Math.PI / 2; }
         else if (t > 13.4 && t < 13.6) P.anim('levantando_do_chao', .15, 1.3);
-        else if (t > 15.6) { P.anim('parado', .3); tio.yaw = -Math.PI / 2 + Math.sin(t * 3) * .4; } // olhando os jornais indo embora
+        else if (t > 14.2) { P.anim('parado', .3); tio.yaw = Math.atan2(-.7, this.wz) + Math.sin(t * 2) * .12; } // olhando os jornais indo embora
       },
       pose() { // vento máximo: na horizontal, segurando no poste com uma mão (igual a foto)
-        const t = this.t; if (t < 7 || t > 12) return;
+        const t = this.t;
+        if (t > 14.2 && os.Head) { const k = Math.min(1, (t - 14.2) / .6); os.Head.rotation.x -= .5 * k; if (os.Neck) os.Neck.rotation.x -= .2 * k; os.Head.updateMatrixWorld(true); return; } // olhando pro céu
+        if (t < 7 || t > 12) return;
         const k = Math.min(1, (t - 7) / .5), osc = Math.sin(t * 11) * .1 + Math.sin(t * 17) * .05;
         tio.obj.position.set(POSTE.x - 2.05 * k + (tio.pos.x - POSTE.x) * (1 - k), .16 + 1.35 * k + Math.sin(t * 13) * .06 * k, POSTE.z + .08);
         tio.obj.rotation.set(0, 0, 0); tio.obj.rotateZ((-Math.PI / 2 + osc) * k);
@@ -223,7 +259,13 @@ export function criaPresentes(P) {
         if (os.LeftArm) P.ikBraco([os.LeftArm, os.LeftForeArm, os.LeftHand], V(POSTE.x - .3, 1.15 + Math.sin(t * 9) * .2, POSTE.z + .5), V(0, -1, 0));
       },
       cam(cp, cl) {
-        const t = this.t; if (t < 6.8 || t > 12.3) return false;
+        const t = this.t;
+        if (t > 13.9 && t < 17.2 && this.voam && this.voam.length) { // os jornais indo embora com o vento
+          const c = _c.set(0, 0, 0); let k = 0; for (const pc of this.voam) if (pc.parent) { c.add(pc.position); k++; }
+          if (k) { c.multiplyScalar(1 / k); cp.set(Math.max(RUA - 2, Math.min(RUA + 2, c.x)), Math.max(2, c.y - 2.4), c.z - this.wz * 8); cl.copy(c); return true; } // do meio da rua, olhando os jornais subindo
+        }
+        if (t > 17.2 && t < 19.5) { const fr = _a.set(Math.sin(tio.yaw), 0, Math.cos(tio.yaw)); cp.copy(tio.pos).addScaledVector(fr, 2.5).add(_b.set(0, 1.05, 0)); cl.copy(tio.pos).add(_b.set(0, 1.9, 0)); return true; } // o tio, de frente, olhando pro céu
+        if (t < 6.8 || t > 12.3) return false;
         const v = this.var || (this.var = { cx: -1.8 + Math.random() * 1.4, cy: 1.6 + Math.random() * .8, cz: 4.2 + Math.random() * 1.8 }); cp.set(POSTE.x + v.cx, v.cy, POSTE.z + v.cz); cl.set(POSTE.x - 1.1, 1.35, POSTE.z); return true;
       },
       fim() { tio.obj.rotation.set(0, 0, 0); if (somV) { try { somV.pause(); } catch { } } } });
@@ -231,39 +273,50 @@ export function criaPresentes(P) {
 
   // =================================================================== PASSARADA (Slow Motion)
   function cenaPassaros(f) {
-    
-    const aves = []; let somT = 0, foi = false;
-    let sp = null;
+    // 4 etapas: 0 = o tio vê a nuvem de pássaros chegando no céu  1 = eles perturbam o tio
+    //           2 = vão na banca e roubam os jornais             3 = fogem com os jornais e o tio corre atrás
+    const aves = []; let somT = 0, roubou = false, sp = null;
+    const etapa = (t) => t < 3.6 ? 0 : t < 7.8 ? 1 : t < 12.4 ? 2 : 3;
     poeNaFila({ tipo: 'passaros', agradece: nomeDe(f), prendeTio: true,
       inicio() {
         musica('silencio');
         const c = soltaCarga(); if (c) P.tiraPacote(c); // derruba o que estava carregando
-        this.var = { n: 10 + Math.floor(Math.random() * 7), cx: (Math.random() - .5) * 2.4, cy: 2.4 + Math.random() * .8, cz: 3.8 + Math.random() * 1.6, dir: Math.random() < .6 ? -1 : 1 };
-        for (let i = 0; i < this.var.n; i++) {
+        const v = this.var = { n: 10 + Math.floor(Math.random() * 7), dir: Math.random() < .6 ? -1 : 1, lado: Math.random() < .5 ? 1 : -1,
+          bz: (Math.random() < .5 ? 1 : -1) * (1.9 + Math.random() * .9), mz: (Math.random() - .5) * 2.4, md: 4.4 + Math.random() * 1.2 };
+        tio.yaw = -Math.PI / 2; // virado pra rua
+        for (let i = 0; i < v.n; i++) {
           const ave = P.criaAve(); if (!ave) break; ave.scale.multiplyScalar(.42); scene.add(ave);
-          const a = Math.random() * Math.PI * 2; ave.position.set(tio.pos.x + Math.cos(a) * 14, 8 + Math.random() * 4, tio.pos.z + Math.sin(a) * 14);
-          aves.push({ ave, fase: Math.random() * 6, r: .9 + Math.random() * 1.1, h: 2.05 + Math.random() * 1.1, v: 1.6 + Math.random() * 1.4, pac: null, sai: null });
+          ave.position.set(tio.pos.x - 30 - Math.random() * 10, 14 + Math.random() * 5, tio.pos.z + (Math.random() - .5) * 12);
+          aves.push({ ave, fase: Math.random() * 6, r: .9 + Math.random() * 1.1, h: 2.05 + Math.random() * 1.1, v: 1.6 + Math.random() * 1.4, pac: null, sai: null,
+            atraso: Math.random() * .9, slot: V(PILHA.x - .55 + Math.random() * .75, 1.3 + Math.random() * .6, PILHA.z + (Math.random() - .5) * 1.3) });
         }
         sp = P.rotulos.pega(nomeDe(f), f.foto || ''); scene.add(sp);
       },
       update(dt) {
-        const t = this.t;
-        somT -= dt; if (t < 6.5 && somT <= 0) { somT = .18 + Math.random() * .3; if (P.efeito) P.efeito('garca', .7); }
-        if (t > .8 && !this.g1) { this.g1 = 1; grita('passaros'); }
-        if (t > 3.6 && !this.g2) { this.g2 = 1; grita('passaros2'); }
-        if (t > 6.2 && !foi) { // cada um pega um jornal e vai embora pro horizonte
-          foi = true;
-          { const tir = P.tiraJornais ? P.tiraJornais(10 * PACOTE) : 0; if (tir > 0) P.pop('🐦 -' + tir + ' 📰', '#93c5fd'); }
-          for (const b of aves) { b.pac = P.novoPacote(); b.pac.scale.setScalar(.55); b.pac.position.copy(b.ave.position); b.sai = V(tio.pos.x + (Math.random() - .5) * 20, 12 + Math.random() * 6, tio.pos.z + (this.var ? this.var.dir : -1) * (60 + Math.random() * 20)); }
+        const t = this.t, et = etapa(t), v = this.var;
+        somT -= dt; if (t > 2.6 && t < 12 && somT <= 0) { somT = .18 + Math.random() * .3; if (P.efeito) P.efeito('garca', .7); }
+        if (t > .5 && !this.g0) { this.g0 = 1; grita('passarosCeu'); }
+        if (t > 3.9 && !this.g1) { this.g1 = 1; grita('passaros'); }
+        if (t > 6.1 && !this.g2) { this.g2 = 1; grita('passaros2'); }
+        if (t > 8.5 && !this.g3) { this.g3 = 1; grita('passarosBanca'); }
+        if (t > 12.8 && !this.g4) { this.g4 = 1; grita('passarosFoge'); }
+        if (t > 10.2 && !roubou) { roubou = true; const tir = P.tiraJornais ? P.tiraJornais(10 * PACOTE) : 0; if (tir > 0) P.pop('🐦 -' + tir + ' 📰', '#93c5fd'); }
+        if (et === 3 && !this.saiu) { // todo mundo foge junto, cada um com o seu jornal
+          this.saiu = 1;
+          for (const b of aves) { if (!b.pac) { b.pac = P.novoPacote(); b.pac.scale.setScalar(.55); } b.sai = V(PILHA.x - 14 - Math.random() * 14, 8 + Math.random() * 6, PILHA.z + v.dir * (50 + Math.random() * 25)); b.vs = 5.2 + Math.random() * 1.8; }
         }
-        if (t > 6.8 && !this.g3) { this.g3 = 1; grita('passarosFoge'); }
         const agora = performance.now();
         for (const b of aves) {
-          let alvo;
-          if (!b.sai) { b.fase += dt * b.v; alvo = _a.set(tio.pos.x + Math.cos(b.fase) * b.r, b.h + Math.sin(b.fase * 2.3) * .25, tio.pos.z + Math.sin(b.fase) * b.r); }
-          else alvo = b.sai;
+          let alvo, vel;
+          if (et === 0) { alvo = _a.set(tio.pos.x - .4 + Math.cos(b.fase) * b.r, b.h + 1.1, tio.pos.z + Math.sin(b.fase) * b.r); vel = t < 1.6 ? 4 : 13; }
+          else if (et === 1) { b.fase += dt * b.v; alvo = _a.set(tio.pos.x + Math.cos(b.fase) * b.r, b.h + Math.sin(b.fase * 2.3) * .25, tio.pos.z + Math.sin(b.fase) * b.r); vel = 9; }
+          else if (et === 2) {
+            if (t < 7.8 + b.atraso) { b.fase += dt * b.v; alvo = _a.set(tio.pos.x + Math.cos(b.fase) * b.r, b.h, tio.pos.z + Math.sin(b.fase) * b.r); vel = 9; }
+            else { alvo = _a.copy(b.slot); alvo.y += Math.sin(agora / 150 + b.fase) * .07; vel = 10; }
+            if (!b.pac && b.ave.position.distanceTo(b.slot) < .3) { b.pac = P.novoPacote(); b.pac.scale.setScalar(.55); somPapel(); } // bicou e pegou um pacote da banca
+          } else { alvo = b.sai; vel = b.vs; }
           const d = _b.subVectors(alvo, b.ave.position), dist = d.length();
-          b.ave.position.addScaledVector(d.normalize(), Math.min(dist, (b.sai ? 9 : 8) * dt));
+          b.ave.position.addScaledVector(d.normalize(), Math.min(dist, vel * dt));
           if (dist > .05) b.ave.lookAt(alvo);
           const bate = Math.sin(agora / 45 + b.fase * 3) * .8;
           if (b.ave.userData.asas) for (const [piv, s] of b.ave.userData.asas) piv.rotation.z = s * bate;
@@ -271,18 +324,32 @@ export function criaPresentes(P) {
           if (b.pac) b.pac.position.copy(b.ave.position).add(_c.set(0, -.3, 0));
         }
         if (sp) sp.position.copy(tio.pos).add(_a.set(0, 3.3, 0));
-        return t < 13;
+        return t < 18;
       },
       tio(dt) {
-        const t = this.t;
-        if (t < 6.2) { P.anim('parado', .2); tio.yaw += Math.sin(t * 7) * dt * 6; }
-        else if (t < 11.5) { // corre atrás deles, desesperado
-          const dz = this.var ? this.var.dir : -1; P.anim('correndo', .2, 1.3); tio.yaw = dz < 0 ? Math.PI : 0;
-          tio.pos.z = Math.max(P.AZ0 + .5, Math.min(P.AZ1 - .5, tio.pos.z + dz * 4.2 * dt)); tio.pos.y = chaoY(tio.pos.x);
+        const t = this.t, et = etapa(t), v = this.var;
+        if (et === 0) { P.anim('parado', .25); tio.yaw = -Math.PI / 2 + Math.sin(t * 1.4) * .12; } // olhando o céu, atordoado
+        else if (et === 1) { P.anim('parado', .2); tio.yaw += Math.sin(t * 7) * dt * 6; }
+        else if (et === 2) {
+          if (t < 8.6) { P.anim('parado', .2); tio.yaw = Math.atan2(PILHA.x - tio.pos.x, PILHA.z - tio.pos.z); }
+          else { // corre pra banca tentar salvar os jornais
+            const ax = PILHA.x - 1.9, az = PILHA.z + v.bz, dx = ax - tio.pos.x, dz = az - tio.pos.z, d = Math.hypot(dx, dz);
+            if (d > .15) { const s = Math.min(d, 5 * dt); tio.pos.x += dx / d * s; tio.pos.z += dz / d * s; tio.yaw = Math.atan2(dx, dz); P.anim('correndo', .2, 1.25); this.naBanca = false; }
+            else { P.anim('parado', .2); tio.yaw = Math.atan2(PILHA.x - tio.pos.x, PILHA.z - tio.pos.z); this.naBanca = true; }
+            tio.pos.y = chaoY(tio.pos.x);
+          }
+        } else if (t < 16.8) { // corre atrás deles, xingando
+          const dz = v.dir; this.naBanca = false; P.anim('correndo', .2, 1.3); tio.yaw = dz < 0 ? Math.PI : 0;
+          tio.pos.z = Math.max(P.AZ0 + .5, Math.min(P.AZ1 - .5, tio.pos.z + dz * 4.4 * dt)); tio.pos.y = chaoY(tio.pos.x);
         } else P.anim('parado', .3);
       },
-      pose() { // tentando espantar os pássaros: braços pra cima, abanando
-        const t = this.t; if (t > 6.2 || !os.RightArm || !os.Head) return;
+      pose() {
+        const t = this.t, et = etapa(t); if (!os.RightArm || !os.Head) return;
+        if (et === 0) { // cabeça pra cima, olhando a nuvem de pássaros
+          os.Head.rotation.x -= Math.min(1, t / .7) * .55; os.Head.rotation.y += Math.sin(t * 2.3) * .14;
+          if (os.Neck) os.Neck.rotation.x -= Math.min(1, t / .7) * .25; os.Head.updateMatrixWorld(true); return;
+        }
+        if (!(et === 1 || (et === 2 && this.naBanca))) return; // espantando os pássaros: braços pra cima, abanando
         tio.obj.updateMatrixWorld(true);
         os.Head.getWorldPosition(_a);
         const dir = _b.set(-Math.cos(tio.yaw), 0, Math.sin(tio.yaw)).clone();
@@ -290,8 +357,12 @@ export function criaPresentes(P) {
         P.ikBraco([os.LeftArm, os.LeftForeArm, os.LeftHand], _a.clone().addScaledVector(dir, -.35 - Math.sin(t * 12 + 1) * .25).add(V(0, .3 + Math.cos(t * 10) * .2, 0)), dir.clone().negate());
       },
       cam(cp, cl) {
-        if (this.t > 6.4) return false;
-        const v = this.var || { cx: .7, cy: 2.7, cz: 4.6 }; cp.copy(tio.pos).add(_b.set(v.cx, v.cy, v.cz)); cl.copy(tio.pos).add(_b.set(0, 1.9, 0)); return true;
+        const t = this.t, et = etapa(t), v = this.var || { lado: 1, bz: 2, mz: 0, md: 5, dir: -1 };
+        if (et === 0) { cp.set(tio.pos.x - 2.5, 1.05, tio.pos.z + .7 * v.lado); cl.set(tio.pos.x, 2.15, tio.pos.z); return true; } // de baixo, no rosto dele olhando pra cima
+        if (et === 1) { cp.set(tio.pos.x - v.md, 2.5, tio.pos.z + v.mz); cl.set(tio.pos.x, 1.9, tio.pos.z); return true; }
+        if (et === 2) { cp.set(PILHA.x - 5.2, 2.5, PILHA.z - v.bz * 1.1); cl.set(PILHA.x - 1.1, 1.3, PILHA.z + v.bz * .5); return true; } // a banca sendo roubada
+        if (t < 17.4) { cp.set(tio.pos.x - 1.2, 2.2, tio.pos.z - v.dir * 5); cl.set(tio.pos.x - .5, 2.0, tio.pos.z + v.dir * 8); return true; } // atrás do tio, correndo atrás deles
+        return false;
       },
       fim() { for (const b of aves) { scene.remove(b.ave); if (b.pac) P.tiraPacote(b.pac); } if (sp) P.rotulos.solta(nomeDe(f), sp); } });
   }
@@ -311,9 +382,12 @@ export function criaPresentes(P) {
     const p = { g, pe, osCab, oc, sp, yaw: 0, atual: null,
       toca(nome, ts = 1) { const a = pe.acts[nome] || pe.acts.andar; if (p.atual !== a) { a.reset().play(); if (p.atual) a.crossFadeFrom(p.atual, .25, false); p.atual = a; } a.timeScale = ts; },
       anda(alvo, v, dt) { const dx = alvo.x - g.position.x, dz = alvo.z - g.position.z, d = Math.hypot(dx, dz); if (d < .1) return true; const s = Math.min(d, v * dt); g.position.x += dx / d * s; g.position.z += dz / d * s; p.yaw = Math.atan2(dx, dz); p.toca('andar', Math.min(2.2, v / 1.3)); return false; },
+      rota(chave, alvo, v, dt) { // anda até o alvo desviando do poste, hidrante, caminhão...
+        if (p.rk !== chave) { p.rk = chave; p.r = desvia([g.position.clone(), alvo.clone()], []).slice(1); }
+        if (!p.r.length) return true; if (p.anda(p.r[0], v, dt)) p.r.shift(); return !p.r.length; },
       quadro(dt) {
         g.position.y = chaoY(g.position.x); g.rotation.y = p.yaw; pe.mixer.update(dt); g.updateMatrixWorld(true);
-        if (osCab) { osCab.getWorldPosition(_a); const fr = _b.set(Math.sin(p.yaw), 0, Math.cos(p.yaw)); oc.position.copy(_a).addScaledVector(fr, .1).add(_c.set(0, .11, 0)); oc.rotation.set(0, p.yaw, 0); sp.position.copy(_a).add(_c.set(0, .45, 0)); }
+        if (osCab) { osCab.getWorldPosition(_a); const fr = _b.set(Math.sin(p.yaw), 0, Math.cos(p.yaw)); oc.position.copy(_a).addScaledVector(fr, .1).add(_c.set(0, .11, 0)); oc.rotation.set(0, p.yaw, 0); sp.position.copy(_a).add(_c.set(0, sp.scale.y / 2 + .34, 0)); }
         else sp.position.copy(g.position).add(_c.set(0, 2.1, 0));
       },
       tira() { scene.remove(g); scene.remove(oc); P.rotulos.solta(nomeDe(f), sp); } };
@@ -340,11 +414,15 @@ export function criaPresentes(P) {
     P.pop('🛒 ' + (f.nome || '').slice(0, 14) + ' +' + n + ' 📰', '#fde68a');
     let carro, zPara, pe = null, car = null, est = 'chega', te = 0, carga = [], soltos = 0, v = 0;
     const cargaVis = Math.min(10, Math.max(3, Math.round(n / PACOTE)));
-    const X = RUA + 1.75;
+    const X = RUA + .55; // faixa longe do caminhão e das portas abertas dele
     poeNaFila({ tipo: 'carrinho', agradece: nomeDe(f), prendeTio: true,
       inicio() {
         musica('acao'); // Eye of the Tiger de fundo
         zPara = Math.max(P.AZ0 + 3, Math.min(P.AZ1 - 1, tio.pos.z - 1.5));
+        if (zPara < BOCA.z + 5.2) zPara = Math.min(P.AZ1 - 1, BOCA.z + 5.2); // nunca do lado do caminhão
+        // o tio sai do caminho (da rua e da traseira do caminhão, onde a pessoa vai despejar)
+        if (tio.pos.x < RUA + 3.5) this.lugar = V(RUA + 5, 0, tio.pos.z);
+        if (Math.hypot(tio.pos.x - ENTREGA.x, tio.pos.z - ENTREGA.z) < 2.2) this.lugar = V(ENTREGA.x + 2.2, 0, ENTREGA.z + 2.4);
         this.lado = Math.random() < .5 ? 1 : -1; // o carro vem de um lado ou do outro da rua
         this.var = { cx: 4.4 + Math.random() * 1.8, cy: 1.6 + Math.random() * .8, cz: 2.4 + Math.random() * 2.2 };
         carro = montaCarro(this.lado); carro.position.set(X, 0, zPara - 34 * this.lado); carro.rotation.y = this.lado > 0 ? 0 : Math.PI; scene.add(carro); v = 16;
@@ -364,7 +442,7 @@ export function criaPresentes(P) {
         } else if (est === 'danca1') {
           if (te > 3.2) { est = 'vaiCarrinho'; te = 0; }
         } else if (est === 'vaiCarrinho') {
-          if (pe.anda(V(car.position.x, 0, car.position.z + 1.05), 3.4, dt)) { est = 'enche'; te = 0; pe.yaw = Math.PI; pe.toca('andar', 0); }
+          if (pe.rota('car', V(car.position.x, 0, car.position.z + 1.05), 3.4, dt)) { est = 'enche'; te = 0; pe.yaw = Math.PI; pe.toca('andar', 0); }
         } else if (est === 'enche') { // enche o carrinho rapidinho (barulho de papel)
           while (carga.length < cargaVis && te > carga.length * .2) {
             const pc = P.novoPacote(); pc.scale.setScalar(.85); const i = carga.length; carga.push(pc);
@@ -375,7 +453,7 @@ export function criaPresentes(P) {
           }
           if (te > cargaVis * .2 + .4) { est = 'leva'; te = 0; }
         } else if (est === 'leva') { // empurra correndo até o caminhão
-          const chegou = pe.anda(V(ENTREGA.x, 0, ENTREGA.z + 1.6), 4.4, dt);
+          const chegou = pe.rota('leva', V(ENTREGA.x, 0, ENTREGA.z + 1.6), 4.4, dt);
           if (!chegou) pe.toca(pe.pe.acts.correndo ? 'correndo' : 'andar', 2.2);
           const fr = _a.set(Math.sin(pe.yaw), 0, Math.cos(pe.yaw));
           car.position.copy(pe.g.position).addScaledVector(fr, .95); car.position.y = chaoY(car.position.x); car.rotation.y = pe.yaw;
@@ -391,11 +469,11 @@ export function criaPresentes(P) {
           }
           if (soltos >= carga.length && te > carga.length * .12 + .5) { est = 'vaiTio'; te = 0; scene.remove(car); car = null; }
         } else if (est === 'vaiTio') {
-          if (pe.anda(V(tio.pos.x, 0, tio.pos.z + 1.5), 3.2, dt)) { est = 'danca2'; te = 0; pe.yaw = 0; pe.toca(pe.pe.acts.robo ? 'robo' : 'danca1'); }
+          if (pe.rota('tio', V(tio.pos.x - .2, 0, tio.pos.z + 1.5), 3.2, dt)) { est = 'danca2'; te = 0; pe.yaw = 0; pe.toca(pe.pe.acts.robo ? 'robo' : 'danca1'); }
         } else if (est === 'danca2') {
           if (te > 3) { est = 'volta'; te = 0; }
         } else if (est === 'volta') {
-          if (pe.anda(V(X + 1.1, 0, zPara + .2), 3.4, dt)) { pe.tira(); pe = null; est = 'sai'; te = 0; }
+          if (pe.rota('volta', V(X + 1.1, 0, zPara + .2), 3.4, dt)) { pe.tira(); pe = null; est = 'sai'; te = 0; }
         } else if (est === 'sai') {
           carro.userData.porta.rotation.y *= Math.max(0, 1 - dt * 6);
           if (te > .4) { v = Math.min(18, v + dt * 9); carro.position.z += v * dt * this.lado; }
@@ -404,14 +482,21 @@ export function criaPresentes(P) {
         if (pe) pe.quadro(dt);
         return t < 60;
       },
-      tio() { // fica olhando a cena
+      tio(dt) { // sai do caminho e fica olhando a cena
+        if (this.lugar) { const dx = this.lugar.x - tio.pos.x, dz = this.lugar.z - tio.pos.z, d = Math.hypot(dx, dz);
+          if (d > .12) { const s2 = Math.min(d, 2.4 * dt); tio.pos.x += dx / d * s2; tio.pos.z += dz / d * s2; tio.pos.y = chaoY(tio.pos.x); tio.yaw = Math.atan2(dx, dz); P.anim('andar', .2); return; }
+          this.lugar = null; }
         P.anim('parado', .25);
         const alvo = pe ? pe.g.position : carro ? carro.position : null;
         if (alvo) tio.yaw = Math.atan2(alvo.x - tio.pos.x, alvo.z - tio.pos.z);
       },
       cam(cp, cl) {
-        if (est === 'chega' && carro) { cp.set(RUA - .8, 1.8, zPara + 6 * this.lado * -1 + (this.lado > 0 ? 0 : 0)); cp.z = this.lado > 0 ? Math.min(carro.position.z + 6, zPara + 6) : Math.max(carro.position.z - 6, zPara - 6); cl.set(carro.position.x, .9, carro.position.z); return true; }
+        if (est === 'chega' && carro) { cp.set(RUA - 2.6, 1.8, zPara + 6 * this.lado * -1 + (this.lado > 0 ? 0 : 0)); cp.z = this.lado > 0 ? Math.min(carro.position.z + 6, zPara + 6) : Math.max(carro.position.z - 6, zPara - 6); cl.set(carro.position.x, .9, carro.position.z); return true; }
         if ((est === 'parou' || est === 'danca1') && carro) { const v = this.var; cp.set(X + v.cx, v.cy, zPara + v.cz); cl.set(X + 1.6, 1.15, zPara + .1); return true; }
+        if (pe && car && est === 'vaiCarrinho' && pe.g.position.distanceTo(car.position) > 3.2) { cp.copy(pe.g.position).add(_b.set(-2.9, 2.0, 2.6 * (this.var.cz > 3.5 ? 1 : -1))); cl.copy(pe.g.position).add(_b.set(0, 1.0, 0)); return true; }
+        if (pe && car && ((est === 'vaiCarrinho' && pe.g.position.distanceTo(car.position) < 3.2) || est === 'enche')) { // juntando os jornais no carrinho
+          const s2 = this.var.cz > 3.5 ? 1 : -1; cp.set(car.position.x - 2.7, 1.75, car.position.z + 2.1 * s2); cl.set((pe.g.position.x + car.position.x) / 2, .85, (pe.g.position.z + car.position.z) / 2); return true; }
+        if (pe && car && est === 'leva') { const fr = _a.set(Math.sin(pe.yaw), 0, Math.cos(pe.yaw)); cp.copy(pe.g.position).addScaledVector(fr, -3.6).add(_b.set(-1.3, 2.8, 0)); cl.copy(pe.g.position).addScaledVector(fr, 1.6).add(_b.set(0, .9, 0)); return true; }
         return false;
       },
       fim() { if (pe) pe.tira(); if (carro) scene.remove(carro); if (car) scene.remove(car); for (let i = soltos; i < carga.length; i++) P.tiraPacote(carga[i]); if (!this.entregou) { J.voando = Math.max(0, J.voando - n); P.chegouNoCaminhao(n); } } }); // cena interrompida: o jornal conta mesmo assim
@@ -472,10 +557,10 @@ export function criaPresentes(P) {
           }
         } else if (est === 'vem') { // vuado pela outra pista
           g.position.z -= vel * dt; motorNivel(.12, 1); for (const r of g.userData.rodas) r.rotation.x += vel * dt / .3;
-          if (g.position.z < T0.z + this.var.para) { est = 'pausa'; te = 0; }
+          if (g.position.z < T0.z + this.var.para) { est = 'pausa'; te = 0; musica('bc'); } // a cara do motorista aparece: entra o refrão
         } else if (est === 'pausa') { // 2 s parado pra pessoa se ver
           motorNivel(.06, .4);
-          if (te > 2) { est = 'ataca'; te = 0; tocar('sons/sai_da_frente.mp3', 1); caminho = [V(T0.x - .85, 0, T0.z + 2.2), V(T0.x - .85, 0, T0.z - 2.5), U.clone()]; vel = 12; }
+          if (te > 2) { est = 'ataca'; te = 0; tocar('sons/sai_da_frente.mp3', 1); caminho = desvia([g.position.clone(), V(T0.x - .85, 0, T0.z + 2.2), V(T0.x - .85, 0, Math.max(T0.z - 2.5, BOCA.z + 3.4)), U.clone()]).slice(1); vel = 12; }
         } else if (est === 'ataca') {
           const alvo = caminho[0];
           if (!alvo) { est = 'sobe'; te = 0; }
@@ -507,12 +592,21 @@ export function criaPresentes(P) {
           if (soltos >= pacs.length && te > pacs.length * .14 + .5) { est = 'desce'; te = 0; }
         } else if (est === 'desce') {
           g.userData.garfo.position.y = .15 + Math.max(0, 1 - te / 1.1) * 1.15;
-          if (te > 1.2) { est = 'vai'; te = 0; musica('silencio'); }
-        } else if (est === 'vai') { // sai de ré, apitando
-          const v = Math.min(5, .5 + te * 2.5); g.position.z += v * dt; for (const r of g.userData.rodas) r.rotation.x -= v * dt / .3;
-          this.bip = (this.bip || 0) + dt; if (this.bip > .5) { this.bip = 0; somBip(); }
-          motorNivel(.07 * Math.max(0, 1 - te / 5), .5);
-          if (te > 5) return false;
+          if (te > 1.2) { est = 'vai'; te = 0; }
+        } else if (est === 'vai') { // dá ré apitando e vai embora pela rua (sem atravessar nada)
+          if (te < 1.6) {
+            const v = Math.min(2.2, .5 + te * 2.5); g.position.z += v * dt; for (const r of g.userData.rodas) r.rotation.x -= v * dt / .3;
+            this.bip = (this.bip || 0) + dt; if (this.bip > .5) { this.bip = 0; somBip(); }
+            motorNivel(.07, .5);
+          } else {
+            if (!this.saida) this.saida = desvia([g.position.clone(), V(RUA - 1.6, 0, g.position.z + 5), V(RUA - 1.6, 0, g.position.z + 48)]).slice(1);
+            const alvo = this.saida[0];
+            if (alvo) { const dx = alvo.x - g.position.x, dz = alvo.z - g.position.z, d = Math.hypot(dx, dz), vv = Math.min(8, 1 + (te - 1.6) * 4), s2 = Math.min(d, vv * dt);
+              if (d > .01) { g.position.x += dx / d * s2; g.position.z += dz / d * s2; const y = Math.atan2(dx, dz); let dy = y - g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.rotation.y += dy * Math.min(1, dt * 5); }
+              for (const r of g.userData.rodas) r.rotation.x += vv * dt / .3; if (d < .3) this.saida.shift(); }
+            motorNivel(.1 * Math.max(0, 1 - (te - 6) / 3), .8);
+          }
+          if (te > 9.5 || (this.saida && !this.saida.length)) return false;
         }
         if (g) { g.userData.sirene.material.color.setHex(Math.sin(performance.now() / 120) > 0 ? 0xff8800 : 0x552200); if (mot) mot.mixer.update(dt); if (sp) sp.position.copy(g.position).add(_a.set(0, 2.85, 0)); }
         return this.t < 70;
@@ -557,19 +651,38 @@ export function criaPresentes(P) {
       return t < dur + 1.5 || parts.length > 0;
     } });
   }
-  function turmaDanca(dur = 8) {
+  // medalha (🥇🥈🥉) numa plaquinha 3D
+  const medalhaTex = {};
+  function medalha(i) {
+    if (!medalhaTex[i]) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.font = '100px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(['🥇', '🥈', '🥉'][i], 64, 70); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; medalhaTex[i] = t; }
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: medalhaTex[i], transparent: true, depthWrite: false })); sp.scale.set(.42, .42, 1); sp.renderOrder = 4; return sp;
+  }
+  function turmaDanca(dur = 8, top = []) {
     const kits = P.turma(); if (!kits || !kits.length) return;
     const gente = [];
-    [[-1.6, -1.2], [1.6, -1.2], [-2.4, .4], [2.4, .4], [-1.2, 1.4], [1.3, 1.5]].forEach(([dx, dz], i) => {
+    // posições em relação à câmera: 🥇 e 🥈 na frente do tio (perto da câmera), 🥉 logo atrás dele; o resto nas pontas
+    const cam = window.__cam; const fw = cam ? _a.set(tio.pos.x - cam.position.x, 0, tio.pos.z - cam.position.z) : _a.set(0, 0, -1);
+    if (fw.lengthSq() < .01) fw.set(0, 0, -1); fw.normalize(); const rt = _b.set(-fw.z, 0, fw.x);
+    const fx = fw.x, fz = fw.z, rx = rt.x, rz = rt.z;
+    [[-.85, -1.0], [.85, -1.0], [-1.75, -.4], [1.8, .2], [.6, 1.7], [-.9, 1.8]].forEach(([la, fr], i) => {
       const pe = P.clonaPessoa(kits[i % kits.length]); const g = new THREE.Group(); g.add(pe.inner); scene.add(g);
-      const x = Math.max(RUA + 4.2, Math.min(RUA + 8.8, tio.pos.x + dx)), z = tio.pos.z + dz;
+      const x = Math.max(RUA + 4.2, Math.min(RUA + 8.8, tio.pos.x + rx * la + fx * fr)), z = tio.pos.z + rz * la + fz * fr;
       g.position.set(x, chaoY(x), z); g.rotation.y = Math.atan2(tio.pos.x - x, tio.pos.z - z) + (Math.random() - .5);
       for (const nm in pe.acts) pe.acts[nm].stop();
       const a = pe.acts[['danca1', 'danca2', 'robo'][i % 3]] || pe.acts.danca1 || pe.acts.andar; if (a) { a.reset().play(); a.time = Math.random() * 2; }
-      gente.push({ g, pe });
+      const pessoa = { g, pe };
+      if (top[i]) { // nome + foto de quem mais mandou presente, com a medalha em cima
+        const [nome, d] = top[i]; pessoa.nome = nome.slice(0, 24); pessoa.sp = P.rotulos.pega(pessoa.nome, d.foto || ''); pessoa.sp.scale.multiplyScalar(1.15); scene.add(pessoa.sp);
+        pessoa.md = medalha(i); scene.add(pessoa.md);
+      }
+      gente.push(pessoa);
     });
     let t = 0;
-    tudo.push({ update(dt) { t += dt; for (const p of gente) p.pe.mixer.update(dt); if (t > dur) { for (const p of gente) scene.remove(p.g); return false; } return true; } });
+    tudo.push({ update(dt) {
+      t += dt;
+      for (const p of gente) { p.pe.mixer.update(dt); if (p.sp) { const h = 2.0 + p.sp.scale.y / 2; p.sp.position.set(p.g.position.x, p.g.position.y + h, p.g.position.z); const lx = -(p.sp.scale.x / 2 + .17); p.md.position.set(p.g.position.x + rx * lx, p.g.position.y + h - .1, p.g.position.z + rz * lx); } } // medalha do lado do nome
+      if (t > dur) { for (const p of gente) { scene.remove(p.g); if (p.sp) { P.rotulos.solta(p.nome, p.sp); scene.remove(p.md); p.md.material.dispose(); } } return false; }
+      return true; } });
   }
   function top3() {
     const el = document.getElementById('top3'); if (!el) return;
@@ -581,7 +694,7 @@ export function criaPresentes(P) {
       : '<div class="lin"><span class="nm">O Tio carregou tudo sozinho hoje!</span></div>');
     el.classList.add('mostra'); document.body.classList.add('na-festa'); clearTimeout(top3.t); top3.t = setTimeout(() => { el.classList.remove('mostra'); document.body.classList.remove('na-festa'); }, 9000);
   }
-  function festa() { fogos(8); turmaDanca(8.5); top3(); }
+  function festa() { const top = Object.entries(J.top || {}).sort((a, b) => b[1].n - a[1].n).slice(0, 3); fogos(8); turmaDanca(8.5, top); top3(); }
 
   // =================================================================== presente que chegou
   // devolve true se virou cena (ajudantes comuns ficam no trabalho.js)

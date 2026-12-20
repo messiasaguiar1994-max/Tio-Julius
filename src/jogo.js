@@ -1972,11 +1972,13 @@ setInterval(() => {
 const MUS_CENA = [
   { nome: 'patrao', url: 'sons/patrao_musica.mp3', vol: .85, naFala: .65, doComeco: false, v: 0 },
   { nome: 'tensao', url: 'sons/tensao.mp3', vol: .55, naFala: .7, doComeco: true, v: 0 },
-  { nome: 'cafe', url: 'sons/cafe.mp3', vol: .9, naFala: .55, doComeco: true, v: 0 },
+  { nome: 'cafe', url: 'sons/aura.mp3', vol: .62, naFala: .5, doComeco: true, v: 0 }, // pastilha: Aura (o drop cai quando a luz desce)
+  { nome: 'bc', url: 'sons/descer_bc.mp3', vol: .6, naFala: .55, doComeco: true, v: 0 }, // empilhadeira: refrão de Descer pra BC na cara do motorista
   { nome: 'acao', url: 'sons/acao_touro.mp3', vol: .3, naFala: .6, doComeco: true, v: 0 },
   { nome: 'voo', url: 'sons/balao_magico.mp3', vol: .55, naFala: .5, doComeco: true, v: 0 }, // voo dos balões
 ];
 // já deixa a música do voo e o vento baixados (senão a música atrasa e as crianças não começam a cantar na hora em que ele sobe)
+setTimeout(() => { for (const m of MUS_CENA) if ((m.nome === 'cafe' || m.nome === 'bc') && !m.el) { m.el = new Audio(m.url); m.el.preload = 'auto'; m.el.loop = true; m.el.volume = 0; m.el.load(); } }, 6000);
 setTimeout(() => { const m = MUS_CENA.find(x => x.nome === 'voo'); if (!m.el) { m.el = new Audio(m.url); m.el.preload = 'auto'; m.el.loop = true; m.el.volume = 0; m.el.load(); } if (!vento.el) { vento.el = new Audio('sons/vento.mp3'); vento.el.loop = true; vento.el.volume = 0; vento.el.preload = 'auto'; vento.el.load(); } }, 8000);
 document.addEventListener('pointerdown', () => { if (!trilha.tocando && trilha.el) trilhaToca(); });
 function eventoPatraoVai() {
