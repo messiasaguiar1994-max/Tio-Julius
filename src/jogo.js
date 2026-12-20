@@ -662,6 +662,7 @@ let tocandoDesde = 0;
 setInterval(() => { if (tocando && performance.now() - tocandoDesde > 150000) { relata('fala travada por 150 s: destravando a fila' + (bal.voo ? ' (estava no voo dos balões)' : '')); if (bal.voo) { try { fimVoo(); } catch { } } tocando = false; tio.falando = false; tocarProxima(); } }, 5000); // segurança: nada trava a fila pra sempre
 async function tocarProxima() {
   if (tocando || !fila.length) return;
+  if (CFG.jogo && window.__cenaAtual) { clearTimeout(tocarProxima.t); tocarProxima.t = setTimeout(tocarProxima, 400); return; } // cena rolando: o tio não responde ninguém até ela acabar
   tocando = true; tocandoDesde = performance.now();
   if (faltamBaloes() && !(fila[0] && fila[0].evento === 'voo')) await esperaBaloes(); // o chat vê os balões subindo antes da próxima mensagem
   const f = fila.shift();

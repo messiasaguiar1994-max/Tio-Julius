@@ -501,7 +501,7 @@ async function agradeceNaHora(it) {
     if (buf) { const id = randomUUID(); audios.set(id, { buf, t: Date.now() }); audio = '/audio/' + id; }
     sessao.pendentes++; sessao.ultimaFala = Date.now();
     console.log('Fala enviada: [agradece na hora]', it.nome, '|', resposta.slice(0, 60), '| voz:', qual);
-    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: null, vip: false, danca: false, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: '', presenteImg: it.giftImg || 'img/coracao.png', resposta, audio, tipo: 'presente', evento: null, gift: it.gift || '', moedas: it.moedas || 1, jornaisJa: true, urgente: true, prioridade: false });
+    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: null, vip: false, danca: false, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: '', presenteImg: it.giftImg || 'img/coracao.png', resposta, audio, tipo: 'presente', evento: null, urgente: !!it.depoisDoTurbo, gift: it.gift || '', moedas: it.moedas || 1, jornaisJa: true, urgente: true, prioridade: false });
   } catch (e) { console.log('Erro no agradecimento na hora:', e.message); }
 }
 const AGRADECE_PEIXE = [
