@@ -8,6 +8,7 @@ const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 const presentes = readFileSync(new URL('../src/presentes.js', import.meta.url), 'utf8');
 const jogo = readFileSync(new URL('../src/jogo.js', import.meta.url), 'utf8');
 const trabalho = readFileSync(new URL('../src/trabalho.js', import.meta.url), 'utf8');
+const index = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 
 test('empilhadeira: refrão de Descer pra BC ao focar quem chega, até o fim', () => {
   const cena = presentes.slice(presentes.indexOf('function cenaEmpilhadeira'), presentes.indexOf('FESTA DO CAMINHÃO'));
@@ -60,4 +61,11 @@ test('fala pós-cena nomeia quem mandou, com presente e cenaId certos', () => {
     const trecho = server.slice(server.indexOf(`const ${lista}`), server.indexOf('];', server.indexOf(`const ${lista}`)));
     assert.ok(trecho.includes('${n}'), lista + ' nomeia o remetente');
   }
+});
+
+test('cena fica por cima do cardápio de presentes (inclusive ajudante da rosa)', () => {
+  assert.match(index, /\.cena-ativa #rosa-aj, \.cena-ativa #cardapio \{ opacity: 0 !important; \}/);
+  assert.match(jogo, /!!window\.__cenaAtual \|\| tio\.estado === 'evento'/); // cenas e eventos
+  assert.match(jogo, /trabalho\.ajudantes\(\) > 0/); // ajudante da rosa também esconde
+  assert.match(jogo, /classList\.toggle\('cena-ativa', emCena\)/);
 });

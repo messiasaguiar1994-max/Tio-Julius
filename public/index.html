@@ -45,6 +45,10 @@
     color: #fff; font: 800 calc(var(--u) * 3.3) Arial, sans-serif; }
   #top3.mostra { opacity: 1; transform: translate(-50%, 0) scale(1); }
   .na-festa #rosa-aj { opacity: 0; transition: .4s; }
+  /* cena rolando (ajudante da rosa ou qualquer outra): a cena fica por cima do
+     cardápio de presentes, que some e só volta quando a cena acaba */
+  #rosa-aj, #cardapio { transition: opacity .35s; }
+  .cena-ativa #rosa-aj, .cena-ativa #cardapio { opacity: 0 !important; }
   #top3 .tt { text-align: center; color: #fde68a; font: 900 calc(var(--u) * 3.6) 'Arial Black', Arial; margin-bottom: calc(var(--u) * 1.4); }
   #top3 .lin { display: flex; align-items: center; gap: calc(var(--u) * 1.4); margin: calc(var(--u) * 1) 0; }
   #top3 .md { font-size: calc(var(--u) * 4.4); }

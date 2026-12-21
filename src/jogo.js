@@ -2022,6 +2022,13 @@ function trilhaToca() {
   if (!trilha.el) { trilha.el = new Audio(); trilha.el.preload = 'auto'; trilha.el.onended = () => { trilha.i = (trilha.i + 1) % TRILHA.length; trilha.el.src = TRILHA[trilha.i]; trilha.el.play().catch(() => { trilha.tocando = false; }); }; trilha.el.src = TRILHA[trilha.i]; trilha.el.volume = 0; }
   trilha.el.play().then(() => { trilha.tocando = true; }).catch(() => { trilha.tocando = false; });
 }
+// cena rolando fica por cima do cardápio de presentes: o cardápio some
+// (ajudante da rosa, cenas do modo jogo e eventos) e volta quando ela acaba
+setInterval(() => {
+  const emCena = !!window.__cenaAtual || tio.estado === 'evento' || !!cenaTouro || divaAtiva
+    || !!(trabalho && trabalho.ajudantes && trabalho.ajudantes() > 0);
+  document.documentElement.classList.toggle('cena-ativa', emCena);
+}, 150);
 setInterval(() => {
   if (trilhaVol <= 0) return;
   const deveTocar = pronto && temVoz; // toca também no teste (só na tela que tem a voz)
