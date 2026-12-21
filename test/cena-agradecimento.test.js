@@ -16,7 +16,7 @@ test('empilhadeira: refrão de Descer pra BC ao focar quem chega, até o fim', (
   assert.doesNotMatch(cena, /musica\('acao'\)/); // sem Eye of the Tiger na empilhadeira
   assert.doesNotMatch(cena, /musica\('tensao'\)/); // sem duas músicas brigando
   // refrão pré-carregado e com entrada rápida, para cair bem na hora da câmera
-  assert.match(jogo, /nome: 'bc', url: 'sons\/descer_bc\.mp3', vol: \.6, naFala: \.55, doComeco: true, entrada: \.55/);
+  assert.match(jogo, /nome: 'bc', url: 'sons\/descer_bc\.mp3', vol: \.95, naFala: \.8, doComeco: true, entrada: \.55/);
   assert.match(jogo, /m\.nome === 'cafe' \|\| m\.nome === 'bc' \|\| m\.nome === 'acao'/);
 });
 

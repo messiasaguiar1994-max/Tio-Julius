@@ -2045,7 +2045,7 @@ const MUS_CENA = [
   { nome: 'patrao', url: 'sons/patrao_musica.mp3', vol: .85, naFala: .65, doComeco: false, v: 0 },
   { nome: 'tensao', url: 'sons/tensao.mp3', vol: .55, naFala: .7, doComeco: true, v: 0 },
   { nome: 'cafe', url: 'sons/aura.mp3', vol: .62, naFala: .5, doComeco: true, v: 0 }, // pastilha: Aura (o drop cai quando a luz desce)
-  { nome: 'bc', url: 'sons/descer_bc.mp3', vol: .6, naFala: .55, doComeco: true, entrada: .55, v: 0 }, // empilhadeira: refrão de Descer pra BC bem na hora em que a câmera foca quem chega
+  { nome: 'bc', url: 'sons/descer_bc.mp3', vol: .95, naFala: .8, doComeco: true, entrada: .55, v: 0 }, // empilhadeira: refrão de Descer pra BC na altura da voz, bem na hora em que a câmera foca quem chega
   { nome: 'acao', url: 'sons/acao_touro.mp3', vol: .38, naFala: .6, doComeco: true, v: 0 }, // Eye of the Tiger: carrinho e touro
   { nome: 'voo', url: 'sons/balao_magico.mp3', vol: .55, naFala: .5, doComeco: true, v: 0 }, // voo dos balões
 ];
