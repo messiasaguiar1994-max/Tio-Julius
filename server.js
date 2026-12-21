@@ -431,6 +431,7 @@ const AGRADECE_JORNAL_GRANDE = [
 const CENA_PENDENTE = new Map(); // id -> { t, item }
 function guardaCenaPendente(item) {
   const id = randomUUID();
+  item.cenaId = id; // volta na fala de agradecimento: a tela sabe qual cena liberou
   CENA_PENDENTE.set(id, { t: Date.now(), item });
   while (CENA_PENDENTE.size > 300) CENA_PENDENTE.delete(CENA_PENDENTE.keys().next().value); // descarta o mais antigo, nunca todos
   return id;
@@ -501,23 +502,39 @@ const AGRADECE_CAFE = [ // a "pastilha turbo" (Finger Heart)
 ]
 // agradece NA HORA, fora da fila: o chat ouve o obrigado enquanto o ajudante está trabalhando
 const AGRADECEU_JOGO = new Map();
-async function agradeceNaHora(it) {
+// destino: socket da tela de teste (fala só para ela, nunca vaza para a
+// live); sem destino, vai para todas as telas como sempre.
+// A voz tem prazo: Fish/Edge travados não podem segurar o agradecimento
+// (nem a próxima cena) — sem áudio a tempo, a fala sai em texto/voz do
+// navegador mesmo assim, nomeando quem mandou.
+async function agradeceNaHora(it, destino) {
   try {
     if (CENAS_JOGO.has(it.evJogo) && !it.depoisDoTurbo) return; // presente com cena: o tio agradece (ou reclama) quando a cena acaba
     const agora = Date.now(), ult = AGRADECEU_JOGO.get(it.nome) || 0;
-    if (agora - ult < 4e3 && !it.depoisDoTurbo) { console.log('  (já agradeceu', it.nome, 'agora mesmo)'); return; } // agradece todo presente (só não repete no mesmo instante)
-    AGRADECEU_JOGO.set(it.nome, agora); if (AGRADECEU_JOGO.size > 500) AGRADECEU_JOGO.clear();
+    if (!destino && agora - ult < 4e3 && !it.depoisDoTurbo) { console.log('  (já agradeceu', it.nome, 'agora mesmo)'); return; } // agradece todo presente (só não repete no mesmo instante)
+    if (!destino) { AGRADECEU_JOGO.set(it.nome, agora); if (AGRADECEU_JOGO.size > 500) AGRADECEU_JOGO.clear(); }
     const resposta = linhaAgradeceJogo(it);
     let buf = null, qual = 'fish';
-    try { buf = await vozFish(resposta, sessao.voz); } catch { }
-    if (!buf) { qual = 'microsoft'; try { buf = await vozEdge(resposta); } catch { } }
+    const geraVoz = (async () => { let b = null; try { b = await vozFish(resposta, sessao.voz); } catch { } if (!b) { qual = 'microsoft'; try { b = await vozEdge(resposta); } catch { } } return b; })();
+    buf = await Promise.race([geraVoz, new Promise(r => setTimeout(() => r(null), 12000))]);
+    if (!buf) qual = 'texto';
     let audio = null;
     if (buf) { const id = randomUUID(); audios.set(id, { buf, t: Date.now() }); audio = '/audio/' + id; }
-    sessao.pendentes++; sessao.ultimaFala = Date.now();
-    console.log('Fala enviada: [agradece na hora]', it.nome, '|', resposta.slice(0, 60), '| voz:', qual);
-    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: null, vip: false, danca: false, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: '', presenteImg: it.giftImg || IMG_CENA_JOGO[it.evJogo] || IMG_CENA_JOGO.ajudante, resposta, audio, tipo: 'presente', evento: null, gift: it.gift || '', moedas: it.moedas || 1, jornaisJa: true, urgente: true, prioridadeCena: !!it.depoisDoTurbo, evJogo: it.evJogo || null, prioridade: false });
+    if (!destino) { sessao.pendentes++; sessao.ultimaFala = Date.now(); }
+    console.log('Fala enviada: [agradece na hora' + (destino ? ' · teste' : '') + ']', it.nome, '|', resposta.slice(0, 60), '| voz:', qual);
+    const fala = { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: null, vip: false, danca: false, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: '', presenteImg: it.giftImg || IMG_CENA_JOGO[it.evJogo] || IMG_CENA_JOGO.ajudante, resposta, audio, tipo: 'presente', evento: null, gift: it.gift || '', moedas: it.moedas || 1, jornaisJa: true, urgente: true, prioridadeCena: !!it.depoisDoTurbo, evJogo: it.evJogo || null, cenaId: it.cenaId || null, teste: !!destino, prioridade: false };
+    if (destino) destino.emit('fala', fala); else io.emit('fala', fala);
   } catch (e) { console.log('Erro no agradecimento na hora:', e.message); }
 }
+// presente canônico de cada cena para o botão de teste: o servidor monta o
+// item (nome/presente fixos), nunca aceita nome arbitrário vindo da tela
+const PRESENTE_TESTE_CENA = {
+  cafe: { gift: 'Finger Heart', moedas: 5 },
+  vento: { gift: 'Tiny Dino', moedas: 10 },
+  passaros: { gift: 'Slow Motion', moedas: 1 },
+  carrinho: { gift: 'Capybara', moedas: 30 },
+  empilhadeira: { gift: 'Hat and Mustache', moedas: 99 },
+};
 const AGRADECE_PEIXE = [
   (n) => `Valeu, ${n}! Chegou ajudante na peixaria! Só não leva peixe pra casa, que eu conto um por um.`,
   (n) => `${n}, obrigado! Mais uma mão cortando peixe. Avental eu não tenho pra emprestar, vai sujar a sua roupa mesmo.`,
@@ -1626,7 +1643,19 @@ io.on('connection', (s) => {
     const itens = Array.isArray(d.itens) && d.itens.length ? d.itens : (Array.isArray(d.nomes) ? d.nomes.map(nome => ({ nome })) : []);
     for (const it of itens.slice(0, 8)) {
       const item = tiraCenaPendente(it && it.id, limpaNome(String((it && it.nome) || '')), d.tipo);
-      if (item) agradeceNaHora({ ...item, depoisDoTurbo: true });
+      if (item) { agradeceNaHora({ ...item, depoisDoTurbo: true }); continue; }
+      // botão do modo teste: a cena rodou só nesta tela, sem pendente no
+      // servidor. Agradece/reclama igual, mas a fala volta SÓ para esta
+      // tela de teste (mesmo com a live ligada) e com presente canônico.
+      if (s.data.teste && it && it.teste && PRESENTE_TESTE_CENA[d.tipo]) {
+        const agora = Date.now();
+        s.data.testeAgradece = (s.data.testeAgradece || []).filter(t => agora - t < 60e3);
+        if (s.data.testeAgradece.length >= 20) continue; // trava anti-spam de voz
+        s.data.testeAgradece.push(agora);
+        const p = PRESENTE_TESTE_CENA[d.tipo];
+        const cenaId = typeof it.id === 'string' && /^teste-[a-z0-9-]{4,40}$/.test(it.id) ? it.id : null;
+        agradeceNaHora({ evJogo: d.tipo, depoisDoTurbo: true, tipo: 'presente', nome: 'teste', arroba: 'teste', foto: '', gift: p.gift, giftImg: IMG_CENA_JOGO[d.tipo], moedas: p.moedas, qtd: 1, valor: p.moedas, cenaId }, s);
+      }
     }
   });
   s.on('jogoGrito', async (tipo, cb) => { cb = typeof cb === 'function' ? cb : () => { };

@@ -76,7 +76,24 @@ export function criaPresentes(P) {
   // =================================================================== fila de cenas
   const fila = [];
   let cena = null;
-  function poeNaFila(c) { fila.push(c); if (!cena) proxima(); }
+  // Trava cena -> agradecimento/reclamação -> próxima cena: quando uma cena
+  // acaba, a próxima só começa depois que a fala de agradecimento (ou de
+  // reclamação, vento/passaros) de TODOS os remetentes da cena tocou nesta
+  // tela. Timeout de segurança libera a fila se a fala não chegar/tocar
+  // (voz demorando, tela sem voz, servidor perdeu o pendente...): a cena
+  // seguinte nunca fica presa para sempre.
+  let esperandoAgradecimento = null; // { ids:Set, timer }
+  function poeNaFila(c) { fila.push(c); if (!cena && !esperandoAgradecimento) proxima(); }
+  function liberaAgradecimento() {
+    if (!esperandoAgradecimento) return;
+    clearTimeout(esperandoAgradecimento.timer); esperandoAgradecimento = null;
+    if (!cena) proxima();
+  }
+  function agradecimentoFim(id) { // jogo.js avisa quando a fala pós-cena terminou
+    if (!esperandoAgradecimento || !id) return;
+    esperandoAgradecimento.ids.delete(id);
+    if (!esperandoAgradecimento.ids.size) liberaAgradecimento();
+  }
   function proxima() {
     cena = fila.shift() || null;
     tio.cenaLivre = !!(cena && cena.prendeTio); // sem carro passando no meio da cena
@@ -90,8 +107,21 @@ export function criaPresentes(P) {
     const c = cena; if (!c) return;
     try { c.fim && c.fim(); } catch (e) { console.log('fim da cena:', e.message); }
     if (c.agradece && P.cenaAcabou) try { P.cenaAcabou(); } catch { }
-    if (c.agradece) try { const itens = [c.presente].concat(c.mais || []).filter(Boolean).map(f => ({ id: f.cenaId || null, nome: nomeDe(f) })); window.__sock && window.__sock.emit('jogoAgradece', { tipo: c.tipo, itens, nomes: itens.map(i => i.nome) }); } catch { }
-    cena = null; musica(null); proxima();
+    const remetentes = c.agradece ? [c.presente].concat(c.mais || []).filter(Boolean) : [];
+    const itens = remetentes.map(f => ({ id: f.cenaId || null, nome: nomeDe(f), teste: !!f.teste }));
+    const sock = window.__sock;
+    if (itens.length && sock) try { sock.emit('jogoAgradece', { tipo: c.tipo, itens, nomes: itens.map(i => i.nome) }); } catch { }
+    cena = null; musica(null);
+    // segura a próxima cena até agradecer/reclamar com todos os remetentes
+    // (café que estendeu o turbo pode ter vários em c.mais). Sem socket
+    // conectado (demo/sem servidor) não há fala para esperar: segue o jogo.
+    const ids = itens.map(i => i.id).filter(Boolean);
+    if (ids.length && sock && sock.connected) {
+      const prazo = Math.min(75000, 35000 + 10000 * (ids.length - 1));
+      esperandoAgradecimento = { ids: new Set(ids), timer: setTimeout(liberaAgradecimento, prazo) };
+      return;
+    }
+    proxima();
   }
   // o trabalho pergunta se a cena está mandando no tio / na câmera
   const controlaTio = () => !!(cena && cena.prendeTio);
@@ -405,7 +435,7 @@ export function criaPresentes(P) {
 
   // =================================================================== CARRINHO DE MÃO (Capivara)
   function cenaCarrinho(f, pacotes) {
-    const n = Math.min(Math.max(1, pacotes) * PACOTE, P.restam()); if (n <= 0) return;
+    const n = Math.min(Math.max(1, pacotes) * PACOTE, P.restam()); if (n <= 0) { cenaSemCaminhao(f, 'carrinho'); return; }
     J.voando += n; soma(f.nome, f.foto, n);
     P.pop('🛒 ' + (f.nome || '').slice(0, 14) + ' +' + n + ' 📰', '#fde68a');
     let carro, zPara, pe = null, car = null, est = 'chega', te = 0, carga = [], soltos = 0, v = 0;
@@ -531,7 +561,7 @@ export function criaPresentes(P) {
   const somBip = () => { const a = P.ctxSom(); if (!a) return; const o = a.createOscillator(), g = a.createGain(); o.type = 'square'; o.frequency.value = 1100; g.gain.setValueAtTime(.06, a.currentTime); g.gain.setValueAtTime(.0001, a.currentTime + .18); o.connect(g); g.connect(P.saida()); o.start(); o.stop(a.currentTime + .2); };
 
   function cenaEmpilhadeira(f, pacotes) {
-    const n = Math.min(Math.max(1, pacotes) * PACOTE, P.restam()); if (n <= 0) return;
+    const n = Math.min(Math.max(1, pacotes) * PACOTE, P.restam()); if (n <= 0) { cenaSemCaminhao(f, 'empilhadeira'); return; }
     J.voando += n; soma(f.nome, f.foto, n);
     P.pop('🚜 ' + (f.nome || '').slice(0, 14) + ' +' + n + ' 📰', '#fde68a');
     let g = null, mot = null, sp = null, est = 'escuta', te = 0, caminho = [], vel = 0, T0, caiu = false, soltos = 0, pacs = [], entregou = false;
@@ -544,7 +574,7 @@ export function criaPresentes(P) {
           motorNivel(.04 + te * .03, .2 + te * .15);
           if (te > .5 && !this.g1) { this.g1 = 1; grita('empilhadeira'); }
           if (te > 2.4) {
-            est = 'vem'; te = 0; musica('tensao');
+            est = 'vem'; te = 0; musica('acao'); // Eye of the Tiger de fundo (mesma faixa do carrinho)
             this.var = { x: RUA - 2.8 + Math.random() * 1.6, para: 11 + Math.random() * 5, lado: Math.random() < .5 ? 1 : -1, vel: 10 + Math.random() * 3 };
             g = montaEmpilhadeira(); scene.add(g); g.position.set(this.var.x, 0, T0.z + 30); g.rotation.y = Math.PI; vel = this.var.vel;
             const kits = P.turma(); if (kits && kits.length) { mot = P.clonaPessoa(kits[Math.floor(Math.random() * kits.length)]); mot.inner.position.set(0, .6, -.28); g.add(mot.inner); for (const nm in mot.acts) mot.acts[nm].stop(); (mot.acts.sentar || mot.acts.andar).reset().play(); }
@@ -556,7 +586,8 @@ export function criaPresentes(P) {
           if (g.position.z < T0.z + this.var.para) { est = 'pausa'; te = 0; musica('bc'); } // a cara do motorista aparece: entra o refrão
         } else if (est === 'pausa') { // 2 s parado pra pessoa se ver
           motorNivel(.06, .4);
-          if (te > 2) { est = 'ataca'; te = 0; tocar('sons/sai_da_frente.mp3', 1); this.raspa = V(T0.x - .8, 0, T0.z); caminho = [V(T0.x - .8, 0, T0.z + 2.4), this.raspa.clone()].concat(desvia([this.raspa.clone(), V(T0.x - .8, 0, Math.max(T0.z - 2.2, BOCA.z + 3.4)), U.clone()]).slice(1)); vel = 12; } // passa colado no tio: derruba sempre
+          if (te > 2) { est = 'ataca'; te = 0; musica('acao'); tocar('sons/sai_da_frente.mp3', 1); // volta o Eye of the Tiger (BC só na pausa)
+             this.raspa = V(T0.x - .8, 0, T0.z); caminho = [V(T0.x - .8, 0, T0.z + 2.4), this.raspa.clone()].concat(desvia([this.raspa.clone(), V(T0.x - .8, 0, Math.max(T0.z - 2.2, BOCA.z + 3.4)), U.clone()]).slice(1)); vel = 12; } // passa colado no tio: derruba sempre
         } else if (est === 'ataca') {
           const alvo = caminho[0];
           if (!alvo) { est = 'sobe'; te = 0; }
@@ -697,10 +728,24 @@ export function criaPresentes(P) {
   }
   function festa() { const top = Object.entries(J.top || {}).sort((a, b) => b[1].n - a[1].n).slice(0, 3); fogos(8); turmaDanca(8.5, top); top3(); }
 
+  // caminhão já cheio (n<=0): sem cena de verdade, mas o agradecimento sai
+  // NA HORA mesmo assim — entra uma cena mínima na fila (mostra o balão de
+  // quem mandou e acaba no quadro seguinte, disparando o agradecimento na
+  // sequência normal), em vez de esperar a garantia de 3 min do servidor.
+  function cenaSemCaminhao(f, tipo) {
+    P.pop('🚛 caminhão cheio!', '#fde68a');
+    poeNaFila({ tipo, agradece: nomeDe(f), presente: f, prendeTio: false,
+      inicio() { musica('silencio'); }, update() { return false; } });
+  }
+
   // =================================================================== presente que chegou
   // devolve true se virou cena (ajudantes comuns ficam no trabalho.js)
   function presente(f, tipo) {
     const q = Math.max(1, Number(f.qtd) || 1), m = Math.max(1, Number(f.moedas) || 1);
+    // botão de teste não tem cenaId do servidor: gera um local para a trava
+    // cena -> agradecimento saber qual fala esperar (o servidor devolve o
+    // mesmo id só para esta tela de teste)
+    if (f.teste && !f.cenaId) f.cenaId = 'teste-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
     if (tipo === 'cafe') { cenaCafe(f, m * q); return true; }
     if (tipo === 'vento') { cenaVento(f); return true; }
     if (tipo === 'passaros') { cenaPassaros(f); return true; }
@@ -722,5 +767,6 @@ export function criaPresentes(P) {
   });
 
   return { presente, pacoteEntregue, festa, soma, fimCafe, controlaTio, moverTio, camera, temCena: () => !!cena,
-    limpa() { J.cafe = null; J.top = {}; fila.length = 0; if (cena) acabou(); } };
+    agradecimentoFim, aguardandoAgradecimento: () => !!esperandoAgradecimento,
+    limpa() { J.cafe = null; J.top = {}; fila.length = 0; if (esperandoAgradecimento) { clearTimeout(esperandoAgradecimento.timer); esperandoAgradecimento = null; } if (cena) acabou(); } };
 }

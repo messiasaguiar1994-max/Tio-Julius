@@ -152,7 +152,7 @@ new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
   const p1 = tio.walker.pts[0]; tio.yaw = Math.atan2(p1.x - p0.x, p1.y - p0.y);
   pronto = true;
   if (CFG.jogo) try {
-    trabalho = criaTrabalho({ efeito: (n, v) => efeito(n, v), gritoForte: (t) => gritoJogo(t, true), interrompeFala: () => interrompeFalaAtual(), cenaComecou: (f) => mostraBalaoCena(f), cenaAcabou: () => { seguraFilaAte = performance.now() + 5000; }, criaAve: () => criaGarca(), turma: () => turmaKit, clonaPessoa, ossosBraco, ikBraco, grito: gritoJogo, scene, tio, trocar, nodePos, texturaJornal, criaCaminhao, batida, ctxSom, saida: () => saida(), relata, poeira, qs, anima });
+    trabalho = criaTrabalho({ efeito: (n, v) => efeito(n, v), gritoForte: (t) => gritoJogo(t, true), interrompeFala: () => interrompeFalaAtual(), cenaComecou: (f) => mostraBalaoCena(f), cenaAcabou: () => { seguraFilaAte = performance.now() + 15000; }, agradecimentoFim: (id) => { if (trabalho && trabalho.agradecimentoFim) trabalho.agradecimentoFim(id); }, criaAve: () => criaGarca(), turma: () => turmaKit, clonaPessoa, ossosBraco, ikBraco, grito: gritoJogo, scene, tio, trocar, nodePos, texturaJornal, criaCaminhao, batida, ctxSom, saida: () => saida(), relata, poeira, qs, anima });
     window.__jogo = trabalho;
     // carros estacionados na rua do trabalho saem (o caminhão do jornal fica ali)
     for (const [i, X, Z] of parados) if (Math.abs(X - trabalho.RUA) < 6 && Z > trabalho.AZ0 - 10 && Z < trabalho.AZ1 + 14) cars.set(i, 999, 999, 0);
@@ -518,8 +518,12 @@ const fila = []; let tocando = false;
 // (áudio e texto) e o fluxo antigo percebe pela geração e desiste sem
 // esconder o balão da cena nem mexer na fila
 let falaGen = 0, falaAtual = null, cancelaFala = null, vozSrc = null, balaoCenaSeq = 0, seguraFilaAte = 0;
-function encerraFala(f) { if (f && !f.__done) { f.__done = true; try { f.onDone && f.onDone(); } catch { } } }
-function interrompeFalaAtual() {
+function encerraFala(f) { if (f && !f.__done) { f.__done = true; try { f.onDone && f.onDone(); } catch { } if (f.prioridadeCena && f.cenaId && trabalho && trabalho.agradecimentoFim) try { trabalho.agradecimentoFim(f.cenaId); } catch { } } }
+function interrompeFalaAtual(forca) {
+  // presente novo chegando não corta o agradecimento/reclamação da cena
+  // anterior: ele termina de falar e só então a próxima cena começa
+  // (mostraBalaoCena força, porque aí a cena já foi liberada)
+  if (!forca && falaAtual && falaAtual.prioridadeCena) return;
   falaGen++;
   const f = falaAtual; falaAtual = null;
   if (cancelaFala) { const c = cancelaFala; cancelaFala = null; try { c(); } catch { } }
@@ -533,7 +537,7 @@ function interrompeFalaAtual() {
 // Corta a fala atual e some sozinho depois de alguns segundos (a cena segue);
 // o agradecimento no fim da cena reusa o balão com os mesmos dados.
 function mostraBalaoCena(f) {
-  interrompeFalaAtual();
+  interrompeFalaAtual(true);
   const seq = ++balaoCenaSeq;
   bFoto.src = f.foto || fotoInicial(f.nome);
   bNome.textContent = '@' + (f.arroba || f.nome || '');
@@ -705,7 +709,7 @@ async function falarAudio(texto, audioUrl) {
   if (gen === falaGen) bResp.textContent = texto; // interrompida: não escreve por cima do balão da cena
 }
 const falasVistas = new Set(); // a mesma fala nunca toca duas vezes nesta tela
-export function receberFala(f) { if (f.id) { if (falasVistas.has(f.id)) return; falasVistas.add(f.id); if (falasVistas.size > 300) falasVistas.clear(); }
+export function receberFala(f) { if (f.teste) f.forcaSom = true; if (f.id) { if (falasVistas.has(f.id)) return; falasVistas.add(f.id); if (falasVistas.size > 300) falasVistas.clear(); }
   // presente passa na frente das falas que ainda não tocaram: na frente de presentes mais baratos;
   // e se for grande (5 moedas ou mais, ou com evento), na frente também dos comentários — no máximo a fala que já está tocando vem antes
   // cena fura a fila de tudo (no máximo termina a fala que já está tocando); o resto segue a ordem que o servidor mandou
@@ -2042,11 +2046,11 @@ const MUS_CENA = [
   { nome: 'tensao', url: 'sons/tensao.mp3', vol: .55, naFala: .7, doComeco: true, v: 0 },
   { nome: 'cafe', url: 'sons/aura.mp3', vol: .62, naFala: .5, doComeco: true, v: 0 }, // pastilha: Aura (o drop cai quando a luz desce)
   { nome: 'bc', url: 'sons/descer_bc.mp3', vol: .6, naFala: .55, doComeco: true, v: 0 }, // empilhadeira: refrão de Descer pra BC na cara do motorista
-  { nome: 'acao', url: 'sons/acao_touro.mp3', vol: .3, naFala: .6, doComeco: true, v: 0 },
+  { nome: 'acao', url: 'sons/acao_touro.mp3', vol: .38, naFala: .6, doComeco: true, v: 0 }, // Eye of the Tiger: carrinho, empilhadeira e touro
   { nome: 'voo', url: 'sons/balao_magico.mp3', vol: .55, naFala: .5, doComeco: true, v: 0 }, // voo dos balões
 ];
 // já deixa a música do voo e o vento baixados (senão a música atrasa e as crianças não começam a cantar na hora em que ele sobe)
-setTimeout(() => { for (const m of MUS_CENA) if ((m.nome === 'cafe' || m.nome === 'bc') && !m.el) { m.el = new Audio(m.url); m.el.preload = 'auto'; m.el.loop = true; m.el.volume = 0; m.el.load(); } }, 6000);
+setTimeout(() => { for (const m of MUS_CENA) if ((m.nome === 'cafe' || m.nome === 'bc' || m.nome === 'acao') && !m.el) { m.el = new Audio(m.url); m.el.preload = 'auto'; m.el.loop = true; m.el.volume = 0; m.el.load(); } }, 6000);
 setTimeout(() => { const m = MUS_CENA.find(x => x.nome === 'voo'); if (!m.el) { m.el = new Audio(m.url); m.el.preload = 'auto'; m.el.loop = true; m.el.volume = 0; m.el.load(); } if (!vento.el) { vento.el = new Audio('sons/vento.mp3'); vento.el.loop = true; vento.el.volume = 0; vento.el.preload = 'auto'; vento.el.load(); } }, 8000);
 document.addEventListener('pointerdown', () => { if (!trilha.tocando && trilha.el) trilhaToca(); });
 function eventoPatraoVai() {
@@ -2549,11 +2553,11 @@ function botoesTeste() {
     bt('👋 Tchau', () => trabalho && trabalho.tchau());
     bt('🌹 1 ajudante', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Rose', qtd: 1, moedas: 1 }));
     bt('🌹 x10 ajudantes', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Rose', qtd: 10, moedas: 1 }));
-    bt('☕ Café (Finger Heart)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Finger Heart', qtd: 1, moedas: 5 }));
-    bt('🐦 Passarada (Slow Motion)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Slow Motion', qtd: 1, moedas: 1 }));
-    bt('🌪️ Ventania (Tiny Dino)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Tiny Dino', qtd: 1, moedas: 10 }));
-    bt('🛒 Carrinho (Capivara)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Capybara', qtd: 1, moedas: 30 }));
-    bt('🚜 Empilhadeira (Chapéu)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Hat and Mustache', qtd: 1, moedas: 99 }));
+    bt('☕ Café (Finger Heart)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Finger Heart', qtd: 1, moedas: 5, teste: true }));
+    bt('🐦 Passarada (Slow Motion)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Slow Motion', qtd: 1, moedas: 1, teste: true }));
+    bt('🌪️ Ventania (Tiny Dino)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Tiny Dino', qtd: 1, moedas: 10, teste: true }));
+    bt('🛒 Carrinho (Capivara)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Capybara', qtd: 1, moedas: 30, teste: true }));
+    bt('🚜 Empilhadeira (Chapéu)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Hat and Mustache', qtd: 1, moedas: 99, teste: true }));
     bt('🎉 Festa', () => trabalho && trabalho.festa && trabalho.festa());
   }
   document.getElementById('palco').appendChild(box);
