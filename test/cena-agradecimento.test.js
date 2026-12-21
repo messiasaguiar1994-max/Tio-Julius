@@ -1,4 +1,4 @@
-// Testes dos ajustes: Eye of the Tiger na empilhadeira e agradecimento/
+// Testes dos ajustes: Descer pra BC na empilhadeira e agradecimento/
 // reclamação garantido ao fim de cada cena (rode: node --test test/)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,15 +9,14 @@ const presentes = readFileSync(new URL('../src/presentes.js', import.meta.url), 
 const jogo = readFileSync(new URL('../src/jogo.js', import.meta.url), 'utf8');
 const trabalho = readFileSync(new URL('../src/trabalho.js', import.meta.url), 'utf8');
 
-test('empilhadeira: Eye of the Tiger de fundo, BC só na pausa do motorista', () => {
+test('empilhadeira: refrão de Descer pra BC ao focar quem chega, até o fim', () => {
   const cena = presentes.slice(presentes.indexOf('function cenaEmpilhadeira'), presentes.indexOf('FESTA DO CAMINHÃO'));
-  assert.match(cena, /est = 'vem'; te = 0; musica\('acao'\)/); // vem: Eye of the Tiger
-  assert.match(cena, /est = 'pausa'; te = 0; musica\('bc'\)/); // pausa: Descer pra BC
-  assert.match(cena, /est = 'ataca'; te = 0; musica\('acao'\)/); // ataca em diante: volta o Eye
-  assert.equal((cena.match(/musica\('bc'\)/g) || []).length, 1); // BC não volta depois
+  assert.match(cena, /est = 'vem'; te = 0; musica\('bc'\)/); // câmera foca quem vem: entra o refrão
+  assert.equal((cena.match(/musica\('bc'\)/g) || []).length, 1); // BC começa uma vez e continua
+  assert.doesNotMatch(cena, /musica\('acao'\)/); // sem Eye of the Tiger na empilhadeira
   assert.doesNotMatch(cena, /musica\('tensao'\)/); // sem duas músicas brigando
-  // mesma faixa do carrinho, pré-carregada
-  assert.match(jogo, /nome: 'acao', url: 'sons\/acao_touro\.mp3', vol: \.38/);
+  // refrão pré-carregado e com entrada rápida, para cair bem na hora da câmera
+  assert.match(jogo, /nome: 'bc', url: 'sons\/descer_bc\.mp3', vol: \.6, naFala: \.55, doComeco: true, entrada: \.55/);
   assert.match(jogo, /m\.nome === 'cafe' \|\| m\.nome === 'bc' \|\| m\.nome === 'acao'/);
 });
 

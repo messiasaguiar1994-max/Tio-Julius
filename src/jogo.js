@@ -2037,7 +2037,7 @@ setInterval(() => {
     if (!liga && m.ligada) m.ligada = false;
     if (!m.el) continue;
     const a = liga ? (tio.falando ? m.vol * Math.min(1, m.naFala * 1.2) : m.vol) : 0; // falando: a música abaixa um pouco menos (+20%)
-    m.v += (a - m.v) * .2; m.el.volume = Math.max(0, Math.min(1, m.v));
+    m.v += (a - m.v) * (liga ? (m.entrada || .2) : .2); m.el.volume = Math.max(0, Math.min(1, m.v)); // bc entra rápido: o refrão cai bem na hora da câmera
     if (!liga && m.v < .01 && !m.el.paused) m.el.pause(); // pausa (não volta pro começo)
   }
 }, 100);
@@ -2045,8 +2045,8 @@ const MUS_CENA = [
   { nome: 'patrao', url: 'sons/patrao_musica.mp3', vol: .85, naFala: .65, doComeco: false, v: 0 },
   { nome: 'tensao', url: 'sons/tensao.mp3', vol: .55, naFala: .7, doComeco: true, v: 0 },
   { nome: 'cafe', url: 'sons/aura.mp3', vol: .62, naFala: .5, doComeco: true, v: 0 }, // pastilha: Aura (o drop cai quando a luz desce)
-  { nome: 'bc', url: 'sons/descer_bc.mp3', vol: .6, naFala: .55, doComeco: true, v: 0 }, // empilhadeira: refrão de Descer pra BC na cara do motorista
-  { nome: 'acao', url: 'sons/acao_touro.mp3', vol: .38, naFala: .6, doComeco: true, v: 0 }, // Eye of the Tiger: carrinho, empilhadeira e touro
+  { nome: 'bc', url: 'sons/descer_bc.mp3', vol: .6, naFala: .55, doComeco: true, entrada: .55, v: 0 }, // empilhadeira: refrão de Descer pra BC bem na hora em que a câmera foca quem chega
+  { nome: 'acao', url: 'sons/acao_touro.mp3', vol: .38, naFala: .6, doComeco: true, v: 0 }, // Eye of the Tiger: carrinho e touro
   { nome: 'voo', url: 'sons/balao_magico.mp3', vol: .55, naFala: .5, doComeco: true, v: 0 }, // voo dos balões
 ];
 // já deixa a música do voo e o vento baixados (senão a música atrasa e as crianças não começam a cantar na hora em que ele sobe)

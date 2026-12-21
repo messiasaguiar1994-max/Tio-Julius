@@ -7,8 +7,9 @@
 //   Slow Motion ..... PASSARADA: um enxame de pássaros em cima do tio, cada um leva um jornal e ele corre atrás
 //   Capivara ........ CARRINHO DE MÃO: carro freia, sai o "rei da cocada preta" de óculos escuros, dança,
 //                     enche o carrinho, despeja no caminhão, dança de novo e vai embora
-//   Chapéu e Bigode . EMPILHADEIRA: barulho, câmera do outro lado da pista, pausa de 2 s no motorista,
-//                     refrão de Descer pra BC na cara do motorista, "sai da frente!", passa raspando e derruba o tio
+//   Chapéu e Bigode . EMPILHADEIRA: barulho, ele pergunta o que é isso, a câmera foca quem vem chegando
+//                     e bem na hora entra o refrão de Descer pra BC, pausa de 2 s no motorista,
+//                     "sai da frente!", passa raspando e derruba o tio
 // Outros presentes: 1 ajudante por diamante.
 // Só uma cena por vez (as outras esperam na fila). Durante a cena a trilha do jogo para.
 // O agradecimento (ou a reclamação) vem quando a cena termina.
@@ -574,7 +575,7 @@ export function criaPresentes(P) {
           motorNivel(.04 + te * .03, .2 + te * .15);
           if (te > .5 && !this.g1) { this.g1 = 1; grita('empilhadeira'); }
           if (te > 2.4) {
-            est = 'vem'; te = 0; musica('acao'); // Eye of the Tiger de fundo (mesma faixa do carrinho)
+            est = 'vem'; te = 0; musica('bc'); // ele perguntou o que é isso, a câmera foca quem vem chegando e bem na hora entra o refrão de Descer pra BC
             this.var = { x: RUA - 2.8 + Math.random() * 1.6, para: 11 + Math.random() * 5, lado: Math.random() < .5 ? 1 : -1, vel: 10 + Math.random() * 3 };
             g = montaEmpilhadeira(); scene.add(g); g.position.set(this.var.x, 0, T0.z + 30); g.rotation.y = Math.PI; vel = this.var.vel;
             const kits = P.turma(); if (kits && kits.length) { mot = P.clonaPessoa(kits[Math.floor(Math.random() * kits.length)]); mot.inner.position.set(0, .6, -.28); g.add(mot.inner); for (const nm in mot.acts) mot.acts[nm].stop(); (mot.acts.sentar || mot.acts.andar).reset().play(); }
@@ -583,10 +584,10 @@ export function criaPresentes(P) {
           }
         } else if (est === 'vem') { // vuado pela outra pista
           g.position.z -= vel * dt; motorNivel(.12, 1); for (const r of g.userData.rodas) r.rotation.x += vel * dt / .3;
-          if (g.position.z < T0.z + this.var.para) { est = 'pausa'; te = 0; musica('bc'); } // a cara do motorista aparece: entra o refrão
+          if (g.position.z < T0.z + this.var.para) { est = 'pausa'; te = 0; } // a cara do motorista aparece, com o refrão já tocando
         } else if (est === 'pausa') { // 2 s parado pra pessoa se ver
           motorNivel(.06, .4);
-          if (te > 2) { est = 'ataca'; te = 0; musica('acao'); tocar('sons/sai_da_frente.mp3', 1); // volta o Eye of the Tiger (BC só na pausa)
+          if (te > 2) { est = 'ataca'; te = 0; tocar('sons/sai_da_frente.mp3', 1); // Descer pra BC continua de fundo até o fim da cena
              this.raspa = V(T0.x - .8, 0, T0.z); caminho = [V(T0.x - .8, 0, T0.z + 2.4), this.raspa.clone()].concat(desvia([this.raspa.clone(), V(T0.x - .8, 0, Math.max(T0.z - 2.2, BOCA.z + 3.4)), U.clone()]).slice(1)); vel = 12; } // passa colado no tio: derruba sempre
         } else if (est === 'ataca') {
           const alvo = caminho[0];
