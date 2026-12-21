@@ -15,18 +15,10 @@
 // Caminhão cheio = FESTA: fogos, turma dançando e o Top 3 ajudantes do dia.
 // =====================================================================
 import * as THREE from 'three';
+import { tipoJogoPresente } from '../presentes-mapa.js';
 
-// presente -> cena (pelo nome do presente; o que não tem cena vira ajudante)
-export function tipoDoPresente(gift, moedas) {
-  const g = String(gift || '');
-  if (/^(rose|rosa)$/i.test(g.trim())) return 'ajudante';
-  if (/finger\s*heart|cora[çc][aã]o com os dedos/i.test(g)) return 'cafe';
-  if (/tiny\s*din[oy]|mini\s*din[oy]/i.test(g)) return 'vento';
-  if (/s(l|h)ow\s*-?\s*mo(tion)?|c[âa]mera\s*lenta|snail|caracol|lesma/i.test(g)) return 'passaros';
-  if (/capybara|capivara/i.test(g)) return 'carrinho';
-  if (/hat\s*(and|&|e)\s*mustache|chap[eé]u\s*e\s*bigode/i.test(g)) return 'empilhadeira';
-  return 'ajudante';
-}
+// presente -> cena (mapa único em ../presentes-mapa.js, o mesmo do servidor)
+export const tipoDoPresente = (gift) => tipoJogoPresente(gift);
 
 export function criaPresentes(P) {
   const { scene, J, tio, PACOTE, RUA, PILHA, ENTREGA, BOCA, CAMINHAO } = P;
@@ -89,12 +81,16 @@ export function criaPresentes(P) {
     cena = fila.shift() || null;
     tio.cenaLivre = !!(cena && cena.prendeTio); // sem carro passando no meio da cena
     if (!cena) { musica(null); return; }
+    // a cena é prioridade: corta a fala atual e mostra no balãozinho quem
+    // mandou o presente (vale também para cena que estava na fila)
+    if (cena.presente && P.mostraCena) try { P.mostraCena(cena.presente); } catch (e) { console.log('balão da cena:', e.message); }
     cena.t = 0; cena.inicio && cena.inicio();
   }
   function acabou() {
     const c = cena; if (!c) return;
     try { c.fim && c.fim(); } catch (e) { console.log('fim da cena:', e.message); }
-    if (c.agradece) try { window.__sock && window.__sock.emit('jogoAgradece', { tipo: c.tipo, nomes: [c.agradece].concat(c.mais || []) }); } catch { }
+    if (c.agradece && P.cenaAcabou) try { P.cenaAcabou(); } catch { }
+    if (c.agradece) try { const itens = [c.presente].concat(c.mais || []).filter(Boolean).map(f => ({ id: f.cenaId || null, nome: nomeDe(f) })); window.__sock && window.__sock.emit('jogoAgradece', { tipo: c.tipo, itens, nomes: itens.map(i => i.nome) }); } catch { }
     cena = null; musica(null); proxima();
   }
   // o trabalho pergunta se a cena está mandando no tio / na câmera
@@ -123,9 +119,9 @@ export function criaPresentes(P) {
     const n = Math.max(1, Math.min(25, pacotes));
     soma(f.nome, f.foto, n * PACOTE);
     // café chegando no meio do turbo: só aumenta o turbo
-    if (J.cafe && J.cafe.fase === 'turbo') { J.cafe.falta += n; P.pop('☕ +' + n + ' pacotes no turbo', '#fde68a'); if (cena && cena.tipo === 'cafe') (cena.mais = cena.mais || []).push(nomeDe(f)); return; }
+    if (J.cafe && J.cafe.fase === 'turbo') { J.cafe.falta += n; P.pop('☕ +' + n + ' pacotes no turbo', '#fde68a'); if (cena && cena.tipo === 'cafe') { (cena.mais = cena.mais || []).push(f); if (P.mostraCena) try { P.mostraCena(f); } catch { } } return; }
     
-    poeNaFila({ tipo: 'cafe', agradece: nomeDe(f), prendeTio: false,
+    poeNaFila({ tipo: 'cafe', agradece: nomeDe(f), presente: f, prendeTio: false,
       inicio() { J.cafe = { fase: 'espera', t: 0, falta: n, quem: [nomeDe(f)], nome: f.nome }; },
       update() { return !!J.cafe; }, // acaba quando o turbo termina
       cam(cp, cl) { // zoom de 2 s no rosto dele quando a luz desce
@@ -221,8 +217,8 @@ export function criaPresentes(P) {
   function cenaVento(f) {
     
     let somV = null, de = null, gritou = {}, perdeu = false;
-    poeNaFila({ tipo: 'vento', agradece: nomeDe(f), prendeTio: true, leva: 6, wz: Math.random() < .5 ? -1 : 1,
-      inicio() { musica('silencio'); somV = tocar('sons/cena_vento.mp3', .95); de = tio.pos.clone(); },
+    poeNaFila({ tipo: 'vento', agradece: nomeDe(f), presente: f, prendeTio: true, leva: 6, wz: Math.random() < .5 ? -1 : 1,
+      inicio() { musica('silencio'); somV = tocar('sons/cena_vento.mp3', .55); de = tio.pos.clone(); }, // vento mais baixo: quem tem que aparecer é a voz dele
       update() {
         const t = this.t;
         if (t > .6 && !gritou.a) { gritou.a = 1; grita('ventoEstranha'); }
@@ -277,7 +273,7 @@ export function criaPresentes(P) {
     //           2 = vão na banca e roubam os jornais             3 = fogem com os jornais e o tio corre atrás
     const aves = []; let somT = 0, roubou = false, sp = null;
     const etapa = (t) => t < 3.6 ? 0 : t < 7.8 ? 1 : t < 12.4 ? 2 : 3;
-    poeNaFila({ tipo: 'passaros', agradece: nomeDe(f), prendeTio: true,
+    poeNaFila({ tipo: 'passaros', agradece: nomeDe(f), presente: f, prendeTio: true,
       inicio() {
         musica('silencio');
         const c = soltaCarga(); if (c) P.tiraPacote(c); // derruba o que estava carregando
@@ -415,7 +411,7 @@ export function criaPresentes(P) {
     let carro, zPara, pe = null, car = null, est = 'chega', te = 0, carga = [], soltos = 0, v = 0;
     const cargaVis = Math.min(10, Math.max(3, Math.round(n / PACOTE)));
     const X = RUA + .55; // faixa longe do caminhão e das portas abertas dele
-    poeNaFila({ tipo: 'carrinho', agradece: nomeDe(f), prendeTio: true,
+    poeNaFila({ tipo: 'carrinho', agradece: nomeDe(f), presente: f, prendeTio: true,
       inicio() {
         musica('acao'); // Eye of the Tiger de fundo
         zPara = Math.max(P.AZ0 + 3, Math.min(P.AZ1 - 1, tio.pos.z - 1.5));
@@ -540,7 +536,7 @@ export function criaPresentes(P) {
     P.pop('🚜 ' + (f.nome || '').slice(0, 14) + ' +' + n + ' 📰', '#fde68a');
     let g = null, mot = null, sp = null, est = 'escuta', te = 0, caminho = [], vel = 0, T0, caiu = false, soltos = 0, pacs = [], entregou = false;
     const U = V(CAMINHAO.x + .3, 0, BOCA.z + 2.9);
-    poeNaFila({ tipo: 'empilhadeira', agradece: nomeDe(f), prendeTio: true,
+    poeNaFila({ tipo: 'empilhadeira', agradece: nomeDe(f), presente: f, prendeTio: true,
       inicio() { musica('silencio'); ligaMotor(true); motorNivel(.05, .2); T0 = tio.pos.clone(); },
       update(dt) {
         te += dt;

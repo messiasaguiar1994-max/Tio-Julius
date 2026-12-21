@@ -8,6 +8,7 @@ import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import HISTORIAS from './historias.js';
 import FRASES_AGRADECE from './frases.js';
 import { criarPages } from './github-pages.js';
+import { CENAS_JOGO, tipoJogoPresente, eventoForaJogo, IMG_CENA_JOGO, IMG_EVENTO, imgDoPresente } from './presentes-mapa.js';
 import fs from 'node:fs';
 
 const PORT = process.env.PORT || 3000;
@@ -421,20 +422,31 @@ const AGRADECE_JORNAL_GRANDE = [
 // modo jogo: na fase do jornal, cada diamante = 1 ajudante; na moto, jornal entregue
 // modo jogo: cada faixa de diamantes vira uma coisa diferente no jogo
 //   1 = ajudante · 2 a 9 = café turbo · 10 a 29 = pássaro ladrão ou ventania · 30 a 99 = carrinho de mão · 100+ = empilhadeira
-const CAFE_PENDENTE = new Map(); // quem mandou presente de cena (o agradecimento vem quando a cena acaba)
-// garantia: se a cena não aconteceu (caminhão cheio, tela recarregou...), agradece (ou reclama) mesmo assim depois de 3 min
-setInterval(() => { const agora = Date.now(); for (const [k, t] of CAFE_PENDENTE) { if (agora - t < 180e3) continue; CAFE_PENDENTE.delete(k); const i = k.lastIndexOf('|'); try { agradeceNaHora({ evJogo: k.slice(i + 1), depoisDoTurbo: true, tipo: 'presente', nome: k.slice(0, i), foto: '', moedas: 1, qtd: 1 }); } catch { } } }, 20e3);
-const CENAS_JOGO = new Set(['cafe', 'vento', 'passaros', 'carrinho', 'empilhadeira']);
-function tipoJogo(gift, moedas) {
-  const g = String(gift || '');
-  if (/^(rose|rosa)$/i.test(g.trim())) return 'ajudante';
-  if (/finger\s*heart|cora[çc][aã]o com os dedos/i.test(g)) return 'cafe';
-  if (/tiny\s*din[oy]|mini\s*din[oy]/i.test(g)) return 'vento';
-  if (/s(l|h)ow\s*-?\s*mo(tion)?|c[âa]mera\s*lenta|snail|caracol|lesma/i.test(g)) return 'passaros';
-  if (/capybara|capivara/i.test(g)) return 'carrinho';
-  if (/hat\s*(and|&|e)\s*mustache|chap[eé]u\s*e\s*bigode/i.test(g)) return 'empilhadeira';
-  return 'ajudante';
+// presentes de cena aguardando o fim da cena para agradecer/reclamar.
+// Guarda o item COMPLETO (nome, @, foto, presente, imagem, quantidade...):
+// antes guardava só "nome|tipo" e o agradecimento perdia o presente — um
+// Tiny Dino aparecia com a imagem de reserva do coração (Finger Heart).
+// A chave é um id único por presente: duas cenas da mesma pessoa (ou de
+// pessoas com o mesmo nome) não se sobrescrevem nem trocam de remetente.
+const CENA_PENDENTE = new Map(); // id -> { t, item }
+function guardaCenaPendente(item) {
+  const id = randomUUID();
+  CENA_PENDENTE.set(id, { t: Date.now(), item });
+  while (CENA_PENDENTE.size > 300) CENA_PENDENTE.delete(CENA_PENDENTE.keys().next().value); // descarta o mais antigo, nunca todos
+  return id;
 }
+function tiraCenaPendente(id, nome, tipo) {
+  let chave = id && CENA_PENDENTE.has(id) ? id : null;
+  if (!chave && nome) { // tela antiga (sem id): pega o mais antigo dessa pessoa/cena
+    for (const [k, v] of CENA_PENDENTE) if (v.item.evJogo === tipo && limpaNome(v.item.nome) === nome) { chave = k; break; }
+  }
+  if (!chave) return null;
+  const v = CENA_PENDENTE.get(chave); CENA_PENDENTE.delete(chave);
+  return Date.now() - v.t > 10 * 60e3 ? null : v.item;
+}
+// garantia: se a cena não aconteceu (caminhão cheio, tela recarregou...), agradece (ou reclama) mesmo assim depois de 3 min, com os dados certos
+setInterval(() => { const agora = Date.now(); for (const [k, v] of CENA_PENDENTE) { if (agora - v.t < 180e3) continue; CENA_PENDENTE.delete(k); try { agradeceNaHora({ ...v.item, depoisDoTurbo: true }); } catch { } } }, 20e3);
+const tipoJogo = (gift) => tipoJogoPresente(gift); // mapa único em presentes-mapa.js
 function linhaAgradeceJogo(it) {
   const n = limpaNome(it.nome);
   const q = Math.max(1, (it.moedas || 1) * (it.qtd || 1));
@@ -503,7 +515,7 @@ async function agradeceNaHora(it) {
     if (buf) { const id = randomUUID(); audios.set(id, { buf, t: Date.now() }); audio = '/audio/' + id; }
     sessao.pendentes++; sessao.ultimaFala = Date.now();
     console.log('Fala enviada: [agradece na hora]', it.nome, '|', resposta.slice(0, 60), '| voz:', qual);
-    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: null, vip: false, danca: false, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: '', presenteImg: it.giftImg || 'img/coracao.png', resposta, audio, tipo: 'presente', evento: null, urgente: !!it.depoisDoTurbo, gift: it.gift || '', moedas: it.moedas || 1, jornaisJa: true, urgente: true, prioridade: false });
+    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: null, vip: false, danca: false, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: '', presenteImg: it.giftImg || IMG_CENA_JOGO[it.evJogo] || IMG_CENA_JOGO.ajudante, resposta, audio, tipo: 'presente', evento: null, gift: it.gift || '', moedas: it.moedas || 1, jornaisJa: true, urgente: true, prioridadeCena: !!it.depoisDoTurbo, evJogo: it.evJogo || null, prioridade: false });
   } catch (e) { console.log('Erro no agradecimento na hora:', e.message); }
 }
 const AGRADECE_PEIXE = [
@@ -949,9 +961,7 @@ async function brigaFala() {
 // 30+: touro dá uma chifrada no tio (a pessoa vem montada nele)
 function eventoDoPresente(moedas) { return moedas >= 30 ? 'touro' : moedas >= 10 ? 'patrao' : moedas >= 5 ? 'garca' : null; }
 // cada efeito especial só vem com o SEU presente (pelo nome); qualquer outro presente, de qualquer valor, é agradecimento normal
-const IMG_EVENTO = { garca: 'img/coracao.png', patrao: 'img/dino.png', touro: 'img/capivara.png', diva: 'img/caracol.png' };
-const EVENTO_DO_PRESENTE = [[/finger\s*heart|cora[çc][aã]o com os dedos/i, 'garca'], [/tiny\s*din[oy]|mini\s*din[oy]/i, 'patrao'], [/capybara|capivara/i, 'touro'], [/s(l|h)ow\s*-?\s*mo(tion)?|c[âa]mera\s*lenta|snail|caracol|lesma/i, 'diva']];
-function eventoPorNome(nome) { for (const [re, ev] of EVENTO_DO_PRESENTE) if (re.test(nome || '')) return ev; return null; }
+const eventoPorNome = (nome) => eventoForaJogo(nome); // mapa único em presentes-mapa.js (IMG_EVENTO também vem de lá)
 const TURMA_MAX = 10;
 function pedidoEvento(n, it) {
   const recentes = (sessao.eventosFalas[it.evento] || []).join(' | ') || 'nenhuma';
@@ -1373,7 +1383,7 @@ async function processa() {
     if (it.historia) { sessao.historiasContadas.push(resposta.slice(0, 140)); if (sessao.historiasContadas.length > 6) sessao.historiasContadas.shift(); }
     if (it.tipo === 'presente') { sessao.presentes.push(semNomes(resposta)); if (sessao.presentes.length > 10) sessao.presentes.shift(); }
     console.log('Fala enviada:', '[' + (it.evento ? 'cena ' + it.evento : it.tipo === 'presente' ? 'presente ' + (it.valor || 0) : it.vip ? 'comentário 👑' : it.tipo) + ']', it.nome, '|', resposta.slice(0, 60), '| voz:', qual, '| telas abertas:', io.engine.clientsCount);
-    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : '', presenteImg: it.tipo === 'presente' ? (it.giftImg || 'img/coracao.png') : null, resposta, audio, tipo: it.tipo, evento: it.evento || null, gift: it.tipo === 'presente' ? (it.gift || '') : undefined, moedas: it.tipo === 'presente' ? (it.moedas || 1) : undefined, jornaisJa: !!it.jornaisJa, prioridade: !!it.evento || it.tipo === 'operador' || it.tipo === 'destaque', resposta2, audio2, audio3, resposta3, audio4, turma: it.evento === 'bairro' ? sessao.turma : undefined , ...extra });
+    io.emit('fala', { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: it.acao || null, vip: !!it.vip, danca: !!it.danca, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : '', presenteImg: it.tipo === 'presente' ? (it.giftImg || IMG_EVENTO[it.evento] || imgDoPresente(it.gift)) : null, resposta, audio, tipo: it.tipo, evento: it.evento || null, gift: it.tipo === 'presente' ? (it.gift || '') : undefined, moedas: it.tipo === 'presente' ? (it.moedas || 1) : undefined, jornaisJa: !!it.jornaisJa, prioridade: !!it.evento || it.tipo === 'operador' || it.tipo === 'destaque', resposta2, audio2, audio3, resposta3, audio4, turma: it.evento === 'bairro' ? sessao.turma : undefined , ...extra });
   } catch (e) { console.log('Erro na fala:', e.message); }
   sessao.ocupado = false;
   processa();
@@ -1517,10 +1527,13 @@ async function conectar(usuario) {
     if (ehRosa(giftName) && !jogoAtivo()) { if (gImg && /^rose$/i.test(giftName.trim())) { BAL.imgRosa = '/foto?u=' + encodeURIComponent(gImg); } somaBaloes(qtd, nome); }
     const jaJogo = jogoAtivo(); // no modo jogo os jornais (ou cachorros) vão pra tela na hora; o agradecimento vem na vez dele
     if (jaJogo) {
-      const evJogo = tipoJogo(giftName, moedas || 1);
-      if (CENAS_JOGO.has(evJogo)) { CAFE_PENDENTE.set(limpaNome(nome) + '|' + evJogo, Date.now()); if (CAFE_PENDENTE.size > 300) CAFE_PENDENTE.clear(); }
-      io.emit('jogoPresente', { tipo: 'presente', nome: limpaNome(nome), foto: fotoGrande(d.user), gift: giftName, moedas: moedas || 1, qtd, evJogo });
-      agradeceNaHora({ evJogo, tipo: 'presente', nome, arroba: d.user?.displayId || d.user?.uniqueId || '', foto: foto(d.user), gift: giftName, moedas: moedas || 1, qtd, valor, giftImg: gImg ? '/foto?u=' + encodeURIComponent(gImg) : '' });
+      const evJogo = tipoJogo(giftName);
+      const item = { evJogo, tipo: 'presente', nome, arroba: d.user?.displayId || d.user?.uniqueId || '', foto: foto(d.user), gift: giftName, moedas: moedas || 1, qtd, valor, giftImg: gImg ? '/foto?u=' + encodeURIComponent(gImg) : '' };
+      // cena: guarda o item completo para agradecer no fim da cena, com o id
+      // que a tela devolve no 'jogoAgradece' (sem trocar remetente/presente)
+      const cenaId = CENAS_JOGO.has(evJogo) ? guardaCenaPendente(item) : null;
+      io.emit('jogoPresente', { tipo: 'presente', nome: limpaNome(nome), arroba: item.arroba, foto: fotoGrande(d.user), gift: giftName, giftImg: item.giftImg || IMG_CENA_JOGO[evJogo], moedas: moedas || 1, qtd, valor, evJogo, cenaId });
+      agradeceNaHora(item); // ajudante agradece na hora; cena espera o fim (agradeceNaHora segura)
       return;
     }
     enfileira({ tipo: 'presente', nome, arroba: d.user?.displayId || d.user?.uniqueId || '', foto: foto(d.user), texto: giftName + (qtd > 1 ? ' x' + qtd : ''), gift: giftName, moedas: moedas || 1, giftImg: gImg ? '/foto?u=' + encodeURIComponent(gImg) : (IMG_EVENTO[evento] || ''), valor, valioso: valor >= 99, qtd, tamanho: evento ? 'pequeno' : tamanho, top, evento, jornaisJa: jaJogo }, true);
@@ -1600,7 +1613,7 @@ io.on('connection', (s) => {
       s.emit('status', { texto: 'Modo teste (versão 06/12 15h25): clique uma vez na tela e depois nos botões', ok: true });
     } else if (teste) {
       clearInterval(testeTimer);
-      const tick = () => { const [n, t] = TESTE[testeK++ % TESTE.length]; enfileira(itemComentario(n, '', t)); if (testeK % 3 === 0) io.emit('seguiu', { nome: n, foto: '' }); if (testeK % 3 === 0) { const ev = [null, 'garca', 'patrao', 'touro'][(testeK / 3) % 4]; const gn = ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : ev === 'touro' ? 'Capybara' : 'Rose'; const jj = jogoAtivo(); if (jj) { io.emit('jogoPresente', { tipo: 'presente', nome: limpaNome(n), foto: '', gift: gn, moedas: 1, qtd: 1, evJogo: 'ajudante' }); agradeceNaHora({ evJogo: 'ajudante', tipo: 'presente', nome: n, foto: '', gift: gn, moedas: 1, qtd: 1, valor: 1 }); return; } enfileira({ tipo: 'presente', nome: n, foto: '', texto: gn, gift: gn, moedas: 1, qtd: 1, tamanho: 'pequeno', evento: jj ? null : ev, jornaisJa: jj }, true); } };
+      const tick = () => { const [n, t] = TESTE[testeK++ % TESTE.length]; enfileira(itemComentario(n, '', t)); if (testeK % 3 === 0) io.emit('seguiu', { nome: n, foto: '' }); if (testeK % 3 === 0) { const ev = [null, 'garca', 'patrao', 'touro'][(testeK / 3) % 4]; const gn = ev === 'garca' ? 'Finger Heart' : ev === 'patrao' ? 'Mini Dino' : ev === 'touro' ? 'Capybara' : 'Rose'; const jj = jogoAtivo(); if (jj) { const evJogo = tipoJogo(gn); const item = { evJogo, tipo: 'presente', nome: n, arroba: n, foto: '', gift: gn, moedas: 1, qtd: 1, valor: 1, giftImg: '' }; const cenaId = CENAS_JOGO.has(evJogo) ? guardaCenaPendente(item) : null; io.emit('jogoPresente', { tipo: 'presente', nome: limpaNome(n), arroba: n, foto: '', gift: gn, giftImg: IMG_CENA_JOGO[evJogo], moedas: 1, qtd: 1, valor: 1, evJogo, cenaId }); agradeceNaHora(item); return; } enfileira({ tipo: 'presente', nome: n, foto: '', texto: gn, gift: gn, moedas: 1, qtd: 1, tamanho: 'pequeno', evento: jj ? null : ev, jornaisJa: jj }, true); } };
       setTimeout(tick, 2000); testeTimer = setInterval(tick, 15000);
     } else if (usuario) conectar(usuario.replace(/^@/, '').trim());
   });
@@ -1608,10 +1621,13 @@ io.on('connection', (s) => {
   // ---------- modo jogo
   s.on('jogoEstado', (d) => { if (!d) return; const ant = sessao.jogo || {}; sessao.jogo = { caiu: ant.caiu, caes: Math.max(0, Number(d.caes) || 0), ajudantes: Math.max(0, Number(d.ajudantes) || 0), fase: d.fase === 'moto' ? 'moto' : 'jornal', nivel: Number(d.nivel) || 1, feitos: Number(d.feitos) || 0, meta: Number(d.meta) || 20, entregas: Number(d.entregas) || 0, metaE: Number(d.metaE) || 15, carregando: !!d.carregando, piloto: !!d.piloto, t: Date.now() }; io.emit('jogoPlacar', sessao.jogo); });
   s.on('jogoPiloto', (d) => io.emit('jogoPlacar', { ...(sessao.jogo || {}), piloto: !!(d && d.on), pilotoAte: (d && d.ate) || 0 }));
-  s.on('jogoAgradece', (d) => { // fim da cena do presente: agradece (ou reclama de) quem mandou
-    if (!d || !CENAS_JOGO.has(d.tipo) || !Array.isArray(d.nomes)) return;
-    for (const nome of d.nomes.slice(0, 8)) { const n = limpaNome(String(nome || '')), k = n + '|' + d.tipo; const t = CAFE_PENDENTE.get(k); if (!t || Date.now() - t > 10 * 60e3) continue; CAFE_PENDENTE.delete(k);
-      agradeceNaHora({ evJogo: d.tipo, depoisDoTurbo: true, tipo: 'presente', nome: n, foto: '', moedas: 1, qtd: 1 }); }
+  s.on('jogoAgradece', (d) => { // fim da cena do presente: agradece (ou reclama de) quem mandou, com nome/@/foto/presente certos
+    if (!d || !CENAS_JOGO.has(d.tipo)) return;
+    const itens = Array.isArray(d.itens) && d.itens.length ? d.itens : (Array.isArray(d.nomes) ? d.nomes.map(nome => ({ nome })) : []);
+    for (const it of itens.slice(0, 8)) {
+      const item = tiraCenaPendente(it && it.id, limpaNome(String((it && it.nome) || '')), d.tipo);
+      if (item) agradeceNaHora({ ...item, depoisDoTurbo: true });
+    }
   });
   s.on('jogoGrito', async (tipo, cb) => { cb = typeof cb === 'function' ? cb : () => { };
     const L = GRITOS_JOGO[tipo]; if (!L || Date.now() - (s.data.grito || 0) < 1500) return cb({});

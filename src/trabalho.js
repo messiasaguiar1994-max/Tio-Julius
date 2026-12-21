@@ -504,12 +504,16 @@ export function criaTrabalho(C) {
   // ---------------- presentes e chat
   // presente: o tio agradece (a fala dele começa) e logo depois os jornais voam pro caminhão / pras caixas
   function presente(f) {
-    if (!f || f.tipo !== 'presente') return;
+    if (!f || f.tipo !== 'presente' || f.evento || J.fim) return;
+    const q0 = Math.max(1, Number(f.qtd) || 1), m0 = Math.max(1, Number(f.moedas) || 1);
+    const tipo0 = f.evJogo || tipoDoPresente(f.gift, m0);
+    if (tipo0 !== 'ajudante') { // presente de cena é prioridade: corta a fala atual NA HORA e a cena entra (ou espera na fila dela)
+      if (C.interrompeFala) try { C.interrompeFala(); } catch { }
+      pres.presente(f, tipo0); return;
+    }
     setTimeout(() => {
       if (f.evento || J.fim) return;
-      const q = Math.max(1, Number(f.qtd) || 1), m = Math.max(1, Number(f.moedas) || 1);
-      const tipo = f.evJogo || tipoDoPresente(f.gift, m);
-      if (pres.presente(f, tipo)) return; // café, ventania, passarada, carrinho, empilhadeira: cada um com a sua cena
+      const q = q0, m = m0, tipo = tipo0;
       // rosa (e qualquer outro presente): um ajudante por diamante, com o nome e a foto de quem mandou
       const usado = ajud.chegam(f, m * q); if (usado <= 0) return; pres.soma(f.nome, f.foto, usado); acenaAjudante();
       const nAj = Math.ceil(usado / PACOTE);
@@ -525,8 +529,10 @@ export function criaTrabalho(C) {
     if (J.fase === 'moto' && moto && moto.M.ativo) return moto.camera(cp, cl);
     if (pres.camera(cp, cl)) return [cp, cl]; // câmera da cena do presente
     const cx = CAM_X + (tio.pos.x - CAM_X) * .75; // acompanha o tio de um lado pro outro da rua
-    cp.set(cx, tio.pos.y + 4.1, tio.pos.z + 6.4);
-    cl.set(cx - .3, 1.0, tio.pos.z - 3.0);
+    // zoom um pouco maior (~12% mais perto que os antigos +4.1/+6.4): o tio
+    // fica mais reconhecível sem cortar o personagem nem o balão (DOM)
+    cp.set(cx, tio.pos.y + 3.6, tio.pos.z + 5.6);
+    cl.set(cx - .3, 1.05, tio.pos.z - 2.6);
     return [cp, cl];
   }
   // dentro da área do jogo não passam pedestres (eles atravessariam o tio)
@@ -536,7 +542,7 @@ export function criaTrabalho(C) {
   montaCaminhao(); desenhaPilha(); placar();
   moto = null;
   const pres = criaPresentes({ nodePos, C, J, scene, tio, anim, pop, aviso, ruido, ctxSom, saida, somJogar, somPlim, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, restam, PACOTE, RUA, PILHA, PEGA, ENTREGA, BOCA, CAMINHAO, rotulos,
-    criaAve: C.criaAve, texturaJornal, grito: (t) => C.grito && C.grito(t), gritoForte: C.gritoForte, efeito: C.efeito, tiraJornais: (n) => { const t = Math.min(J.feitos, n); if (t > 0) { J.feitos -= t; desenhaCarga(); placar(); guarda(); } return t; }, AZ0, AZ1, AX1, montaCarrinho: (n) => ajud.montaCarrinho(n), turma: () => (C.turma && C.turma()), clonaPessoa: C.clonaPessoa, ossosBraco: C.ossosBraco, ikBraco: C.ikBraco, desenhaPilha });
+    criaAve: C.criaAve, mostraCena: C.cenaComecou, cenaAcabou: C.cenaAcabou, texturaJornal, grito: (t) => C.grito && C.grito(t), gritoForte: C.gritoForte, efeito: C.efeito, tiraJornais: (n) => { const t = Math.min(J.feitos, n); if (t > 0) { J.feitos -= t; desenhaCarga(); placar(); guarda(); } return t; }, AZ0, AZ1, AX1, montaCarrinho: (n) => ajud.montaCarrinho(n), turma: () => (C.turma && C.turma()), clonaPessoa: C.clonaPessoa, ossosBraco: C.ossosBraco, ikBraco: C.ikBraco, desenhaPilha });
   tio.pos.set((AX0 + AX1) / 2, .16, PEGA.z - 2); tio.yaw = 0; tio.yawAlvo = 0;
   setTimeout(() => aviso(`📰 DIA ${J.nivel}<small>carregar o caminhão do jornal</small>`, 4000), 1500);
   if (qs.get('piloto') === '1') setTimeout(() => piloto(true), 2500);

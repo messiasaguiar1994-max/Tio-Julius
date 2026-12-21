@@ -5,6 +5,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { criaTrabalho } from './trabalho.js';
+import { IMG_CENA_JOGO, tipoJogoPresente } from '../presentes-mapa.js';
 import { buildCity, buildCars, nodePos, N, P, STREET, ROAD_HALF, SIDEWALK_OUT, rnd, glowTex } from './cidade.js';
 
 // ---------------- configuração (URL > localStorage)
@@ -151,7 +152,7 @@ new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
   const p1 = tio.walker.pts[0]; tio.yaw = Math.atan2(p1.x - p0.x, p1.y - p0.y);
   pronto = true;
   if (CFG.jogo) try {
-    trabalho = criaTrabalho({ efeito: (n, v) => efeito(n, v), gritoForte: (t) => gritoJogo(t, true), criaAve: () => criaGarca(), turma: () => turmaKit, clonaPessoa, ossosBraco, ikBraco, grito: gritoJogo, scene, tio, trocar, nodePos, texturaJornal, criaCaminhao, batida, ctxSom, saida: () => saida(), relata, poeira, qs, anima });
+    trabalho = criaTrabalho({ efeito: (n, v) => efeito(n, v), gritoForte: (t) => gritoJogo(t, true), interrompeFala: () => interrompeFalaAtual(), cenaComecou: (f) => mostraBalaoCena(f), cenaAcabou: () => { seguraFilaAte = performance.now() + 5000; }, criaAve: () => criaGarca(), turma: () => turmaKit, clonaPessoa, ossosBraco, ikBraco, grito: gritoJogo, scene, tio, trocar, nodePos, texturaJornal, criaCaminhao, batida, ctxSom, saida: () => saida(), relata, poeira, qs, anima });
     window.__jogo = trabalho;
     // carros estacionados na rua do trabalho saem (o caminhão do jornal fica ali)
     for (const [i, X, Z] of parados) if (Math.abs(X - trabalho.RUA) < 6 && Z > trabalho.AZ0 - 10 && Z < trabalho.AZ1 + 14) cars.set(i, 999, 999, 0);
@@ -450,9 +451,9 @@ const camModos = ['atras', 'lado', 'frente', 'atras', 'alto', 'lado'];
 let camIdx = 0, camTroca = 0, camForce = null;
 const camPos = new THREE.Vector3(0, 5, 10), camLook = new THREE.Vector3();
 const _f = new THREE.Vector3(), _r = new THREE.Vector3(), _h = new THREE.Vector3(), _cp = new THREE.Vector3(), _cl = new THREE.Vector3();
-const CAMS = { // [frente, direita, altura] da câmera ; [frente, altura] do alvo
-  atras: [-4.2, -1.2, 2.4, 2, 1.6], lado: [1.2, -4.8, 1.7, 0, 1.4], frente: [3.6, -.9, 1.75, 0, 1.5],
-  alto: [-7, -6, 11, 3, 0], danca: [3.2, -2.2, 1.5, 0, 1.1] };
+const CAMS = { // [frente, direita, altura] da câmera ; [frente, altura] do alvo (zoom ~12% maior que o original; 'alto' é vista geral e não muda)
+  atras: [-3.7, -1.05, 2.15, 1.8, 1.55], lado: [1.05, -4.2, 1.55, 0, 1.4], frente: [3.15, -.8, 1.6, 0, 1.5],
+  alto: [-7, -6, 11, 3, 0], danca: [2.8, -1.95, 1.4, 0, 1.1] };
 // impede a câmera de entrar nos prédios: fica sempre no corredor da rua
 function naRua(v) {
   const lx = ((v.x - nodePos(0)) % P + P) % P, lz = ((v.z - nodePos(0)) % P + P) % P;
@@ -513,6 +514,50 @@ function posicionaBalao() {
 
 // fila de falas
 const fila = []; let tocando = false;
+// fala tocando agora + geração: presente de cena corta a fala atual na hora
+// (áudio e texto) e o fluxo antigo percebe pela geração e desiste sem
+// esconder o balão da cena nem mexer na fila
+let falaGen = 0, falaAtual = null, cancelaFala = null, vozSrc = null, balaoCenaSeq = 0, seguraFilaAte = 0;
+function encerraFala(f) { if (f && !f.__done) { f.__done = true; try { f.onDone && f.onDone(); } catch { } } }
+function interrompeFalaAtual() {
+  falaGen++;
+  const f = falaAtual; falaAtual = null;
+  if (cancelaFala) { const c = cancelaFala; cancelaFala = null; try { c(); } catch { } }
+  try { audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load(); } catch { }
+  if (vozSrc) { try { vozSrc.onended = null; vozSrc.stop(); } catch { } vozSrc = null; }
+  try { speechSynthesis.cancel(); } catch { }
+  tio.falando = false; aplaudindo = false; camForce = null; tocando = false;
+  encerraFala(f); // avisa o servidor (não fica pendente), uma vez só
+}
+// balãozinho da cena: quem mandou + imagem/nome do presente certo.
+// Corta a fala atual e some sozinho depois de alguns segundos (a cena segue);
+// o agradecimento no fim da cena reusa o balão com os mesmos dados.
+function mostraBalaoCena(f) {
+  interrompeFalaAtual();
+  const seq = ++balaoCenaSeq;
+  bFoto.src = f.foto || fotoInicial(f.nome);
+  bNome.textContent = '@' + (f.arroba || f.nome || '');
+  montaPresenteNoBalao(f);
+  bResp.textContent = '';
+  balao.classList.remove('vip', 'sai'); balao.style.display = 'block'; bw = 0;
+  void balao.offsetWidth; balao.classList.add('entra');
+  setTimeout(() => { if (seq === balaoCenaSeq && !falaAtual) { balao.classList.remove('entra'); balao.classList.add('sai'); setTimeout(() => { if (seq === balaoCenaSeq && !falaAtual) balao.style.display = 'none'; }, 350); } }, 7000);
+}
+function fotoInicial(nome) {
+  return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#f59e0b"/><text x="20" y="27" font-size="20" text-anchor="middle" fill="#fff" font-family="Arial">' + (nome || '?')[0].toUpperCase() + '</text></svg>');
+}
+// imagem + nome do presente no balão; se a imagem do TikTok falhar, cai para
+// a figura DAQUELA cena (Tiny Dino -> dino), nunca para o coração genérico
+function montaPresenteNoBalao(f) {
+  bPerg.textContent = '';
+  const reserva = IMG_CENA_JOGO[f.evJogo] || IMG_CENA_JOGO[tipoJogoPresente(f.gift)] || IMG_CENA_JOGO.ajudante;
+  const im = document.createElement('img'); im.className = 'presente-img'; im.alt = f.gift || '';
+  im.onerror = () => { im.onerror = null; if (im.src.indexOf(reserva) < 0) im.src = reserva; else im.style.display = 'none'; };
+  im.src = f.presenteImg || f.giftImg || reserva; bPerg.appendChild(im);
+  if (f.gift) { const n = document.createElement('span'); n.className = 'presente-nome'; n.textContent = f.gift; bPerg.appendChild(n); }
+  if ((f.qtd || 1) > 1) { const q = document.createElement('span'); q.className = 'presente-qtd'; q.textContent = f.qtd + 'x'; bPerg.appendChild(q); }
+  bPerg.style.display = 'block';
+}
 const audioEl = new Audio(); let actx = null;
 audioEl.crossOrigin = 'anonymous';
 // amplificador da voz: ?volume=2 (padrão) — 1 = normal, 3 = bem alto
@@ -534,6 +579,13 @@ function ganhoNormal(buf) {
   return (buf.__g = Math.min(4, Math.pow(10, (NIVEL_ALVO - rms) / 20)));
 }
 let amplificado = false, volume = null; const _buf = new Uint8Array(512);
+let compVozNo = null;
+function compVoz() { // mesmo compressor da voz normal: segura os picos sem estourar
+  if (compVozNo && compVozNo.context === actx) return compVozNo;
+  const comp = actx.createDynamicsCompressor();
+  comp.threshold.value = -16; comp.knee.value = 6; comp.ratio.value = 5; comp.attack.value = .003; comp.release.value = .2;
+  comp.connect(saida()); return (compVozNo = comp);
+}
 async function amplifica() {
   if (amplificado) return;
   try {
@@ -544,9 +596,7 @@ async function amplifica() {
     const src = actx.createMediaElementSource(audioEl);
     volume = actx.createAnalyser(); volume.fftSize = 512; src.connect(volume); // pra boca acompanhar a voz
     const g = actx.createGain(); g.gain.value = GANHO;
-    const comp = actx.createDynamicsCompressor(); // segura os picos para não estourar
-    comp.threshold.value = -16; comp.knee.value = 6; comp.ratio.value = 5; comp.attack.value = .003; comp.release.value = .2;
-    src.connect(g); g.connect(comp); comp.connect(saida());
+    src.connect(g); g.connect(compVoz());
   } catch (e) { relata('amplificador falhou: ' + e.message); }
 }
 // efeitos sonoros curtos (garça chegando, peido) — tocados pelo Web Audio, com o mesmo volume da voz
@@ -583,15 +633,20 @@ function batida() { // pancada seca (tio batendo dentro do caminhão)
     const go = actx.createGain(); go.gain.setValueAtTime(1.1, t0); go.gain.exponentialRampToValueAtTime(.001, t0 + .35); o.connect(go); go.connect(saida()); o.start(t0); o.stop(t0 + .4);
   } catch { }
 }
-function tocaAudio(url) { // toca um áudio do servidor (ex.: o grito) sem mexer no balão
-  if (!url || !somDaFala) return;
+function tocaAudio(url, forte) { // toca um áudio do servidor (ex.: o grito) sem mexer no balão
+  if (!url || (!forte && !somDaFala)) return; // forte = grito de cena: só a tela com voz chama, sempre toca
   (async () => {
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
       if (actx.state !== 'running') { try { await Promise.race([actx.resume(), new Promise(r => setTimeout(r, 300))]); } catch { } }
       if (actx.state === 'running') {
         const ab = await actx.decodeAudioData(await (await fetch(url)).arrayBuffer());
-        const src = actx.createBufferSource(); src.buffer = ab; const g = actx.createGain(); g.gain.value = ganhoNormal(ab) * 1.15; src.connect(g); g.connect(saida()); src.start(); return;
+        const src = actx.createBufferSource(); src.buffer = ab; const g = actx.createGain();
+        // forte: normaliza o nível e empurra bem acima do som da cena, pelo
+        // mesmo compressor/limitador da voz (não estoura) — era isso que
+        // faltava na ventania: a voz saía crua, volume 1, atrás do vento
+        g.gain.value = ganhoNormal(ab) * (forte ? 1.9 : 1.15);
+        src.connect(g); g.connect(forte ? compVoz() : saida()); src.start(); if (forte) window.__gritando = performance.now() + Math.max(1500, ab.duration * 1000 + 300); return;
       }
     } catch { }
     try { const a = new Audio(url); a.volume = 1; a.play().catch(() => { }); } catch { }
@@ -599,9 +654,12 @@ function tocaAudio(url) { // toca um áudio do servidor (ex.: o grito) sem mexer
 }
 function relata(t) { console.warn(t); try { window.__sock && window.__sock.emit('log', t); } catch { } }
 async function falarAudio(texto, audioUrl) {
+  const gen = falaGen; // se uma cena interromper, esta fala desiste na hora
   let dur = Math.max(2.5, texto.length / 14);
   let fim;
   const done = new Promise(res => fim = res);
+  let cancela; const foiCancelada = new Promise(r => cancela = r);
+  cancelaFala = () => { fim(); cancela(); }; // interrompeFalaAtual() resolve esta espera já
   let tocou = false;
   const mudo = !somDaFala; // tela sem voz: só mostra o texto (evita eco com a tela do OBS)
   if (mudo) audioUrl = null;
@@ -624,7 +682,8 @@ async function falarAudio(texto, audioUrl) {
         const buf = await (await fetch(audioUrl)).arrayBuffer();
         const ab = await actx.decodeAudioData(buf);
         const src = actx.createBufferSource(); src.buffer = ab; const g2 = actx.createGain(); g2.gain.value = GANHO; src.connect(g2); g2.connect(saida());
-        src.onended = () => fim(); src.start(); tocou = true; dur = ab.duration;
+        vozSrc = src; // pra cena poder cortar também este caminho
+        src.onended = () => { if (vozSrc === src) vozSrc = null; fim(); }; src.start(); tocou = true; dur = ab.duration;
         relata('áudio tocado pelo 2º jeito (Web Audio), estado: ' + actx.state);
       } catch (e) { relata('áudio 2 falhou: ' + (e && (e.name + ' ' + e.message))); }
     }
@@ -637,13 +696,13 @@ async function falarAudio(texto, audioUrl) {
   }
   // texto aparecendo junto com a fala
   const t0 = performance.now();
-  let ultimo = -1; const tick = () => { const k = Math.min(1, (performance.now() - t0) / (dur * 1000 * .92)); const nn = Math.ceil(texto.length * k); if (nn !== ultimo) { ultimo = nn; bResp.textContent = texto.slice(0, nn); bw = 0; } if (k < 1 && tio.falando) requestAnimationFrame(tick); };
+  let ultimo = -1; const tick = () => { if (gen !== falaGen) return; const k = Math.min(1, (performance.now() - t0) / (dur * 1000 * .92)); const nn = Math.ceil(texto.length * k); if (nn !== ultimo) { ultimo = nn; bResp.textContent = texto.slice(0, nn); bw = 0; } if (k < 1 && tio.falando) requestAnimationFrame(tick); };
   tick();
   const limite = new Promise(r => setTimeout(r, (dur + 6) * 1000));
   if (!tocou) setTimeout(() => fim(), dur * 1000);
   const minimo = new Promise(r => setTimeout(r, Math.max(2500, texto.length / 15 * 1000)));
-  await Promise.race([Promise.all([done, minimo]), limite]);
-  bResp.textContent = texto;
+  await Promise.race([Promise.all([done, minimo]), limite, foiCancelada]); // interrupção da cena não espera o tempo mínimo
+  if (gen === falaGen) bResp.textContent = texto; // interrompida: não escreve por cima do balão da cena
 }
 const falasVistas = new Set(); // a mesma fala nunca toca duas vezes nesta tela
 export function receberFala(f) { if (f.id) { if (falasVistas.has(f.id)) return; falasVistas.add(f.id); if (falasVistas.size > 300) falasVistas.clear(); }
@@ -651,6 +710,9 @@ export function receberFala(f) { if (f.id) { if (falasVistas.has(f.id)) return; 
   // e se for grande (5 moedas ou mais, ou com evento), na frente também dos comentários — no máximo a fala que já está tocando vem antes
   // cena fura a fila de tudo (no máximo termina a fala que já está tocando); o resto segue a ordem que o servidor mandou
   // (3 presentes, comentário de quem mandou presente, comentário normal)
+  // agradecimento/reclamação de cena: na frente de TUDO que estava esperando
+  // (falas velhas da fila não atropelam), mantendo a ordem entre cenas
+  if (f.prioridadeCena) { const i = fila.findIndex(x => !x.prioridadeCena); if (i >= 0) fila.splice(i, 0, f); else fila.push(f); tocarProxima(); return; }
   if (f.urgente) { const i = fila.findIndex(x => !x.urgente && !x.evento); if (i >= 0) fila.splice(i, 0, f); else fila.push(f); tocarProxima(); return; }
   if (f.evento || f.prioridade) {
     const i = fila.findIndex(x => !x.evento);
@@ -663,17 +725,17 @@ setInterval(() => { if (tocando && performance.now() - tocandoDesde > 150000) { 
 async function tocarProxima() {
   if (tocando || !fila.length) return;
   if (CFG.jogo && window.__cenaAtual) { clearTimeout(tocarProxima.t); tocarProxima.t = setTimeout(tocarProxima, 400); return; } // cena rolando: o tio não responde ninguém até ela acabar
+  if (CFG.jogo && performance.now() < seguraFilaAte && !(fila[0] && fila[0].prioridadeCena)) { clearTimeout(tocarProxima.t); tocarProxima.t = setTimeout(tocarProxima, 300); return; } // cena acabou: espera o agradecimento dela chegar antes das falas velhas
   tocando = true; tocandoDesde = performance.now();
+  const meu = ++falaGen, cancelada = () => meu !== falaGen; // cena nova corta esta fala
   if (faltamBaloes() && !(fila[0] && fila[0].evento === 'voo')) await esperaBaloes(); // o chat vê os balões subindo antes da próxima mensagem
-  const f = fila.shift();
-  bFoto.src = f.foto || 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#f59e0b"/><text x="20" y="27" font-size="20" text-anchor="middle" fill="#fff" font-family="Arial">' + (f.nome || '?')[0].toUpperCase() + '</text></svg>');
-  bNome.textContent = f.nome ? '@' + f.nome : '';
-  if (f.presenteImg) { // presente: só a figura do presente (e "3x" se veio mais de um)
-    bPerg.textContent = ''; const im = document.createElement('img'); im.className = 'presente-img'; im.src = f.presenteImg; im.alt = '';
-    im.onerror = () => { im.src = 'img/coracao.png'; }; bPerg.appendChild(im);
-    if ((f.qtd || 1) > 1) { const q = document.createElement('span'); q.className = 'presente-qtd'; q.textContent = f.qtd + 'x'; bPerg.appendChild(q); }
-    bPerg.style.display = 'block';
-  } else {
+  if (cancelada()) return; // interrompida antes de começar: a fila segue quando a cena deixar
+  const f = fila.shift(); falaAtual = f; balaoCenaSeq++; // o balão agora é desta fala
+  if (f.prioridadeCena) seguraFilaAte = 0;
+  bFoto.src = f.foto || fotoInicial(f.nome);
+  bNome.textContent = (f.arroba || f.nome) ? '@' + (f.arroba || f.nome) : '';
+  if (f.presenteImg || f.tipo === 'presente') montaPresenteNoBalao(f); // figura + nome do presente (e "3x" se veio mais de um)
+  else {
     bPerg.textContent = f.pergunta || (f.tipo === 'chegada' ? 'chegou na live 👋' : '');
     bPerg.style.display = bPerg.textContent ? 'block' : 'none';
   }
@@ -692,6 +754,7 @@ async function tocarProxima() {
     if (f.evento === 'garca') { balao.style.display = 'none'; const L = f.garcaLugares || [], n = Math.max(1, Math.min(3, L.length || f.qtd || 1)); for (let i = 0; i < n; i++) await eventoGarca(i, L[i]); acao('bravo'); balao.style.display = 'block'; bw = 0; await espera(.3); }
     else if (f.evento === 'patrao') { tio.musicaCena = 'patrao'; await eventoPatraoChega(); await efeito('patrao'); } // o patrão desce brigando e rindo; depois o tio responde
   } catch (e) { relata('evento falhou: ' + e.message); }
+  if (cancelada()) return;
   if (f.evento === 'diva') {
     try { await eventoDiva(f); } catch (e) { relata('diva falhou: ' + e.message); fimDiva(); }
   } else
@@ -702,6 +765,7 @@ async function tocarProxima() {
     try { await eventoTouro(f); } catch (e) { relata('touro falhou: ' + e.message); fimTouro(); }
   } else
   await falarAudio(f.resposta, f.audio);
+  if (cancelada()) return; // cena cortou esta fala: não esconde o balão dela nem avança esta resposta
   if (f.evento === 'patrao' && tio.caminhao) {
     try {
       await eventoPatraoEntra(f);
@@ -711,15 +775,18 @@ async function tocarProxima() {
     } catch (e) { relata('caminhão falhou: ' + e.message); }
     tiraOlhoRoxo(); saiEvento(); tio.musicaCena = null;
   }
+  if (cancelada()) return;
   const emRajada = f.rapida && fila[0] && fila[0].rapida; // respostas rápidas: uma atrás da outra, sem pausa
   await new Promise(r => setTimeout(r, f.rapida ? 250 : 1400));
+  if (cancelada()) return;
   if (comBalao && !emRajada) {
     balao.classList.remove('entra'); balao.classList.add('sai');
     await new Promise(r => setTimeout(r, f.rapida ? 200 : 350));
+    if (cancelada()) return;
     balao.style.display = 'none';
   }
   tio.falando = false; aplaudindo = false; camForce = null; camTroca = performance.now() + 4000;
-  if (f.onDone) f.onDone();
+  encerraFala(f); if (falaAtual === f) falaAtual = null;
   tocando = false;
   setTimeout(tocarProxima, emRajada ? 60 : f.rapida ? 200 : 500);
 }
@@ -2547,5 +2614,5 @@ let gritoAte = 0;
 function gritoJogo(tipo, forte) { // forte: fala da cena de presente (não espera o intervalo nem a fala do chat)
   if (!temVoz || !window.__sock || (!forte && (tio.falando || performance.now() < gritoAte))) return;
   gritoAte = performance.now() + 4000;
-  window.__sock.emit('jogoGrito', tipo, (r) => { if (r && r.url && (forte || !tio.falando)) { const a = new Audio(r.url); a.volume = 1; window.__gritando = performance.now() + 2500; a.onplaying = () => { window.__gritando = performance.now() + Math.max(1500, (a.duration || 2) * 1000 + 300); }; a.play().catch(() => { }); } });
+  window.__sock.emit('jogoGrito', tipo, (r) => { if (r && r.url && (forte || !tio.falando)) { window.__gritando = performance.now() + 2500; tocaAudio(r.url, forte); } }); // forte: pelo ganho/compressor da voz, acima do som da cena
 }
