@@ -292,8 +292,8 @@ export function criaTrabalho(C) {
 
   // ---------------- fim do dia: o caminhão vai embora e chega outro
   const chaoY = (x) => Math.abs(x - RUA) < 3.65 ? .02 : .16;
-  function fimDoDia() {
-    J.fim = true; guarda();
+  // festa do caminhão cheio: o tio vai pro meio da calçada (longe dos postes), câmera parada, turma dança, top 3, fala de agradecimento
+  function comecaFesta(teste) {
     window.__festaAte = performance.now() + 12500; // o chat espera: só a fala do caminhão cheio
     const spot = new THREE.Vector3(RUA + 6.4, .16, pres.zLivre ? pres.zLivre(tio.pos.z) : tio.pos.z); spot.y = chaoY(spot.x);
     J.festaCam = { cp: new THREE.Vector3(spot.x - 5.6, spot.y + 2.15, spot.z + .3), cl: new THREE.Vector3(spot.x, spot.y + 1.35, spot.z) };
@@ -305,7 +305,7 @@ export function criaTrabalho(C) {
     }, 600);
     C.anima((dt) => { // anda até o meio da calçada e só então começa a festa
       if (foiPraFesta) return false;
-      if (J.estado !== 'comemora') return true;
+      if (J.estado !== 'comemora' && !teste) return true;
       const dx = spot.x - tio.pos.x, dz = spot.z - tio.pos.z, d = Math.hypot(dx, dz);
       if (d > .15 && J.t < 3) { const s2 = Math.min(d, 3.2 * dt); tio.pos.x += dx / d * s2; tio.pos.z += dz / d * s2; tio.pos.y = chaoY(tio.pos.x); tio.yaw = Math.atan2(dx, dz); anim('correndo', .2); return true; }
       foiPraFesta = true; tio.yaw = Math.atan2(J.festaCam.cp.x - tio.pos.x, J.festaCam.cp.z - tio.pos.z); anim('comemorando', .2, 1);
@@ -314,6 +314,12 @@ export function criaTrabalho(C) {
       try { window.__sock && window.__sock.emit('jogoFesta', { nomes: top }); } catch { }
       return false;
     });
+    if (teste) { J.estado = 'comemora'; J.t = 0; setTimeout(() => { J.festaCam = null; window.__festaAte = 0; if (J.estado === 'comemora') J.estado = 'livre'; }, 12500); }
+  }
+  function fimDoDia() {
+    J.fim = true; guarda();
+    comecaFesta();
+
     // fecha as portas e o caminhão sai
     let t = 0; const portas = caminhao.userData.portas, z0 = caminhao.position.z;
     C.anima((dt) => {
@@ -593,7 +599,7 @@ export function criaTrabalho(C) {
   setTimeout(() => aviso(`📰 DIA ${J.nivel}<small>carregar o caminhão do jornal</small>`, 4000), 1500);
   if (qs.get('piloto') === '1') setTimeout(() => piloto(true), 2500);
   const api = { depoisRender: (r) => { if (moto) moto.pip(r); }, mover, camera, presente, torcida, controleRemoto, piloto, naArea, ruaLivre, estado: J, RUA, AZ0, AZ1, AX0, AX1,
-    irPara, moto: () => moto, festa: () => pres.festa(), agradecimentoFim: (id) => pres.agradecimentoFim(id), aguardandoAgradecimento: () => pres.aguardandoAgradecimento(), tchau: () => { J.tchauAte = performance.now() + 3600; }, pausa: (t) => comecaPausa(t), ajudantes: () => ajud.quantos(), ajudDbg: () => ajud.dbg(),
+    irPara, moto: () => moto, festa: () => comecaFesta(true), agradecimentoFim: (id) => pres.agradecimentoFim(id), aguardandoAgradecimento: () => pres.aguardandoAgradecimento(), tchau: () => { J.tchauAte = performance.now() + 3600; }, pausa: (t) => comecaPausa(t), ajudantes: () => ajud.quantos(), ajudDbg: () => ajud.dbg(),
     tropecar: () => tropecar('teste'), ajuda: (n) => presente({ tipo: 'presente', nome: 'teste', valor: n, gift: 'Rose' }), atrapalha: () => presente({ tipo: 'presente', nome: 'teste', gift: 'GG' }), zera: () => { J.nivel = 1; J.feitos = 0; J.meta = metaDo(1); guarda(); desenhaCarga(); desenhaPilha(); placar(); } };
   return api;
 }
