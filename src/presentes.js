@@ -33,6 +33,8 @@ export function criaPresentes(P) {
 
   // ---------- quem mais ajudou hoje (Top 3 da festa)
   J.top = J.top || {};
+  // diamantes de cada pessoa (é isso que aparece no ranking); os jornais só desempatam
+  function diamantes(nome, foto, d) { if (!nome || !(d > 0)) return; const t = J.top[nome] || (J.top[nome] = { foto: '', n: 0, d: 0 }); t.d = (t.d || 0) + d; if (foto) t.foto = foto; }
   function soma(nome, foto, jornais) { if (!nome || !(jornais > 0)) return; const t = J.top[nome] || (J.top[nome] = { foto: '', n: 0 }); t.n += jornais; if (foto) t.foto = foto; }
 
   // ---------- sons
@@ -692,8 +694,8 @@ export function criaPresentes(P) {
   // medalha (🥇🥈🥉) numa plaquinha 3D
   const medalhaTex = {};
   function medalha(i) {
-    if (!medalhaTex[i]) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.font = '100px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(['🥇', '🥈', '🥉'][i], 64, 70); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; medalhaTex[i] = t; }
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: medalhaTex[i], transparent: true, depthWrite: false })); sp.scale.set(.42, .42, 1); sp.renderOrder = 4; return sp;
+    if (!medalhaTex[i]) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.font = '100px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; if (i < 3) g.fillText(['🥇', '🥈', '🥉'][i], 64, 70); else { g.font = '900 74px Arial Black, Arial'; g.lineWidth = 12; g.strokeStyle = '#000'; g.strokeText((i + 1) + 'º', 64, 70); g.fillStyle = '#fde68a'; g.fillText((i + 1) + 'º', 64, 70); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; medalhaTex[i] = t; }
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: medalhaTex[i], transparent: true, depthWrite: false })); sp.scale.set(.3, .3, 1); sp.renderOrder = 5; return sp;
   }
   function turmaDanca(dur = 8, top = []) {
     const kits = P.turma(); if (!kits || !kits.length) return;
@@ -702,7 +704,7 @@ export function criaPresentes(P) {
     const camP = J.festaCam ? J.festaCam.cp : (window.__cam && window.__cam.position); const fw = camP ? _a.set(tio.pos.x - camP.x, 0, tio.pos.z - camP.z) : _a.set(0, 0, -1);
     if (fw.lengthSq() < .01) fw.set(0, 0, -1); fw.normalize(); const rt = _b.set(-fw.z, 0, fw.x);
     const fx = fw.x, fz = fw.z, rx = rt.x, rz = rt.z;
-    [[-.85, -1.0], [.85, -1.0], [.15, 1.4], [-1.9, .4], [1.9, .4], [-1.1, 2.2]].forEach(([la, fr], i) => {
+    [[0, 1.5], [-.78, 1.5], [.78, 1.5], [-1.56, 1.5], [1.56, 1.5], [2.5, -.4]].forEach(([la, fr], i) => {
       const pe = P.clonaPessoa(kits[i % kits.length]); const g = new THREE.Group(); g.add(pe.inner); scene.add(g);
       const x = Math.max(RUA + 4.2, Math.min(RUA + 8.8, tio.pos.x + rx * la + fx * fr)), z = tio.pos.z + rz * la + fz * fr;
       g.position.set(x, chaoY(x), z); g.rotation.y = Math.atan2(tio.pos.x - x, tio.pos.z - z) + (Math.random() - .5);
@@ -718,17 +720,17 @@ export function criaPresentes(P) {
     let t = 0;
     tudo.push({ update(dt) {
       t += dt;
-      for (const p of gente) { p.pe.mixer.update(dt); if (p.sp) { const h = 2.0 + p.sp.scale.y / 2; p.sp.position.set(p.g.position.x, p.g.position.y + h, p.g.position.z); const lx = -(p.sp.scale.x / 2 + .17); p.md.position.set(p.g.position.x + rx * lx, p.g.position.y + h - .1, p.g.position.z + rz * lx); } } // medalha do lado do nome
+      for (const p of gente) { p.pe.mixer.update(dt); if (p.sp) { const h = 2.0 + p.sp.scale.y / 2; p.sp.position.set(p.g.position.x, p.g.position.y + h, p.g.position.z); const lx = p.sp.scale.x / 2 - .08; p.md.position.set(p.g.position.x + rx * lx - fx * .05, p.g.position.y + h + p.sp.scale.y / 2 - .12, p.g.position.z + rz * lx - fz * .05); } } // medalha: selinho no canto da própria plaquinha
       if (t > dur) { for (const p of gente) { scene.remove(p.g); if (p.sp) { P.rotulos.solta(p.nome, p.sp); scene.remove(p.md); p.md.material.dispose(); } } return false; }
       return true; } });
   }
   function top3() {
     const el = document.getElementById('top3'); if (!el) return;
-    const lista = Object.entries(J.top || {}).sort((a, b) => b[1].n - a[1].n).slice(0, 3);
-    const medalha = ['🥇', '🥈', '🥉'];
+    const lista = Object.entries(J.top || {}).sort((a, b) => ((b[1].d || 0) - (a[1].d || 0) || b[1].n - a[1].n)).slice(0, 5);
+    const medalha = ['🥇', '🥈', '🥉', '4º', '5º'];
     const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    el.innerHTML = '<div class="tt">🎉 CAMINHÃO CHEIO! · 🏆 TOP 3</div>' + (lista.length ? lista.map(([nome, d], i) =>
-      `<div class="lin"><span class="md">${medalha[i]}</span>${d.foto ? `<img src="${/^https?:/.test(d.foto) ? 'foto?u=' + encodeURIComponent(d.foto) : esc(d.foto)}" onerror="this.style.visibility='hidden'">` : '<span class="sf">🙂</span>'}<span class="nm">${esc(nome.slice(0, 18))}</span><span class="qt">${d.n} 📰</span></div>`).join('')
+    el.innerHTML = '<div class="tt">🎉 CAMINHÃO CHEIO! · 🏆 TOP 5</div>' + (lista.length ? lista.map(([nome, d], i) =>
+      `<div class="lin"><span class="md">${medalha[i]}</span>${d.foto ? `<img src="${/^https?:/.test(d.foto) ? 'foto?u=' + encodeURIComponent(d.foto) : esc(d.foto)}" onerror="this.style.visibility='hidden'">` : '<span class="sf">🙂</span>'}<span class="nm">${esc(nome.slice(0, 18))}</span><span class="qt">${d.d || 0} 💎</span></div>`).join('')
       : '<div class="lin"><span class="nm">O Tio carregou tudo sozinho hoje!</span></div>');
     el.classList.add('mostra'); document.body.classList.add('na-festa'); clearTimeout(top3.t); top3.t = setTimeout(() => { el.classList.remove('mostra'); document.body.classList.remove('na-festa'); }, 9000);
   }
@@ -742,7 +744,7 @@ export function criaPresentes(P) {
     }
     return melhor;
   }
-  function festa() { const top = Object.entries(J.top || {}).sort((a, b) => b[1].n - a[1].n).slice(0, 3); fogos(8); turmaDanca(8.5, top); top3(); }
+  function festa() { const top = Object.entries(J.top || {}).sort((a, b) => ((b[1].d || 0) - (a[1].d || 0) || b[1].n - a[1].n)).slice(0, 5); fogos(8); turmaDanca(8.5, top); top3(); }
 
   // caminhão já cheio (n<=0): sem cena de verdade, mas o agradecimento sai
   // NA HORA mesmo assim — entra uma cena mínima na fila (mostra o balão de
@@ -783,6 +785,6 @@ export function criaPresentes(P) {
   });
 
   return { presente, pacoteEntregue, festa, soma, fimCafe, controlaTio, moverTio, camera, temCena: () => !!cena,
-    zLivre, agradecimentoFim, aguardandoAgradecimento: () => !!esperandoAgradecimento,
+    zLivre, diamantes, agradecimentoFim, aguardandoAgradecimento: () => !!esperandoAgradecimento,
     limpa() { J.cafe = null; J.top = {}; fila.length = 0; if (esperandoAgradecimento) { clearTimeout(esperandoAgradecimento.timer); esperandoAgradecimento = null; } if (cena) acabou(); } };
 }
