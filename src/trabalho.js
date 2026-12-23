@@ -420,7 +420,21 @@ export function criaTrabalho(C) {
   }
   // alguém mandou ajudante: o tio para um pouquinho e acena (no máx. 1 vez a cada 12 s)
   let ultimoAceno = 0;
-  function acenaAjudante() { const a = performance.now(); if (a - ultimoAceno < 6e3) return; ultimoAceno = a; J.acenaPendente = a + 15e3; }
+  // reação do tio quando chega ajudante: sorteada a cada vez (imprevisível), nunca a mesma duas vezes seguidas
+  const REACOES = [
+    { tipo: 'folga', peso: 3 },
+    { tipo: 'danca', clips: ['danca1', 'robo', 'maraschino', 'danca2'], dur: [2.8, 3.6], peso: 2 },
+    { tipo: 'rebola', clips: ['salsa', 'salsa2', 'cancan', 'silly'], dur: [2.6, 3.4], peso: 2 },
+    { tipo: 'pulo', clips: ['saltando'], dur: [2.6, 2.7], peso: 1.5 },
+    { tipo: 'comemora', clips: ['comemorando'], dur: [2.8, 2.9], peso: 1.2 },
+  ];
+  let ultimaReacao = '';
+  function acenaAjudante() {
+    const a = performance.now(); if (a - ultimoAceno < 6e3) return; ultimoAceno = a; J.acenaPendente = a + 15e3;
+    const ops = REACOES.filter(r => r.tipo !== ultimaReacao && (!r.clips || r.clips.some(c => tio.acts[c])));
+    let t = Math.random() * ops.reduce((s, r) => s + r.peso, 0), r = ops[0]; for (const o of ops) { t -= o.peso; if (t <= 0) { r = o; break; } }
+    J.reacaoAjud = r; ultimaReacao = r.tipo;
+  }
 
   // ---------------- movimento do tio (chamado em cada quadro quando ele está livre)
   function mover(dt) {
@@ -451,11 +465,14 @@ export function criaTrabalho(C) {
     // pausas (só no piloto, sem cena, sem pacote na mão)
     if (J.pausa && J.pausa.tipo === 'folga' && J.pausa.patT && agora - J.pausa.patT > 1150 && !J.pausa.junto) { if (J.pausa.juntos && J.pausa.h) { J.pausa.junto = agora; J.pausa.ate = agora + 4000; J.pausa.h.comTio = true; } else J.pausa.ate = 0; } // deu o tapinha: volta a trabalhar (ou vai junto de mãos dadas)
     if (J.pausa && J.pausa.junto && (agora - J.pausa.junto > 3600 || !J.pausa.h || (J.pausa.h.estado !== 'entra' && J.pausa.h.estado !== 'tapinha'))) { if (J.pausa.h) { J.pausa.h.comTio = false; J.pausa.h.maoTio = null; } J.pausa.ate = 0; }
-    if (J.pausa && (manual || (!J.piloto && J.pausa.tipo !== 'folga') || turbo || agora > J.pausa.ate)) { if (J.pausa.banco) scene.remove(J.pausa.banco); J.pausa = null; J.tchauAte = 0; J.proxPausa = agora + 30e3 + Math.random() * 45e3; }
+    if (J.pausa && (manual || (!J.piloto && J.pausa.tipo !== 'folga' && J.pausa.tipo !== 'ajudante') || turbo || agora > J.pausa.ate)) { if (J.pausa.banco) scene.remove(J.pausa.banco); J.pausa = null; J.tchauAte = 0; J.proxPausa = agora + 30e3 + Math.random() * 45e3; }
     const podePausar = J.piloto && !manual && !turbo && J.estado === 'livre' && !J.carregando && !J.fim && agora - ultimoManual > 1500;
     const podeDancar = !manual && !turbo && J.estado === 'livre' && !J.carregando && !J.fim && agora - ultimoManual > 2000;
     if (!J.pausa && podeDancar && J.acenaPendente) { // chegou ajudante: o tio dá uma dancinha de alegria (enquanto agradece)
-      if (agora < J.acenaPendente) { // chegou ajudante: o tio aproveita a folga (senta no pacote, espera ele chegar, tapinha nas costas)
+      const rr = J.reacaoAjud; J.reacaoAjud = null;
+      if (agora < J.acenaPendente && rr && rr.tipo !== 'folga') { // dança / rebola / pula / comemora, virado pra câmera
+        const cl = rr.clips.filter(c => tio.acts[c]); J.pausa = { tipo: 'ajudante', clip: cl[Math.floor(Math.random() * cl.length)], ate: agora + (rr.dur[0] + Math.random() * (rr.dur[1] - rr.dur[0])) * 1000, yaw: (Math.random() - .5) * .6 };
+      } else if (agora < J.acenaPendente) { // chegou ajudante: o tio aproveita a folga (senta no pacote, espera ele chegar, tapinha nas costas)
         const banco = new THREE.Group(); for (let i = 0; i < 2; i++) { const m = new THREE.Mesh(geoPac, matPac); m.scale.set(1.1, .85, 1.1); m.position.y = .11 + i * .222; m.rotation.y = i * .25; banco.add(m); }
         banco.position.set(tio.pos.x, tio.pos.y, tio.pos.z); banco.rotation.y = tio.yaw; scene.add(banco); // dois pacotes de jornal viram banquinho
         J.pausa = { tipo: 'folga', clip: tio.acts.sentado_conversando ? 'sentado_conversando' : 'parado', ate: agora + 4200, yaw: 0, banco, t0: agora, juntos: Math.random() < .4 }; // às vezes vão de mãos dadas
@@ -538,7 +555,7 @@ export function criaTrabalho(C) {
   }
 
   // ---------------- ajudantes (cada rosa traz um)
-  const ajud = criaAjudantes({ tio: () => tio, folga: () => !!(J.pausa && J.pausa.tipo === 'folga'), rotaPeixe: () => moto && moto.rotaAjudante, seguraCutelo: (...a) => moto && moto.seguraCutelo && moto.seguraCutelo(...a), somTac: () => moto && moto.somTac && moto.somTac(), rotulos, scene, turma: () => (C.turma && C.turma()), clonaPessoa: C.clonaPessoa, ossosBraco: C.ossosBraco, ikBraco: C.ikBraco, passo: () => tio.passo || 1.5, J, RUA, PILHA, ENTREGA, CAMINHAO, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, somJogar, restam, PACOTE });
+  const ajud = criaAjudantes({ tio: () => tio, folga: () => !!(J.pausa && J.pausa.tipo === 'folga'), vaiTerFolga: () => !!((J.reacaoAjud && J.reacaoAjud.tipo === 'folga') || (J.pausa && J.pausa.tipo === 'folga')), rotaPeixe: () => moto && moto.rotaAjudante, seguraCutelo: (...a) => moto && moto.seguraCutelo && moto.seguraCutelo(...a), somTac: () => moto && moto.somTac && moto.somTac(), rotulos, scene, turma: () => (C.turma && C.turma()), clonaPessoa: C.clonaPessoa, ossosBraco: C.ossosBraco, ikBraco: C.ikBraco, passo: () => tio.passo || 1.5, J, RUA, PILHA, ENTREGA, CAMINHAO, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, somJogar, restam, PACOTE });
   // ---------------- todo quadro (depois do esqueleto andar): pacote na mão, voos, caminhão
   const ossos = {};
   tio.obj.traverse(o => { if (o.isBone && /LeftHand$/.test(o.name)) ossos.e = o; if (o.isBone && /RightHand$/.test(o.name)) ossos.d = o; });

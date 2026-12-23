@@ -76,7 +76,7 @@ export function criaAjudantes(A) {
     // a câmera mostra a chegada dele por uns 2 s (no máx. 1 a cada 6 s, pra não ficar pulando quando chovem rosas)
     if (h.nasceu - ultimoFoco > 6000) { h.foco = true; ultimoFoco = h.nasceu; }
     // o primeiro ajudante chega perto do tio pra ganhar o tapinha nas costas
-    if (h.foco && !item.carrinho && A.tio && R.fase === 'jornal') { const t = A.tio(); const a = Math.random() * Math.PI * 2;
+    if (h.foco && !item.carrinho && A.tio && R.fase === 'jornal' && (!A.vaiTerFolga || A.vaiTerFolga())) { // só vai até o tio quando ele vai sentar e dar o tapinha const t = A.tio(); const a = Math.random() * Math.PI * 2;
       h.pos.set(Math.max(RUA + 4.8, Math.min(RUA + 8.6, t.pos.x + Math.sin(a) * 3.6)), 0, Math.max(CAMINHAO.z + 6, Math.min(PILHA.z + 8, t.pos.z + Math.cos(a) * 3.6)));
       h.estado = 'vaiTio'; }
     if (item.carrinho) { // já chega com o carrinho cheio, direto pro caminhão
