@@ -75,6 +75,10 @@ export function criaAjudantes(A) {
     };
     // a câmera mostra a chegada dele por uns 2 s (no máx. 1 a cada 6 s, pra não ficar pulando quando chovem rosas)
     if (h.nasceu - ultimoFoco > 6000) { h.foco = true; ultimoFoco = h.nasceu; }
+    // o primeiro ajudante chega perto do tio pra ganhar o tapinha nas costas
+    if (h.foco && !item.carrinho && A.tio && R.fase === 'jornal') { const t = A.tio(); const a = Math.random() * Math.PI * 2;
+      h.pos.set(Math.max(RUA + 4.8, Math.min(RUA + 8.6, t.pos.x + Math.sin(a) * 3.6)), 0, Math.max(CAMINHAO.z + 6, Math.min(PILHA.z + 8, t.pos.z + Math.cos(a) * 3.6)));
+      h.estado = 'vaiTio'; }
     if (item.carrinho) { // já chega com o carrinho cheio, direto pro caminhão
       const c = montaCarrinho(item.pac); c.position.set(0, 0, .95); g.add(c); h.carrinho = c; h.estado = 'leva'; h.v = 2.0;
       if (R.fase === 'jornal') h.pos.set(RUA + 6.6 + Math.random() * .8, 0, PILHA.z + 2.5);
@@ -127,7 +131,9 @@ export function criaAjudantes(A) {
     const muitos = fila.length + lista.length > 3; // chovendo rosa: tudo mais rápido pra fila andar
     h.dAct.timeScale = muitos ? 1.5 : 1; h.durDanca = muitos ? .8 + Math.random() * .4 : 2.2 + Math.random() * 1.2; h.estado = 'danca';
   }
-  function foco() { const a = performance.now(); return lista.find(h => (h.foco && a - h.nasceu < 2300 && h.estado === 'entra') || (h.focoSai && h.estado === 'tchau')) || null; }
+  function tapinha() { return lista.find(h => h.estado === 'tapinha') || null; }
+  function vindo() { return lista.find(h => h.estado === 'vaiTio') || null; }
+  function foco() { const a = performance.now(); return lista.find(h => (h.foco && a - h.nasceu < 2300 && h.estado === 'entra') || (h.foco && (h.estado === 'vaiTio' || h.estado === 'tapinha')) || (h.focoSai && h.estado === 'tchau')) || null; }
   function update(dt) {
     if (J.fase !== faseDosAjudantes) { if (lista.length || fila.length || voos.length) limpa(); faseDosAjudantes = J.fase; }
     const agora = performance.now();
@@ -137,7 +143,14 @@ export function criaAjudantes(A) {
     for (let i = lista.length - 1; i >= 0; i--) {
       const h = lista[i], R = h.R; h.t += dt;
       let segura = false, faca = null;
-      if (h.estado === 'entra') {
+      if (h.estado === 'vaiTio') { // vai até o tio (ele está sentado na folga)
+        const t = A.tio(); const dx = h.pos.x - t.pos.x, dz = h.pos.z - t.pos.z, d = Math.hypot(dx, dz) || 1;
+        const v0 = h.v; h.v = 2.3; const chegou = anda(h, _b.set(t.pos.x + dx / d * .95, 0, t.pos.z + dz / d * .95), dt); h.v = v0;
+        if (chegou || h.t > 6) { h.estado = chegou ? 'tapinha' : 'entra'; h.t = 0; }
+      } else if (h.estado === 'tapinha') { // recebe o tapinha nas costas, virado pra câmera
+        const c = window.__cam; if (c) vira(h, Math.atan2(c.position.x - h.pos.x, c.position.z - h.pos.z), dt); h.andar.timeScale = 0;
+        if (h.t > 1.2 || !(A.folga && A.folga())) { h.estado = 'entra'; h.t = 0; }
+      } else if (h.estado === 'entra') {
         if (anda(h, h.pega, dt)) { h.estado = 'pega'; h.t = 0; }
       } else if (h.estado === 'pega') {
         vira(h, R.yawPega, dt);
@@ -261,5 +274,5 @@ export function criaAjudantes(A) {
     for (const v of voos) { (v.R.tira || ((o) => scene.remove(o)))(v.o); v.R.libera(v.n); }
     lista.length = 0; fila.length = 0; voos.length = 0;
   }
-  return { foco, montaCarrinho, update, chegam, chegaCarrinho, limpa, quantos: () => lista.length + fila.length, dbg: () => ({ fila: fila.length, l: lista.map(h => [h.estado, +h.pos.x.toFixed(1), +h.pos.z.toFixed(1)]) }) };
+  return { foco, tapinha, vindo, montaCarrinho, update, chegam, chegaCarrinho, limpa, quantos: () => lista.length + fila.length, dbg: () => ({ fila: fila.length, l: lista.map(h => [h.estado, +h.pos.x.toFixed(1), +h.pos.z.toFixed(1)]) }) };
 }

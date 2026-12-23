@@ -449,15 +449,27 @@ export function criaTrabalho(C) {
     if (J.piloto && agora > J.piloto) piloto(false);
     const manual = tecla.w || tecla.a || tecla.s || tecla.d || remoto.w || remoto.a || remoto.s || remoto.d;
     // pausas (só no piloto, sem cena, sem pacote na mão)
-    if (J.pausa && (manual || (!J.piloto && J.pausa.tipo !== 'ajudante') || turbo || agora > J.pausa.ate)) { J.pausa = null; J.tchauAte = 0; J.proxPausa = agora + 30e3 + Math.random() * 45e3; }
+    if (J.pausa && J.pausa.tipo === 'folga' && J.pausa.patT && agora - J.pausa.patT > 1150) J.pausa.ate = 0; // deu o tapinha: volta a trabalhar
+    if (J.pausa && (manual || (!J.piloto && J.pausa.tipo !== 'folga') || turbo || agora > J.pausa.ate)) { if (J.pausa.banco) scene.remove(J.pausa.banco); J.pausa = null; J.tchauAte = 0; J.proxPausa = agora + 30e3 + Math.random() * 45e3; }
     const podePausar = J.piloto && !manual && !turbo && J.estado === 'livre' && !J.carregando && !J.fim && agora - ultimoManual > 1500;
     const podeDancar = !manual && !turbo && J.estado === 'livre' && !J.carregando && !J.fim && agora - ultimoManual > 2000;
     if (!J.pausa && podeDancar && J.acenaPendente) { // chegou ajudante: o tio dá uma dancinha de alegria (enquanto agradece)
-      const dz = ['danca1', 'salsa', 'salsa2', 'cancan', 'silly', 'maraschino', 'robo'].filter(c => tio.acts[c]);
-      if (agora < J.acenaPendente && dz.length) J.pausa = { tipo: 'ajudante', clip: dz[Math.floor(Math.random() * dz.length)], ate: agora + 2800 + Math.random() * 900, yaw: (Math.random() - .5) * .6 };
+      if (agora < J.acenaPendente) { // chegou ajudante: o tio aproveita a folga (senta no pacote, espera ele chegar, tapinha nas costas)
+        const banco = new THREE.Group(); for (let i = 0; i < 2; i++) { const m = new THREE.Mesh(geoPac, matPac); m.scale.set(1.1, .85, 1.1); m.position.y = .11 + i * .222; m.rotation.y = i * .25; banco.add(m); }
+        banco.position.set(tio.pos.x, tio.pos.y, tio.pos.z); banco.rotation.y = tio.yaw; scene.add(banco); // dois pacotes de jornal viram banquinho
+        J.pausa = { tipo: 'folga', clip: tio.acts.sentado_conversando ? 'sentado_conversando' : 'parado', ate: agora + 4200, yaw: 0, banco, t0: agora };
+      }
       J.acenaPendente = 0;
     }
     if (!J.pausa && podePausar && agora > J.proxPausa && restam() > 0) comecaPausa();
+    if (J.pausa && J.pausa.tipo === 'folga') { // de olho no ajudante; quando ele chega, levanta e dá o tapinha
+      const tp = ajud.tapinha && ajud.tapinha(), vem = tp || (ajud.vindo && ajud.vindo());
+      if (vem && !J.pausa.patT) J.pausa.ate = Math.max(J.pausa.ate, Math.min(J.pausa.t0 + 7000, agora + 400)); // espera o ajudante chegar (no máx. 7 s)
+      if (tp || J.pausa.patT) { if (!J.pausa.patT) J.pausa.patT = agora; anim('parado', .15, 1); if (J.pausa.banco) { scene.remove(J.pausa.banco); J.pausa.banco = null; } }
+      else anim(J.pausa.clip, .35, 1);
+      if (vem) { const yc = Math.atan2(vem.pos.x - tio.pos.x, vem.pos.z - tio.pos.z); tio.yawAlvo = yc; let d = yc - tio.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); tio.yaw += d * Math.min(1, dt * (J.pausa.banco ? 2 : 6)); }
+      return;
+    }
     if (J.pausa) { // virado pra câmera, fazendo a pausa
       anim(J.pausa.clip, .35, 1);
       const cam = window.__cam, yc = cam ? Math.atan2(cam.position.x - tio.pos.x, cam.position.z - tio.pos.z) + J.pausa.yaw * .5 : J.pausa.yaw; tio.yawAlvo = yc;
@@ -518,7 +530,7 @@ export function criaTrabalho(C) {
   }
 
   // ---------------- ajudantes (cada rosa traz um)
-  const ajud = criaAjudantes({ rotaPeixe: () => moto && moto.rotaAjudante, seguraCutelo: (...a) => moto && moto.seguraCutelo && moto.seguraCutelo(...a), somTac: () => moto && moto.somTac && moto.somTac(), rotulos, scene, turma: () => (C.turma && C.turma()), clonaPessoa: C.clonaPessoa, ossosBraco: C.ossosBraco, ikBraco: C.ikBraco, passo: () => tio.passo || 1.5, J, RUA, PILHA, ENTREGA, CAMINHAO, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, somJogar, restam, PACOTE });
+  const ajud = criaAjudantes({ tio: () => tio, folga: () => !!(J.pausa && J.pausa.tipo === 'folga'), rotaPeixe: () => moto && moto.rotaAjudante, seguraCutelo: (...a) => moto && moto.seguraCutelo && moto.seguraCutelo(...a), somTac: () => moto && moto.somTac && moto.somTac(), rotulos, scene, turma: () => (C.turma && C.turma()), clonaPessoa: C.clonaPessoa, ossosBraco: C.ossosBraco, ikBraco: C.ikBraco, passo: () => tio.passo || 1.5, J, RUA, PILHA, ENTREGA, CAMINHAO, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, somJogar, restam, PACOTE });
   // ---------------- todo quadro (depois do esqueleto andar): pacote na mão, voos, caminhão
   const ossos = {};
   tio.obj.traverse(o => { if (o.isBone && /LeftHand$/.test(o.name)) ossos.e = o; if (o.isBone && /RightHand$/.test(o.name)) ossos.d = o; });
@@ -533,6 +545,12 @@ export function criaTrabalho(C) {
       _w.copy(_wo).addScaledVector(_wf, .3 + Math.sin(a / 110) * .13).add(_wo.set(Math.sin(tio.yaw) * .12, .45, Math.cos(tio.yaw) * .12));
       C.ikBraco([osT.RightArm, osT.RightForeArm, osT.RightHand], _w, _wf);
     }
+    if (J.pausa && J.pausa.banco && osT.Hips) { osT.Hips.getWorldPosition(_w); J.pausa.banco.position.x += (_w.x - J.pausa.banco.position.x) * .3; J.pausa.banco.position.z += (_w.z - J.pausa.banco.position.z) * .3; J.pausa.banco.rotation.y = tio.yaw; }
+    // tapinha nas costas do ajudante
+    if (J.pausa && J.pausa.tipo === 'folga' && J.pausa.patT && osT.RightArm && C.ikBraco) { const tp = ajud.tapinha && ajud.tapinha();
+      if (tp) { if (tp.osCab) tp.osCab.getWorldPosition(_w); else _w.copy(tp.pos).setY(tp.pos.y + tp.alt);
+        const pt = (performance.now() - J.pausa.patT) / 1000; _w.y -= .32 * tp.alt / 1.75 - Math.abs(Math.sin(pt * 11)) * .09; // ombro/costas, batendo
+        _wf.set(-Math.cos(tio.yaw), 0, Math.sin(tio.yaw)); C.ikBraco([osT.RightArm, osT.RightForeArm, osT.RightHand], _w, _wf); } }
     // o tio vira a cabeça pra câmera enquanto trabalha (o público vê o rosto dele)
     if (J.fase === 'jornal' && osT.Head && window.__cam && !pres.temCena() && tio.estado === 'andar') {
       const c = window.__cam.position; let a = Math.atan2(c.x - tio.pos.x, c.z - tio.pos.z) - tio.yaw; a = Math.atan2(Math.sin(a), Math.cos(a));
@@ -604,6 +622,9 @@ export function criaTrabalho(C) {
     }
     if (J.festaCam) { cp.copy(J.festaCam.cp); cl.copy(J.festaCam.cl); return [cp, cl]; } // caminhão cheio: câmera parada mostrando o tio e a turma
     const fh = !J.fim && ajud.foco && ajud.foco();
+    if (fh && (fh.estado === 'vaiTio' || fh.estado === 'tapinha')) { // os dois no quadro: câmera de lado, pelo lado da rua
+      const mx = (fh.pos.x + tio.pos.x) / 2, mz = (fh.pos.z + tio.pos.z) / 2; let px = -(fh.pos.z - tio.pos.z), pz = fh.pos.x - tio.pos.x; const pl = Math.hypot(px, pz) || 1; px /= pl; pz /= pl; if (px > 0) { px = -px; pz = -pz; }
+      cp.set(Math.max(RUA - 3, mx + px * 4.3), 1.85, mz + pz * 4.3); cl.set(mx, 1.15, mz); return [cp, cl]; }
     if (fh) { const fx = Math.sin(fh.yaw), fz2 = Math.cos(fh.yaw); cp.set(fh.pos.x + fx * 3.6, fh.pos.y + 1.75, fh.pos.z + fz2 * 3.6); cl.set(fh.pos.x, fh.pos.y + 1.7, fh.pos.z); return [cp, cl]; } // quem mandou rosa se vê chegando
     // câmera SEMPRE NA FRENTE do tio (na diagonal, do lado da rua): o público vê o rosto dele quase o tempo todo.
     // Quando ele vira pra voltar, a câmera dá a volta devagar pelo lado da rua (nunca entra nos prédios nem no caminhão).
