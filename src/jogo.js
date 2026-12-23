@@ -155,7 +155,7 @@ new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
     trabalho = criaTrabalho({ efeito: (n, v) => efeito(n, v), gritoForte: (t) => gritoJogo(t, true), interrompeFala: () => interrompeFalaAtual(), cenaComecou: (f) => mostraBalaoCena(f), cenaAcabou: () => { seguraFilaAte = performance.now() + 15000; }, agradecimentoFim: (id) => { if (trabalho && trabalho.agradecimentoFim) trabalho.agradecimentoFim(id); }, criaAve: () => criaGarca(), turma: () => turmaKit, clonaPessoa, ossosBraco, ikBraco, grito: gritoJogo, scene, tio, trocar, nodePos, texturaJornal, criaCaminhao, batida, ctxSom, saida: () => saida(), relata, poeira, qs, anima });
     window.__jogo = trabalho;
     // carros estacionados na rua do trabalho saem (o caminhão do jornal fica ali)
-    for (const [i, X, Z] of parados) if (Math.abs(X - trabalho.RUA) < 6 && Z > trabalho.AZ0 - 10 && Z < trabalho.AZ1 + 14) cars.set(i, 999, 999, 0);
+    for (const [i, X, Z] of parados) if (Math.abs(X - trabalho.RUA) < 7 && Z > trabalho.AZ0 - 14 && Z < trabalho.AZ1 + 26) cars.set(i, 999, 999, 0);
   } catch (e) { relata('modo jogo falhou: ' + e.message); }
   { const [cp, cl] = alvoCamera('frente'); camPos.copy(cp); camLook.copy(cl); }
   document.getElementById('carregando').style.display = 'none';
@@ -506,7 +506,8 @@ function posicionaBalao() {
     const hx = x; x = Math.max(bw / 2 + 8, Math.min(SW - bw / 2 - 6, hx + bw * .34));
     cauda = Math.round(Math.max(bw * .1, Math.min(bw * .9, hx - (x - bw / 2))));
   }
-  if (cenaTouro || tio.balaoCanto) { x = bw / 2 + 6; y = bh + SH * .095; } // cena do touro: balão no canto de cima à esquerda (não tampa a pessoa montada)
+  if (CFG.jogo) { const u = SW / 100; x = bw / 2 + u * 2.5; y = bh + u * 24.5; cauda = null; } // modo jogo: balão fixo no canto de cima à esquerda (não tampa quem mandou ajudante nem o tchau)
+  else if (cenaTouro || tio.balaoCanto) { x = bw / 2 + 6; y = bh + SH * .095; } // cena do touro: balão no canto de cima à esquerda (não tampa a pessoa montada)
   x = Math.round(x - bw / 2); y = Math.round(y - bh);
   if (x !== bx || y !== by) { bx = x; by = y; balao.style.transform = `translate(${x}px, ${y}px)`; }
   if (cauda !== null && cauda !== posicionaBalao.c) { posicionaBalao.c = cauda; balao.style.setProperty('--cauda', cauda + 'px'); }
@@ -733,7 +734,7 @@ async function tocarProxima() {
   if (CFG.jogo && window.__festaAte > performance.now()) { // caminhão cheio: só a fala da comemoração; o chat espera a festa acabar
     const kf = fila.findIndex(x => x.festa); if (kf < 0) { clearTimeout(tocarProxima.t); tocarProxima.t = setTimeout(tocarProxima, 400); return; }
     if (kf > 0) fila.unshift(fila.splice(kf, 1)[0]);
-  } else if (CFG.jogo && window.__cenaAtual) { clearTimeout(tocarProxima.t); tocarProxima.t = setTimeout(tocarProxima, 400); return; } // cena rolando: o tio não responde ninguém até ela acabar
+  } else if (CFG.jogo && (window.__cenaAtual || window.__cenaEsperando)) { clearTimeout(tocarProxima.t); tocarProxima.t = setTimeout(tocarProxima, 400); return; } // cena rolando: o tio não responde ninguém até ela acabar
   // regra dos 3 + 1: depois de 3 agradecimentos seguidos, um comentário que estiver esperando passa na frente
   if (CFG.jogo && seguidasPres >= 3 && fila.length > 1 && fila[0].tipo === 'presente' && !fila[0].prioridadeCena && !fila[0].festa) {
     const kc = fila.findIndex(x => x.tipo !== 'presente' && !x.festa); if (kc > 0) fila.unshift(fila.splice(kc, 1)[0]);

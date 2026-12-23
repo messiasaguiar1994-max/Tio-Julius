@@ -98,6 +98,13 @@ export function criaPresentes(P) {
     if (!esperandoAgradecimento.ids.size) liberaAgradecimento();
   }
   function proxima() {
+    // a cena tem prioridade na fila, mas NUNCA entra no meio de uma fala: espera a resposta/agradecimento terminar
+    if (fila.length && tio.falando) {
+      if (proxima.esperando) return;
+      proxima.esperando = performance.now(); window.__cenaEsperando = true; // nenhuma fala nova começa enquanto a cena espera
+      const tick = () => { if (!tio.falando || performance.now() - proxima.esperando > 25000) { proxima.esperando = 0; window.__cenaEsperando = false; if (!cena && !esperandoAgradecimento) proxima(); } else setTimeout(tick, 200); };
+      setTimeout(tick, 200); return;
+    }
     cena = fila.shift() || null;
     tio.cenaLivre = !!(cena && cena.prendeTio); // sem carro passando no meio da cena
     if (!cena) { musica(null); return; }

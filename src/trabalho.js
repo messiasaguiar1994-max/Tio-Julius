@@ -567,8 +567,7 @@ export function criaTrabalho(C) {
     const q0 = Math.max(1, Number(f.qtd) || 1), m0 = Math.max(1, Number(f.moedas) || 1);
     const tipo0 = f.evJogo || tipoDoPresente(f.gift, m0);
     try { pres.diamantes(f.nome, f.foto, m0 * q0); } catch { } // ranking do dia: diamantes de cada um (inclusive ventania e passarada)
-    if (tipo0 !== 'ajudante') { // cena engraçada passa por cima de tudo: corta a fala atual e entra (uma cena espera a outra na fila)
-      if (C.interrompeFala) try { C.interrompeFala(); } catch { }
+    if (tipo0 !== 'ajudante') { // cena: fura a fila de todo mundo, mas espera a fala atual terminar (não corta no meio)
       pres.presente(f, tipo0); return;
     }
     setTimeout(() => {
@@ -625,7 +624,7 @@ export function criaTrabalho(C) {
     return [cp, cl];
   }
   // dentro da área do jogo não passam pedestres (eles atravessariam o tio)
-  const ruaLivre = (x, z) => J.fase === 'jornal' && Math.abs(x - RUA) < 5 && z > AZ0 - 14 && z < AZ1 + 14;
+  const ruaLivre = (x, z) => J.fase === 'jornal' && Math.abs(x - RUA) < 6 && z > AZ0 - 16 && z < AZ1 + 26;
   const naArea = (x, z) => J.fase === 'jornal' && x > RUA - 10.5 && x < RUA + 10.5 && z > AZ0 - 8 && z < AZ1 + 4;
 
   // ---------------- começa
