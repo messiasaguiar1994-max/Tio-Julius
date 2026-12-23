@@ -2421,6 +2421,7 @@ function loop() {
         const p = m.w.pts.shift(); m.x = p.x; m.z = p.y;
       }
       if ((tio.caminhao || tio.cenaLivre) && Math.hypot(m.x - tio.pos.x, m.z - tio.pos.z) < 50) { cars.set(PARK + k, 999, 999, 0); continue; } // cena do patrão: rua livre
+      if (trabalho && trabalho.ruaLivre && trabalho.ruaLivre(m.x, m.z)) { cars.set(PARK + k, 999, 999, 0); continue; } // no trecho do jogo não passa carro (a câmera fica na beira da rua)
       cars.set(PARK + k, m.x, m.z, m.yaw - Math.PI / 2);
     }
     cars.commit();

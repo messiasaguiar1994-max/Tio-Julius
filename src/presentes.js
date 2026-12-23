@@ -206,7 +206,12 @@ export function criaPresentes(P) {
     const braco = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .7, 8), verde); braco.rotation.z = Math.PI / 2; braco.position.set(-.3, 3.7, 0); g.add(braco);
     const lamp = new THREE.Mesh(new THREE.ConeGeometry(.22, .3, 12, 1, true), mat(0x111111, .5, .3, { side: THREE.DoubleSide })); lamp.position.set(-.62, 3.55, 0); g.add(lamp);
     const lb = new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff1b8 })); lb.position.set(-.62, 3.45, 0); g.add(lb);
-    g.position.set(POSTE.x, .16, POSTE.z); scene.add(g); }
+    g.position.set(POSTE.x, .16, POSTE.z); scene.add(g);
+    // fora da ventania, o poste some quando fica entre a câmera e o tio (não tampa o rosto dele)
+    P.C.anima(() => { const c = window.__cam; if (!c) return; if (cena && cena.tipo === 'vento') { g.visible = true; return; }
+      const ax = c.position.x, az = c.position.z, bx = tio.pos.x - ax, bz = tio.pos.z - az, L2 = bx * bx + bz * bz || 1;
+      const t = Math.max(0, Math.min(1, ((POSTE.x - ax) * bx + (POSTE.z - az) * bz) / L2)), d = Math.hypot(ax + bx * t - POSTE.x, az + bz * t - POSTE.z);
+      g.visible = !(d < .7 && t > .05 && t < .97); }); }
   const folhaG = new THREE.PlaneGeometry(.34, .42);
   let folhaM = null;
   function folhasVoando(origem, n, forca = 1, dur = 5) {

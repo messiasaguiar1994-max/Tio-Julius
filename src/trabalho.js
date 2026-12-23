@@ -393,7 +393,7 @@ export function criaTrabalho(C) {
     }
     J.t += dt;
     if (pres.controlaTio()) { pres.moverTio(dt); return; } // uma cena de presente está mandando no tio
-    if (J.tchauAte > performance.now() && !J.carregando && J.estado === 'livre') { anim('parado', .2); tio.yawAlvo = 0; return; } // dando tchau: para e vira pra câmera
+    if (J.tchauAte > performance.now() && !J.carregando && J.estado === 'livre') { anim('parado', .2); const cm = window.__cam; const yc = cm ? Math.atan2(cm.position.x - tio.pos.x, cm.position.z - tio.pos.z) : 0; tio.yawAlvo = yc; let d = yc - tio.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); tio.yaw += d * Math.min(1, dt * 6); return; } // dando tchau: para e vira pra câmera
     if (J.cafe && J.cafe.fase === 'bebe') { // tomando o café: parado, de frente pra câmera
       anim(J.carregando ? 'carregando_caixa' : 'parado', .2); tio.yawAlvo = 0; let d = -tio.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); tio.yaw += d * Math.min(1, dt * 10); return; }
     const turbo = !!(J.cafe && J.cafe.fase === 'turbo');
@@ -413,8 +413,9 @@ export function criaTrabalho(C) {
     }
     if (!J.pausa && podePausar && agora > J.proxPausa && restam() > 0) comecaPausa();
     if (J.pausa) { // virado pra câmera, fazendo a pausa
-      anim(J.pausa.clip, .35, 1); tio.yawAlvo = J.pausa.yaw;
-      let d = J.pausa.yaw - tio.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); tio.yaw += d * Math.min(1, dt * 6);
+      anim(J.pausa.clip, .35, 1);
+      const cam = window.__cam, yc = cam ? Math.atan2(cam.position.x - tio.pos.x, cam.position.z - tio.pos.z) + J.pausa.yaw * .5 : J.pausa.yaw; tio.yawAlvo = yc;
+      let d = yc - tio.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); tio.yaw += d * Math.min(1, dt * 6);
       return;
     }
     if (turbo || (J.piloto && !manual && agora - ultimoManual > 1500)) { // piloto automático (e o turbo do café): busca, leva e joga
@@ -481,6 +482,13 @@ export function criaTrabalho(C) {
       _w.copy(_wo).addScaledVector(_wf, .3 + Math.sin(a / 110) * .13).add(_wo.set(Math.sin(tio.yaw) * .12, .45, Math.cos(tio.yaw) * .12));
       C.ikBraco([osT.RightArm, osT.RightForeArm, osT.RightHand], _w, _wf);
     }
+    // o tio vira a cabeça pra câmera enquanto trabalha (o público vê o rosto dele)
+    if (J.fase === 'jornal' && osT.Head && window.__cam && !pres.temCena() && tio.estado === 'andar') {
+      const c = window.__cam.position; let a = Math.atan2(c.x - tio.pos.x, c.z - tio.pos.z) - tio.yaw; a = Math.atan2(Math.sin(a), Math.cos(a));
+      const alvo = Math.abs(a) < 2.3 ? Math.max(-.85, Math.min(.85, a)) : 0;
+      cabecaYaw += (alvo - cabecaYaw) * Math.min(1, dt * 4);
+      osT.Head.rotation.y += cabecaYaw * .65; if (osT.Neck) osT.Neck.rotation.y += cabecaYaw * .35;
+    }
     // numa cena (garça, patrão, touro...) ou num movimento do painel: larga o pacote no chão
     if (J.carregando && tio.estado !== 'andar') soltar();
     if (caminhao) caminhao.visible = !tio.caminhao; // a cena do patrão traz o caminhão dela
@@ -525,17 +533,24 @@ export function criaTrabalho(C) {
   }
 
   // ---------------- câmera do jogo: alta, de frente pra rua (a banca no fundo, o caminhão perto)
+  let camAng = Math.atan2(-.4, .92), camLadoZ = 1, camT = performance.now(), cabecaYaw = 0;
   function camera(cp, cl) {
     if (J.fase === 'moto' && moto && moto.M.ativo) return moto.camera(cp, cl);
     if (pres.camera(cp, cl)) return [cp, cl]; // câmera da cena do presente
-    const cx = CAM_X + (tio.pos.x - CAM_X) * .75; // acompanha o tio de um lado pro outro da rua
-    // zoom um pouco maior (~12% mais perto que os antigos +4.1/+6.4): o tio
-    // fica mais reconhecível sem cortar o personagem nem o balão (DOM)
-    cp.set(cx, tio.pos.y + 3.6, tio.pos.z + 5.6);
-    cl.set(cx - .3, 1.05, tio.pos.z - 2.6);
+    // câmera SEMPRE NA FRENTE do tio (na diagonal, do lado da rua): o público vê o rosto dele quase o tempo todo.
+    // Quando ele vira pra voltar, a câmera dá a volta devagar pelo lado da rua (nunca entra nos prédios nem no caminhão).
+    const agora = performance.now(), dt = Math.min(.1, (agora - camT) / 1000); camT = agora;
+    const fz = Math.cos(tio.yaw); if (!J.pausa && Math.abs(fz) > .4) camLadoZ = Math.sign(fz);
+    let alvo = Math.atan2(-.4, .92 * camLadoZ); // na frente dele, um pouco pro lado da rua
+    if (tio.pos.z < BOCA.z + 3.6) alvo = -Math.PI / 2; // no caminhão: de lado, pra a carroceria não tampar
+    let d = alvo - camAng; d = Math.atan2(Math.sin(d), Math.cos(d)); camAng += d * Math.min(1, dt * 2.8);
+    const D = 5.4, ox = Math.sin(camAng) * D, oz = Math.cos(camAng) * D;
+    cp.set(Math.max(RUA - 3.2, tio.pos.x + ox), tio.pos.y + 2.3, tio.pos.z + oz);
+    cl.set(tio.pos.x - ox * .08, tio.pos.y + 1.25, tio.pos.z - oz * .08);
     return [cp, cl];
   }
   // dentro da área do jogo não passam pedestres (eles atravessariam o tio)
+  const ruaLivre = (x, z) => J.fase === 'jornal' && Math.abs(x - RUA) < 5 && z > AZ0 - 14 && z < AZ1 + 14;
   const naArea = (x, z) => J.fase === 'jornal' && x > RUA - 10.5 && x < RUA + 10.5 && z > AZ0 - 8 && z < AZ1 + 4;
 
   // ---------------- começa
@@ -546,7 +561,7 @@ export function criaTrabalho(C) {
   tio.pos.set((AX0 + AX1) / 2, .16, PEGA.z - 2); tio.yaw = 0; tio.yawAlvo = 0;
   setTimeout(() => aviso(`📰 DIA ${J.nivel}<small>carregar o caminhão do jornal</small>`, 4000), 1500);
   if (qs.get('piloto') === '1') setTimeout(() => piloto(true), 2500);
-  const api = { depoisRender: (r) => { if (moto) moto.pip(r); }, mover, camera, presente, torcida, controleRemoto, piloto, naArea, estado: J, RUA, AZ0, AZ1, AX0, AX1,
+  const api = { depoisRender: (r) => { if (moto) moto.pip(r); }, mover, camera, presente, torcida, controleRemoto, piloto, naArea, ruaLivre, estado: J, RUA, AZ0, AZ1, AX0, AX1,
     irPara, moto: () => moto, festa: () => pres.festa(), agradecimentoFim: (id) => pres.agradecimentoFim(id), aguardandoAgradecimento: () => pres.aguardandoAgradecimento(), tchau: () => { J.tchauAte = performance.now() + 3600; }, pausa: (t) => comecaPausa(t), ajudantes: () => ajud.quantos(), ajudDbg: () => ajud.dbg(),
     tropecar: () => tropecar('teste'), ajuda: (n) => presente({ tipo: 'presente', nome: 'teste', valor: n, gift: 'Rose' }), atrapalha: () => presente({ tipo: 'presente', nome: 'teste', gift: 'GG' }), zera: () => { J.nivel = 1; J.feitos = 0; J.meta = metaDo(1); guarda(); desenhaCarga(); desenhaPilha(); placar(); } };
   return api;
