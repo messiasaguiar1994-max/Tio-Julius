@@ -133,7 +133,10 @@ export function criaAjudantes(A) {
   }
   function tapinha() { return lista.find(h => h.estado === 'tapinha') || null; }
   function vindo() { return lista.find(h => h.estado === 'vaiTio') || null; }
-  function foco() { const a = performance.now(); return lista.find(h => (h.foco && a - h.nasceu < 2300 && h.estado === 'entra') || (h.foco && (h.estado === 'vaiTio' || h.estado === 'tapinha')) || (h.focoSai && h.estado === 'tchau')) || null; }
+  let focoH = null;
+  function focoOk(h, a) { return (h.estado === 'entra' && (a - h.nasceu < 2300 || h.comTio)) || h.estado === 'vaiTio' || h.estado === 'tapinha' || h.estado === 'danca' || h.estado === 'tchau'; }
+  function foco() { const a = performance.now(); if (focoH && lista.includes(focoH) && focoOk(focoH, a)) return focoH; focoH = lista.find(h => focoOk(h, a)) || null; return focoH;
+    return lista.find(h => (h.foco && a - h.nasceu < 2300 && h.estado === 'entra') || (h.foco && (h.estado === 'vaiTio' || h.estado === 'tapinha')) || (h.focoSai && h.estado === 'tchau')) || null; }
   function update(dt) {
     if (J.fase !== faseDosAjudantes) { if (lista.length || fila.length || voos.length) limpa(); faseDosAjudantes = J.fase; }
     const agora = performance.now();
@@ -207,6 +210,8 @@ export function criaAjudantes(A) {
       h.g.position.copy(h.pos); h.g.rotation.y = h.yaw;
       h.mixer.update(dt);
       h.g.updateMatrixWorld(true);
+      if (h.maoTio && h.estado === 'entra' && h.ossos && performance.now() - h.maoTio.t < 200) { // de mãos dadas com o tio
+        _l.set(-Math.cos(h.yaw), 0, Math.sin(h.yaw)); A.ikBraco([h.ossos.Rupperarm, h.ossos.Rforearm, h.ossos.Rhand], h.maoTio.p, _l.clone()); }
       if (h.estado === 'tchau' && h.ossos && h.ossos.Rupperarm) { // braço direito levantado, abanando a mão
         h.ossos.Rupperarm.getWorldPosition(_a); _f.set(Math.sin(h.yaw), 0, Math.cos(h.yaw)); _l.set(-_f.z, 0, _f.x); // _l aqui = direita do boneco
         const k = h.alt / 1.75, alvo = _a.clone().addScaledVector(_l, (.28 + Math.sin(h.t * (h.durTchau < 2 ? 18 : 12)) * .13) * k).addScaledVector(_f, .12 * k).add(_c.set(0, .5 * k, 0));

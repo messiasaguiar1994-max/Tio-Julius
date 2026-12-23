@@ -449,7 +449,8 @@ export function criaTrabalho(C) {
     if (J.piloto && agora > J.piloto) piloto(false);
     const manual = tecla.w || tecla.a || tecla.s || tecla.d || remoto.w || remoto.a || remoto.s || remoto.d;
     // pausas (só no piloto, sem cena, sem pacote na mão)
-    if (J.pausa && J.pausa.tipo === 'folga' && J.pausa.patT && agora - J.pausa.patT > 1150) J.pausa.ate = 0; // deu o tapinha: volta a trabalhar
+    if (J.pausa && J.pausa.tipo === 'folga' && J.pausa.patT && agora - J.pausa.patT > 1150 && !J.pausa.junto) { if (J.pausa.juntos && J.pausa.h) { J.pausa.junto = agora; J.pausa.ate = agora + 4000; J.pausa.h.comTio = true; } else J.pausa.ate = 0; } // deu o tapinha: volta a trabalhar (ou vai junto de mãos dadas)
+    if (J.pausa && J.pausa.junto && (agora - J.pausa.junto > 3600 || !J.pausa.h || (J.pausa.h.estado !== 'entra' && J.pausa.h.estado !== 'tapinha'))) { if (J.pausa.h) { J.pausa.h.comTio = false; J.pausa.h.maoTio = null; } J.pausa.ate = 0; }
     if (J.pausa && (manual || (!J.piloto && J.pausa.tipo !== 'folga') || turbo || agora > J.pausa.ate)) { if (J.pausa.banco) scene.remove(J.pausa.banco); J.pausa = null; J.tchauAte = 0; J.proxPausa = agora + 30e3 + Math.random() * 45e3; }
     const podePausar = J.piloto && !manual && !turbo && J.estado === 'livre' && !J.carregando && !J.fim && agora - ultimoManual > 1500;
     const podeDancar = !manual && !turbo && J.estado === 'livre' && !J.carregando && !J.fim && agora - ultimoManual > 2000;
@@ -457,15 +458,22 @@ export function criaTrabalho(C) {
       if (agora < J.acenaPendente) { // chegou ajudante: o tio aproveita a folga (senta no pacote, espera ele chegar, tapinha nas costas)
         const banco = new THREE.Group(); for (let i = 0; i < 2; i++) { const m = new THREE.Mesh(geoPac, matPac); m.scale.set(1.1, .85, 1.1); m.position.y = .11 + i * .222; m.rotation.y = i * .25; banco.add(m); }
         banco.position.set(tio.pos.x, tio.pos.y, tio.pos.z); banco.rotation.y = tio.yaw; scene.add(banco); // dois pacotes de jornal viram banquinho
-        J.pausa = { tipo: 'folga', clip: tio.acts.sentado_conversando ? 'sentado_conversando' : 'parado', ate: agora + 4200, yaw: 0, banco, t0: agora };
+        J.pausa = { tipo: 'folga', clip: tio.acts.sentado_conversando ? 'sentado_conversando' : 'parado', ate: agora + 4200, yaw: 0, banco, t0: agora, juntos: Math.random() < .4 }; // às vezes vão de mãos dadas
       }
       J.acenaPendente = 0;
     }
     if (!J.pausa && podePausar && agora > J.proxPausa && restam() > 0) comecaPausa();
+    if (J.pausa && J.pausa.junto && J.pausa.h) { // de mãos dadas: anda do lado do ajudante (e continua respondendo o chat)
+      const h = J.pausa.h, rx = Math.cos(h.yaw), rz = -Math.sin(h.yaw); // direita do ajudante
+      const ax = h.pos.x + rx * .62, az = h.pos.z + rz * .62, dx = ax - tio.pos.x, dz = az - tio.pos.z, d = Math.hypot(dx, dz);
+      if (d > .05) { const s2 = Math.min(d, Math.max(1.2, d * 4) * dt); tio.pos.x = clampX(tio.pos.x + dx / d * s2); tio.pos.z = clampZ(tio.pos.z + dz / d * s2); tio.pos.y = Math.abs(tio.pos.x - RUA) < 3.65 ? .02 : .16; }
+      anim(h.andar.timeScale > .05 ? 'andar' : 'parado', .2, 1); let dy = h.yaw - tio.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); tio.yaw += dy * Math.min(1, dt * 6);
+      return;
+    }
     if (J.pausa && J.pausa.tipo === 'folga') { // de olho no ajudante; quando ele chega, levanta e dá o tapinha
       const tp = ajud.tapinha && ajud.tapinha(), vem = tp || (ajud.vindo && ajud.vindo());
       if (vem && !J.pausa.patT) J.pausa.ate = Math.max(J.pausa.ate, Math.min(J.pausa.t0 + 7000, agora + 400)); // espera o ajudante chegar (no máx. 7 s)
-      if (tp || J.pausa.patT) { if (!J.pausa.patT) J.pausa.patT = agora; anim('parado', .15, 1); if (J.pausa.banco) { scene.remove(J.pausa.banco); J.pausa.banco = null; } }
+      if (tp || J.pausa.patT) { if (!J.pausa.patT) { J.pausa.patT = agora; J.pausa.ate = Math.max(J.pausa.ate, agora + 1600); } if (tp) J.pausa.h = tp; anim('parado', .15, 1); if (J.pausa.banco) { scene.remove(J.pausa.banco); J.pausa.banco = null; } }
       else anim(J.pausa.clip, .35, 1);
       if (vem) { const yc = Math.atan2(vem.pos.x - tio.pos.x, vem.pos.z - tio.pos.z); tio.yawAlvo = yc; let d = yc - tio.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); tio.yaw += d * Math.min(1, dt * (J.pausa.banco ? 2 : 6)); }
       return;
@@ -546,6 +554,11 @@ export function criaTrabalho(C) {
       C.ikBraco([osT.RightArm, osT.RightForeArm, osT.RightHand], _w, _wf);
     }
     if (J.pausa && J.pausa.banco && osT.Hips) { osT.Hips.getWorldPosition(_w); J.pausa.banco.position.x += (_w.x - J.pausa.banco.position.x) * .3; J.pausa.banco.position.z += (_w.z - J.pausa.banco.position.z) * .3; J.pausa.banco.rotation.y = tio.yaw; }
+    if (J.pausa && J.pausa.junto && J.pausa.h && osT.LeftArm && C.ikBraco) { const h = J.pausa.h;
+      osT.LeftArm.getWorldPosition(_w); if (h.ossos && h.ossos.Rupperarm) h.ossos.Rupperarm.getWorldPosition(_wo); else _wo.copy(h.pos).setY(h.pos.y + 1.4);
+      const m = _w.clone().add(_wo).multiplyScalar(.5); m.y = tio.pos.y + .86; m.x += Math.sin(tio.yaw) * .12; m.z += Math.cos(tio.yaw) * .12;
+      _wf.set(Math.cos(tio.yaw), 0, -Math.sin(tio.yaw)); C.ikBraco([osT.LeftArm, osT.LeftForeArm, osT.LeftHand], m, _wf.clone());
+      h.maoTio = { p: m, t: performance.now() }; }
     // tapinha nas costas do ajudante
     if (J.pausa && J.pausa.tipo === 'folga' && J.pausa.patT && osT.RightArm && C.ikBraco) { const tp = ajud.tapinha && ajud.tapinha();
       if (tp) { if (tp.osCab) tp.osCab.getWorldPosition(_w); else _w.copy(tp.pos).setY(tp.pos.y + tp.alt);
@@ -622,7 +635,7 @@ export function criaTrabalho(C) {
     }
     if (J.festaCam) { cp.copy(J.festaCam.cp); cl.copy(J.festaCam.cl); return [cp, cl]; } // caminhão cheio: câmera parada mostrando o tio e a turma
     const fh = !J.fim && ajud.foco && ajud.foco();
-    if (fh && (fh.estado === 'vaiTio' || fh.estado === 'tapinha')) { // os dois no quadro: câmera de lado, pelo lado da rua
+    if (fh && (fh.estado === 'vaiTio' || fh.estado === 'tapinha' || fh.comTio)) { // os dois no quadro: câmera de lado, pelo lado da rua
       const mx = (fh.pos.x + tio.pos.x) / 2, mz = (fh.pos.z + tio.pos.z) / 2; let px = -(fh.pos.z - tio.pos.z), pz = fh.pos.x - tio.pos.x; const pl = Math.hypot(px, pz) || 1; px /= pl; pz /= pl; if (px > 0) { px = -px; pz = -pz; }
       cp.set(Math.max(RUA - 3, mx + px * 4.3), 1.85, mz + pz * 4.3); cl.set(mx, 1.15, mz); return [cp, cl]; }
     if (fh) { const fx = Math.sin(fh.yaw), fz2 = Math.cos(fh.yaw); cp.set(fh.pos.x + fx * 3.6, fh.pos.y + 1.75, fh.pos.z + fz2 * 3.6); cl.set(fh.pos.x, fh.pos.y + 1.7, fh.pos.z); return [cp, cl]; } // quem mandou rosa se vê chegando
