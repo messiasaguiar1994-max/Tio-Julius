@@ -549,24 +549,37 @@ const AGRADECE_PEIXES = [
   (n, q) => `${n}, ${q} ajudantes cortando peixe! Eu vou só fiscalizar, que fiscal não suja a mão. Valeu demais!`,
   (n, q) => `Valeu, ${n}! Com ${q} ajudantes eu nem preciso afiar o cutelo hoje. Economia de pedra de amolar!`,
 ];
-const AGRADECE_AJUDANTE = [
-  (n) => `Valeu, ${n}! Chegou reforço! Enquanto ele carrega, eu respiro um pouquinho.`,
-  (n) => `${n}, mandou um ajudante! Agora sim, minhas costas tiram cinco minutos de folga.`,
-  (n) => `Obrigado, ${n}! Esse ajudante aí trabalha de graça? Então é dos meus!`,
-  (n) => `${n}, valeu! Olha ele lá levando o pacote pro caminhão. Que beleza ver os outros trabalhando.`,
-  (n) => `Muito obrigado, ${n}! Ajudante bom é esse: carrega, joga no caminhão e nem pede cafezinho.`,
-  (n) => `${n}, obrigado pela força! Um pacote a menos pra minha coluna.`,
-  (n) => `Ô ${n}, você é demais! Mandou gente pra me ajudar. Vou ficar só supervisionando.`,
-  (n) => `Valeu, ${n}! Com ajudante eu viro quase um patrão. Quase, que o salário continua o mesmo.`,
-  (n) => `${n}, obrigado! Esse rapaz aí carrega bem. Já ia contratar, mas aí teria que pagar, né?`,
-  (n) => `Obrigado, ${n}! Enquanto ele leva o jornal, eu aproveito pra estalar as costas.`,
+const AGRADECE_AJUDANTE = [ // mesquinho e poupando forças (cada frase tem que fazer sentido sozinha)
+  (n) => `Obrigado, ${n}! Agora minhas costas velhas e cheias de artrite vão poder descansar um pouquinho.`,
+  (n) => `${n}, que ajudante eficiente! Vou pedir pra ele furar um poço artesiano lá em casa, aí eu paro de pagar a conta de água.`,
+  (n) => `Valeu, ${n}! Ajudante que trabalha de graça é o meu tipo favorito de funcionário.`,
+  (n) => `${n}, obrigado! Enquanto ele carrega, eu economizo a energia que nem gastei ainda.`,
+  (n) => `Ô ${n}, esse ajudante é bom! Depois vou ver se ele lava meu carro também. De graça, claro.`,
+  (n) => `${n}, valeu! Cada pacote que ele leva é um comprimido pra dor nas costas que eu não preciso comprar.`,
+  (n) => `Obrigado, ${n}! Vou ficar aqui supervisionando, que supervisionar não gasta sola de sapato.`,
+  (n) => `${n}, que maravilha! Ajudante bom é esse: não come, não bebe e não pede vale-transporte.`,
+  (n) => `Valeu, ${n}! Com ele aí, eu posso guardar meu fôlego pra reclamar do preço do pão.`,
+  (n) => `${n}, obrigado! Esse rapaz carrega jornal melhor que eu. Pena que se eu contratar, vou ter que pagar.`,
+  (n) => `Ô ${n}, você é dos meus! Mandou ajuda sem eu precisar gastar um centavo.`,
+  (n) => `${n}, valeu! Vou chamar ele pra pintar minha casa no domingo. Ele traz a tinta, né?`,
+  (n) => `Obrigado, ${n}! Meu joelho estalou de alegria. Ou de velho, sei lá.`,
+  (n) => `${n}, que ajudante! Se ele soubesse consertar televisão, eu nem jogava a minha de 1979 fora.`,
+  (n) => `Valeu, ${n}! Agora sobra força pra eu desligar as luzes da casa que as crianças deixam acesas.`,
+  (n) => `${n}, obrigado! Ele carrega, eu respiro. Respirar ainda é de graça, então eu aproveito.`,
+  (n) => `Ô ${n}, esse ajudante merece um aumento! Mas vai ganhar um tapinha nas costas, que é mais barato.`,
+  (n) => `${n}, valeu demais! Minha coluna mandou dizer que te deve essa.`,
+  (n) => `Obrigado, ${n}! Vou ver se ele busca as compras no mercado pra mim. A pé, pra economizar gasolina.`,
+  (n) => `${n}, que beleza! Ver os outros trabalhando enquanto eu descanso: essa é a melhor parte do dia.`,
 ];
 const AGRADECE_AJUDANTES = [
-  (n, q) => `${n}! ${q} ajudantes de uma vez?! Agora eu vou só apontar onde é o caminhão! Muito obrigado!`,
-  (n, q) => `Olha isso, ${n} mandou ${q} ajudantes! Virou mutirão do jornal! Obrigado, você é demais!`,
-  (n, q) => `${n}, ${q} ajudantes! Minha lombar tá até emocionada. Muito obrigado!`,
-  (n, q) => `Valeu, ${n}! Com ${q} ajudantes esse caminhão enche rapidinho, e eu descanso de pé mesmo.`,
-  (n, q) => `${n}, obrigado! ${q} ajudantes trabalhando e eu aqui só de supervisor. Isso que é vida!`,
+  (n, q) => `${n}! ${q} ajudantes de uma vez?! Minhas costas velhas vão tirar férias! Muito obrigado!`,
+  (n, q) => `Olha isso, ${n} mandou ${q} ajudantes! Com essa turma eu construo um puxadinho lá em casa sem gastar nada!`,
+  (n, q) => `${n}, ${q} ajudantes! Minha lombar tá até emocionada. Obrigado!`,
+  (n, q) => `Valeu, ${n}! ${q} ajudantes trabalhando e eu aqui só de supervisor. Isso que é vida de rico!`,
+  (n, q) => `${n}, obrigado! Com ${q} ajudantes dá até pra cavar aquele poço artesiano e nunca mais pagar água!`,
+  (n, q) => `${n}! ${q} ajudantes?! Vou guardar minha energia toda pra hora do bingo. Muito obrigado!`,
+  (n, q) => `Ô ${n}, ${q} ajudantes de graça! Se eu fosse pagar isso tudo, ia ter que vender a geladeira!`,
+  (n, q) => `${n}, valeu! ${q} ajudantes carregando, e o salário que é bom continua todinho no meu bolso!`,
 ];
 const AGRADECE_ENTREGA = [
   (n) => `Valeu, ${n}! Menos umas caixas de correio pra eu rodar a cidade!`,
@@ -1638,6 +1651,27 @@ io.on('connection', (s) => {
   // ---------- modo jogo
   s.on('jogoEstado', (d) => { if (!d) return; const ant = sessao.jogo || {}; sessao.jogo = { caiu: ant.caiu, caes: Math.max(0, Number(d.caes) || 0), ajudantes: Math.max(0, Number(d.ajudantes) || 0), fase: d.fase === 'moto' ? 'moto' : 'jornal', nivel: Number(d.nivel) || 1, feitos: Number(d.feitos) || 0, meta: Number(d.meta) || 20, entregas: Number(d.entregas) || 0, metaE: Number(d.metaE) || 15, carregando: !!d.carregando, piloto: !!d.piloto, t: Date.now() }; io.emit('jogoPlacar', sessao.jogo); });
   s.on('jogoPiloto', (d) => io.emit('jogoPlacar', { ...(sessao.jogo || {}), piloto: !!(d && d.on), pilotoAte: (d && d.ate) || 0 }));
+  s.on('jogoFesta', async (d) => { // caminhão cheio: o tio comemora e agradece quem mais ajudou (só a tela do jogo)
+    try {
+      const nomes = (Array.isArray(d && d.nomes) ? d.nomes : []).slice(0, 3).map(n => limpaNome(String(n || '').slice(0, 30))).filter(Boolean);
+      const lista = nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : (nomes[0] || '');
+      const opcoes = lista ? [
+        `Caminhão cheio! Mil jornais! Obrigado, ${lista}! Minhas costas vão dormir sorrindo hoje!`,
+        `Encheu o caminhão! ${lista}, muito obrigado! Sem vocês eu ia carregar até o ano que vem!`,
+        `Mil jornais no caminhão! Valeu, ${lista}! Hoje eu economizei força pra semana inteira!`,
+        `Acabou! Caminhão cheinho! Obrigado, ${lista}! O patrão nem vai acreditar, e o salário continua o mesmo!`,
+      ] : [
+        'Caminhão cheio! Mil jornais! Carreguei tudo sozinho... minhas costas que o digam!',
+        'Encheu o caminhão! Agora eu mereço um descanso. Daqueles de graça, bem demorado!',
+      ];
+      const resposta = opcoes[Math.floor(Math.random() * opcoes.length)];
+      let buf = null; try { buf = await Promise.race([vozFish(resposta, sessao.voz), new Promise(r => setTimeout(() => r(null), 9000))]); } catch { }
+      if (!buf) try { buf = await vozEdge(resposta); } catch { }
+      let audio = null; if (buf) { const id = randomUUID(); audios.set(id, { buf, t: Date.now() }); audio = '/audio/' + id; }
+      console.log('Fala enviada: [caminhão cheio]', resposta.slice(0, 70));
+      s.emit('fala', { id: randomUUID(), tipo: 'monologo', festa: true, nome: '', foto: '', pergunta: '', resposta, audio, acao: null, vip: false, danca: false });
+    } catch (e) { console.log('Erro na fala do caminhão cheio:', e.message); }
+  });
   s.on('jogoAgradece', (d) => { // fim da cena do presente: agradece (ou reclama de) quem mandou, com nome/@/foto/presente certos
     if (!d || !CENAS_JOGO.has(d.tipo)) return;
     const itens = Array.isArray(d.itens) && d.itens.length ? d.itens : (Array.isArray(d.nomes) ? d.nomes.map(nome => ({ nome })) : []);

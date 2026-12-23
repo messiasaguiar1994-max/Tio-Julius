@@ -699,10 +699,10 @@ export function criaPresentes(P) {
     const kits = P.turma(); if (!kits || !kits.length) return;
     const gente = [];
     // posições em relação à câmera: 🥇 e 🥈 na frente do tio (perto da câmera), 🥉 logo atrás dele; o resto nas pontas
-    const cam = window.__cam; const fw = cam ? _a.set(tio.pos.x - cam.position.x, 0, tio.pos.z - cam.position.z) : _a.set(0, 0, -1);
+    const camP = J.festaCam ? J.festaCam.cp : (window.__cam && window.__cam.position); const fw = camP ? _a.set(tio.pos.x - camP.x, 0, tio.pos.z - camP.z) : _a.set(0, 0, -1);
     if (fw.lengthSq() < .01) fw.set(0, 0, -1); fw.normalize(); const rt = _b.set(-fw.z, 0, fw.x);
     const fx = fw.x, fz = fw.z, rx = rt.x, rz = rt.z;
-    [[-.85, -1.0], [.85, -1.0], [-1.75, -.4], [1.8, .2], [.6, 1.7], [-.9, 1.8]].forEach(([la, fr], i) => {
+    [[-.85, -1.0], [.85, -1.0], [.15, 1.4], [-1.9, .4], [1.9, .4], [-1.1, 2.2]].forEach(([la, fr], i) => {
       const pe = P.clonaPessoa(kits[i % kits.length]); const g = new THREE.Group(); g.add(pe.inner); scene.add(g);
       const x = Math.max(RUA + 4.2, Math.min(RUA + 8.8, tio.pos.x + rx * la + fx * fr)), z = tio.pos.z + rz * la + fz * fr;
       g.position.set(x, chaoY(x), z); g.rotation.y = Math.atan2(tio.pos.x - x, tio.pos.z - z) + (Math.random() - .5);
@@ -731,6 +731,16 @@ export function criaPresentes(P) {
       `<div class="lin"><span class="md">${medalha[i]}</span>${d.foto ? `<img src="${/^https?:/.test(d.foto) ? 'foto?u=' + encodeURIComponent(d.foto) : esc(d.foto)}" onerror="this.style.visibility='hidden'">` : '<span class="sf">🙂</span>'}<span class="nm">${esc(nome.slice(0, 18))}</span><span class="qt">${d.n} 📰</span></div>`).join('')
       : '<div class="lin"><span class="nm">O Tio carregou tudo sozinho hoje!</span></div>');
     el.classList.add('mostra'); document.body.classList.add('na-festa'); clearTimeout(top3.t); top3.t = setTimeout(() => { el.classList.remove('mostra'); document.body.classList.remove('na-festa'); }, 9000);
+  }
+  // z na calçada sem poste/hidrante/semáforo entre a câmera (na rua) e o tio, e longe do caminhão
+  function zLivre(z) {
+    const curb = obstaculos().filter(o => Math.abs(o.x - (RUA + 4.3)) < .3 || o.poste);
+    let melhor = z, mz = 1e9;
+    for (let dz = 0; dz <= 9; dz += .5) for (const s of [1, -1]) {
+      const zz = Math.max(BOCA.z + 6, Math.min(P.AZ1 - 3, z + s * dz));
+      if (curb.every(o => Math.abs(o.z - zz) > 2.2) && Math.abs(zz - PILHA.z) > 2.5) { if (dz < mz) { mz = dz; melhor = zz; } }
+    }
+    return melhor;
   }
   function festa() { const top = Object.entries(J.top || {}).sort((a, b) => b[1].n - a[1].n).slice(0, 3); fogos(8); turmaDanca(8.5, top); top3(); }
 
@@ -773,6 +783,6 @@ export function criaPresentes(P) {
   });
 
   return { presente, pacoteEntregue, festa, soma, fimCafe, controlaTio, moverTio, camera, temCena: () => !!cena,
-    agradecimentoFim, aguardandoAgradecimento: () => !!esperandoAgradecimento,
+    zLivre, agradecimentoFim, aguardandoAgradecimento: () => !!esperandoAgradecimento,
     limpa() { J.cafe = null; J.top = {}; fila.length = 0; if (esperandoAgradecimento) { clearTimeout(esperandoAgradecimento.timer); esperandoAgradecimento = null; } if (cena) acabou(); } };
 }

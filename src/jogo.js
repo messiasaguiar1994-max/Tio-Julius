@@ -517,6 +517,7 @@ const fila = []; let tocando = false;
 // fala tocando agora + geração: presente de cena corta a fala atual na hora
 // (áudio e texto) e o fluxo antigo percebe pela geração e desiste sem
 // esconder o balão da cena nem mexer na fila
+let seguidasPres = 0;
 let falaGen = 0, falaAtual = null, cancelaFala = null, vozSrc = null, balaoCenaSeq = 0, seguraFilaAte = 0;
 function encerraFala(f) { if (f && !f.__done) { f.__done = true; try { f.onDone && f.onDone(); } catch { } if (f.prioridadeCena && f.cenaId && trabalho && trabalho.agradecimentoFim) try { trabalho.agradecimentoFim(f.cenaId); } catch { } } }
 function interrompeFalaAtual(forca) {
@@ -716,6 +717,7 @@ export function receberFala(f) { if (f.teste) f.forcaSom = true; if (f.id) { if 
   // (3 presentes, comentário de quem mandou presente, comentário normal)
   // agradecimento/reclamação de cena: na frente de TUDO que estava esperando
   // (falas velhas da fila não atropelam), mantendo a ordem entre cenas
+  if (f.festa) { fila.unshift(f); tocarProxima(); return; }
   if (f.prioridadeCena) { const i = fila.findIndex(x => !x.prioridadeCena); if (i >= 0) fila.splice(i, 0, f); else fila.push(f); tocarProxima(); return; }
   if (f.urgente) { const i = fila.findIndex(x => !x.urgente && !x.evento); if (i >= 0) fila.splice(i, 0, f); else fila.push(f); tocarProxima(); return; }
   if (f.evento || f.prioridade) {
@@ -728,13 +730,21 @@ let tocandoDesde = 0;
 setInterval(() => { if (tocando && performance.now() - tocandoDesde > 150000) { relata('fala travada por 150 s: destravando a fila' + (bal.voo ? ' (estava no voo dos balões)' : '')); if (bal.voo) { try { fimVoo(); } catch { } } tocando = false; tio.falando = false; tocarProxima(); } }, 5000); // segurança: nada trava a fila pra sempre
 async function tocarProxima() {
   if (tocando || !fila.length) return;
-  if (CFG.jogo && window.__cenaAtual) { clearTimeout(tocarProxima.t); tocarProxima.t = setTimeout(tocarProxima, 400); return; } // cena rolando: o tio não responde ninguém até ela acabar
+  if (CFG.jogo && window.__festaAte > performance.now()) { // caminhão cheio: só a fala da comemoração; o chat espera a festa acabar
+    const kf = fila.findIndex(x => x.festa); if (kf < 0) { clearTimeout(tocarProxima.t); tocarProxima.t = setTimeout(tocarProxima, 400); return; }
+    if (kf > 0) fila.unshift(fila.splice(kf, 1)[0]);
+  } else if (CFG.jogo && window.__cenaAtual) { clearTimeout(tocarProxima.t); tocarProxima.t = setTimeout(tocarProxima, 400); return; } // cena rolando: o tio não responde ninguém até ela acabar
+  // regra dos 3 + 1: depois de 3 agradecimentos seguidos, um comentário que estiver esperando passa na frente
+  if (CFG.jogo && seguidasPres >= 3 && fila.length > 1 && fila[0].tipo === 'presente' && !fila[0].prioridadeCena && !fila[0].festa) {
+    const kc = fila.findIndex(x => x.tipo !== 'presente' && !x.festa); if (kc > 0) fila.unshift(fila.splice(kc, 1)[0]);
+  }
   if (CFG.jogo && performance.now() < seguraFilaAte && !(fila[0] && fila[0].prioridadeCena)) { clearTimeout(tocarProxima.t); tocarProxima.t = setTimeout(tocarProxima, 300); return; } // cena acabou: espera o agradecimento dela chegar antes das falas velhas
   tocando = true; tocandoDesde = performance.now();
   const meu = ++falaGen, cancelada = () => meu !== falaGen; // cena nova corta esta fala
   if (faltamBaloes() && !(fila[0] && fila[0].evento === 'voo')) await esperaBaloes(); // o chat vê os balões subindo antes da próxima mensagem
   if (cancelada()) return; // interrompida antes de começar: a fila segue quando a cena deixar
   const f = fila.shift(); falaAtual = f; balaoCenaSeq++; // o balão agora é desta fala
+  seguidasPres = f.tipo === 'presente' ? seguidasPres + 1 : (f.festa ? seguidasPres : 0);
   if (f.prioridadeCena) seguraFilaAte = 0;
   bFoto.src = f.foto || fotoInicial(f.nome);
   bNome.textContent = (f.arroba || f.nome) ? '@' + (f.arroba || f.nome) : '';

@@ -291,14 +291,29 @@ export function criaTrabalho(C) {
   }
 
   // ---------------- fim do dia: o caminhão vai embora e chega outro
+  const chaoY = (x) => Math.abs(x - RUA) < 3.65 ? .02 : .16;
   function fimDoDia() {
     J.fim = true; guarda();
+    window.__festaAte = performance.now() + 12500; // o chat espera: só a fala do caminhão cheio
+    const spot = new THREE.Vector3(RUA + 6.4, .16, pres.zLivre ? pres.zLivre(tio.pos.z) : tio.pos.z); spot.y = chaoY(spot.x);
+    J.festaCam = { cp: new THREE.Vector3(spot.x - 5.6, spot.y + 2.15, spot.z + .3), cl: new THREE.Vector3(spot.x, spot.y + 1.35, spot.z) };
+    let foiPraFesta = false;
     setTimeout(() => {
       if (J.carregando) soltar();
-      J.estado = 'comemora'; J.t = 0; anim('comemorando', .2, 1); somFanfarra();
+      J.estado = 'comemora'; J.t = 0; somFanfarra();
       if (J.cafe) pres.fimCafe();
-      pres.festa();
     }, 600);
+    C.anima((dt) => { // anda até o meio da calçada e só então começa a festa
+      if (foiPraFesta) return false;
+      if (J.estado !== 'comemora') return true;
+      const dx = spot.x - tio.pos.x, dz = spot.z - tio.pos.z, d = Math.hypot(dx, dz);
+      if (d > .15 && J.t < 3) { const s2 = Math.min(d, 3.2 * dt); tio.pos.x += dx / d * s2; tio.pos.z += dz / d * s2; tio.pos.y = chaoY(tio.pos.x); tio.yaw = Math.atan2(dx, dz); anim('correndo', .2); return true; }
+      foiPraFesta = true; tio.yaw = Math.atan2(J.festaCam.cp.x - tio.pos.x, J.festaCam.cp.z - tio.pos.z); anim('comemorando', .2, 1);
+      J.t = 0; pres.festa();
+      const top = Object.entries(J.top || {}).sort((a, b) => b[1].n - a[1].n).slice(0, 3).map(x => x[0]);
+      try { window.__sock && window.__sock.emit('jogoFesta', { nomes: top }); } catch { }
+      return false;
+    });
     // fecha as portas e o caminhão sai
     let t = 0; const portas = caminhao.userData.portas, z0 = caminhao.position.z;
     C.anima((dt) => {
@@ -306,7 +321,7 @@ export function criaTrabalho(C) {
       const k = Math.min(1, Math.max(0, t - 8.2) / 1.2); portas.forEach((p, i) => { p.rotation.y = (i ? 1 : -1) * 1.95 * (1 - k); });
       const T0 = 9.5; // espera a festa
       if (t > T0) { const tt = t - T0; caminhao.position.z = z0 - 2.4 * tt * tt; for (const r of caminhao.userData.rodas) r.rotation.x += dt * tt * 6; }
-      if (t > T0 + 5.5) { escurece(() => { tio.pos.set((AX0 + AX1) / 2, .16, PEGA.z - 2); tio.yaw = 0; tio.yawAlvo = 0; J.estado = 'livre'; J.top = {}; novoDia(); }); return false; }
+      if (t > T0 + 5.5) { escurece(() => { J.festaCam = null; window.__festaAte = 0; tio.pos.set((AX0 + AX1) / 2, .16, PEGA.z - 2); tio.yaw = 0; tio.yawAlvo = 0; J.estado = 'livre'; J.top = {}; novoDia(); }); return false; }
     });
   }
   // depois de carregar o caminhão: hora das entregas na mobilete
@@ -376,7 +391,7 @@ export function criaTrabalho(C) {
   }
   // alguém mandou ajudante: o tio para um pouquinho e acena (no máx. 1 vez a cada 12 s)
   let ultimoAceno = 0;
-  function acenaAjudante() { const a = performance.now(); if (a - ultimoAceno < 12e3) return; ultimoAceno = a; J.acenaPendente = a + 15e3; }
+  function acenaAjudante() { const a = performance.now(); if (a - ultimoAceno < 6e3) return; ultimoAceno = a; J.acenaPendente = a + 15e3; }
 
   // ---------------- movimento do tio (chamado em cada quadro quando ele está livre)
   function mover(dt) {
@@ -405,10 +420,12 @@ export function criaTrabalho(C) {
     if (J.piloto && agora > J.piloto) piloto(false);
     const manual = tecla.w || tecla.a || tecla.s || tecla.d || remoto.w || remoto.a || remoto.s || remoto.d;
     // pausas (só no piloto, sem cena, sem pacote na mão)
-    if (J.pausa && (manual || !J.piloto || turbo || agora > J.pausa.ate)) { J.pausa = null; J.tchauAte = 0; J.proxPausa = agora + 30e3 + Math.random() * 45e3; }
+    if (J.pausa && (manual || (!J.piloto && J.pausa.tipo !== 'ajudante') || turbo || agora > J.pausa.ate)) { J.pausa = null; J.tchauAte = 0; J.proxPausa = agora + 30e3 + Math.random() * 45e3; }
     const podePausar = J.piloto && !manual && !turbo && J.estado === 'livre' && !J.carregando && !J.fim && agora - ultimoManual > 1500;
-    if (!J.pausa && podePausar && J.acenaPendente) { // aceno pra quem mandou ajudante
-      if (agora < J.acenaPendente) { J.pausa = { tipo: 'aceno', clip: 'parado', ate: agora + 3200, yaw: (Math.random() - .5) * .6 }; J.tchauAte = J.pausa.ate; }
+    const podeDancar = !manual && !turbo && J.estado === 'livre' && !J.carregando && !J.fim && agora - ultimoManual > 2000;
+    if (!J.pausa && podeDancar && J.acenaPendente) { // chegou ajudante: o tio dá uma dancinha de alegria (enquanto agradece)
+      const dz = ['danca1', 'salsa', 'salsa2', 'cancan', 'silly', 'maraschino', 'robo'].filter(c => tio.acts[c]);
+      if (agora < J.acenaPendente && dz.length) J.pausa = { tipo: 'ajudante', clip: dz[Math.floor(Math.random() * dz.length)], ate: agora + 2800 + Math.random() * 900, yaw: (Math.random() - .5) * .6 };
       J.acenaPendente = 0;
     }
     if (!J.pausa && podePausar && agora > J.proxPausa && restam() > 0) comecaPausa();
@@ -463,7 +480,7 @@ export function criaTrabalho(C) {
       if (J.t > 1.15) J.estado = 'livre';
     } else if (J.estado === 'pular') { if (J.t > .85) J.estado = 'livre'; }
     else if (J.estado === 'tropeco') { if (J.t < .9) { tio.pos.x = clampX(tio.pos.x + Math.sin(tio.yaw) * 1.2 * dt); tio.pos.z = clampZ(tio.pos.z + Math.cos(tio.yaw) * 1.2 * dt); } if (J.t > 2.3) J.estado = 'livre'; }
-    else if (J.estado === 'comemora') { if (J.t > 2.9) J.estado = 'livre'; }
+    else if (J.estado === 'comemora') { if (J.t > 2.9 && !J.festaCam) J.estado = 'livre'; if (J.festaCam && J.t > 2.9) anim(['danca1', 'salsa', 'cancan'].find(c => tio.acts[c]) || 'comemorando', .3, 1); }
   }
 
   // ---------------- ajudantes (cada rosa traz um)
@@ -515,7 +532,7 @@ export function criaTrabalho(C) {
     if (!f || f.tipo !== 'presente' || f.evento || J.fim) return;
     const q0 = Math.max(1, Number(f.qtd) || 1), m0 = Math.max(1, Number(f.moedas) || 1);
     const tipo0 = f.evJogo || tipoDoPresente(f.gift, m0);
-    if (tipo0 !== 'ajudante') { // presente de cena é prioridade: corta a fala atual NA HORA e a cena entra (ou espera na fila dela)
+    if (tipo0 !== 'ajudante') { // cena engraçada passa por cima de tudo: corta a fala atual e entra (uma cena espera a outra na fila)
       if (C.interrompeFala) try { C.interrompeFala(); } catch { }
       pres.presente(f, tipo0); return;
     }
@@ -537,6 +554,9 @@ export function criaTrabalho(C) {
   function camera(cp, cl) {
     if (J.fase === 'moto' && moto && moto.M.ativo) return moto.camera(cp, cl);
     if (pres.camera(cp, cl)) return [cp, cl]; // câmera da cena do presente
+    if (J.festaCam) { cp.copy(J.festaCam.cp); cl.copy(J.festaCam.cl); return [cp, cl]; } // caminhão cheio: câmera parada mostrando o tio e a turma
+    const fh = !J.fim && ajud.foco && ajud.foco();
+    if (fh) { const fx = Math.sin(fh.yaw), fz2 = Math.cos(fh.yaw); cp.set(fh.pos.x + fx * 3.1, fh.pos.y + 1.7, fh.pos.z + fz2 * 3.1); cl.set(fh.pos.x, fh.pos.y + 1.4, fh.pos.z); return [cp, cl]; } // quem mandou rosa se vê chegando
     // câmera SEMPRE NA FRENTE do tio (na diagonal, do lado da rua): o público vê o rosto dele quase o tempo todo.
     // Quando ele vira pra voltar, a câmera dá a volta devagar pelo lado da rua (nunca entra nos prédios nem no caminhão).
     const agora = performance.now(), dt = Math.min(.1, (agora - camT) / 1000); camT = agora;

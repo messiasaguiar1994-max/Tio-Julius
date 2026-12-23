@@ -14,7 +14,7 @@ export function criaAjudantes(A) {
   //      novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, somJogar, restam, PACOTE }
   const { scene, J, RUA, PILHA, ENTREGA, CAMINHAO } = A;
   const lista = [], fila = [];
-  let k = 0, ultimoK = -1, proxEntrada = 0;
+  let k = 0, ultimoK = -1, proxEntrada = 0, ultimoFoco = 0;
   const chaoY = (x) => Math.abs(x - RUA) < 3.65 ? .02 : .16;
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _f = new THREE.Vector3(), _l = new THREE.Vector3();
 
@@ -71,8 +71,10 @@ export function criaAjudantes(A) {
     const h = {
       R, g, mixer: pe.mixer, andar: acts.andar, ossos: A.ossosBraco(pe.inner), osCab, sp, alt: kit.alt, estado: 'entra', t: 0, n: item.n, nome: item.nome,
       pos: R.inicio(i), pega: R.pega(i), corta: R.corta ? R.corta(i) : null, joga: R.joga(i), volta: R.volta(i), sai: R.sai(i),
-      vel, v: 1.55 * pressa, obj: null, obj0: null, yaw: Math.PI, braco: 0, golpes: 0, faca: null,
+      vel, v: 1.55 * pressa, obj: null, obj0: null, yaw: Math.PI, braco: 0, golpes: 0, faca: null, acts, nasceu: performance.now(),
     };
+    // a câmera mostra a chegada dele por uns 2 s (no máx. 1 a cada 6 s, pra não ficar pulando quando chovem rosas)
+    if (h.nasceu - ultimoFoco > 6000) { h.foco = true; ultimoFoco = h.nasceu; }
     if (item.carrinho) { // já chega com o carrinho cheio, direto pro caminhão
       const c = montaCarrinho(item.pac); c.position.set(0, 0, .95); g.add(c); h.carrinho = c; h.estado = 'leva'; h.v = 2.0;
       if (R.fase === 'jornal') h.pos.set(RUA + 6.6 + Math.random() * .8, 0, PILHA.z + 2.5);
@@ -116,6 +118,15 @@ export function criaAjudantes(A) {
     if (!soEsq) A.ikBraco([o.Rupperarm, o.Rforearm, o.Rhand], alvo.clone().addScaledVector(_l, -lado), _l.clone().negate());
   }
 
+  const DANCAS = ['danca1', 'danca2', 'salsa', 'salsa2', 'robo', 'cancan', 'silly', 'maraschino', 'danca'];
+  function comecaDanca(h) {
+    const ops = DANCAS.filter(n => h.acts && h.acts[n]); h.t = 0;
+    if (!ops.length) { h.estado = 'volta'; return; }
+    h.dAct = h.acts[ops[Math.floor(Math.random() * ops.length)]];
+    h.dAct.reset(); h.dAct.setLoop(THREE.LoopRepeat, Infinity); h.dAct.fadeIn(.3).play(); h.andar.fadeOut(.3);
+    h.durDanca = 2.2 + Math.random() * 1.2; h.estado = 'danca';
+  }
+  function foco() { const a = performance.now(); return lista.find(h => h.foco && a - h.nasceu < 2300 && h.estado === 'entra') || null; }
   function update(dt) {
     if (J.fase !== faseDosAjudantes) { if (lista.length || fila.length || voos.length) limpa(); faseDosAjudantes = J.fase; }
     const agora = performance.now();
@@ -153,7 +164,7 @@ export function criaAjudantes(A) {
           voos.push({ o: pc, R, de: w, para: R.alvo(), t: 0, dur: .55, h: .9, n: ultimo ? n : 0, so: !ultimo });
           if (ultimo) h.n = 0;
         }
-        if (!pacs.length && h.t > .4 + h.solta * .15 + .5) { h.estado = 'volta'; h.t = 0; }
+        if (!pacs.length && h.t > .4 + h.solta * .15 + .5) comecaDanca(h);
       } else if (h.estado === 'joga') {
         vira(h, R.yawJoga, dt);
         segura = h.t < .3;
@@ -162,7 +173,10 @@ export function criaAjudantes(A) {
           voos.push({ o, R, de: o.position.clone(), para: R.alvo(), t: 0, dur: .6, h: 1.1, n });
           h.n = 0;
         }
-        if (h.t > .8) { h.estado = 'volta'; h.t = 0; }
+        if (h.t > .8) comecaDanca(h);
+      } else if (h.estado === 'danca') { // jogou no caminhão: dancinha virado pra câmera, e vai embora
+        const c = window.__cam; if (c) vira(h, Math.atan2(c.position.x - h.pos.x, c.position.z - h.pos.z), dt);
+        if (h.t > h.durDanca) { if (h.dAct) h.dAct.fadeOut(.3); h.andar.reset().fadeIn(.3).play(); h.estado = 'volta'; h.t = 0; }
       } else if (h.estado === 'volta') {
         if (anda(h, h.volta, dt)) h.estado = 'sai';
       } else if (h.estado === 'sai') {
@@ -234,5 +248,5 @@ export function criaAjudantes(A) {
     for (const v of voos) { (v.R.tira || ((o) => scene.remove(o)))(v.o); v.R.libera(v.n); }
     lista.length = 0; fila.length = 0; voos.length = 0;
   }
-  return { montaCarrinho, update, chegam, chegaCarrinho, limpa, quantos: () => lista.length + fila.length, dbg: () => ({ fila: fila.length, l: lista.map(h => [h.estado, +h.pos.x.toFixed(1), +h.pos.z.toFixed(1)]) }) };
+  return { foco, montaCarrinho, update, chegam, chegaCarrinho, limpa, quantos: () => lista.length + fila.length, dbg: () => ({ fila: fila.length, l: lista.map(h => [h.estado, +h.pos.x.toFixed(1), +h.pos.z.toFixed(1)]) }) };
 }
