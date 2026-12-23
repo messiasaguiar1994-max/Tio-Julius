@@ -585,6 +585,16 @@ export function criaTrabalho(C) {
   }
 
   // ---------------- câmera do jogo: alta, de frente pra rua (a banca no fundo, o caminhão perto)
+  // arrastar com o mouse gira a câmera em volta do tio (estilo CS / Call of Duty); a rodinha aproxima e afasta
+  const camUser = { ate: 0, pitch: .2, dist: 5.4 }; let arrastando = null;
+  addEventListener('mousedown', (e) => { if (e.button !== 0 || !(e.target && e.target.tagName === 'CANVAS')) return; arrastando = { x: e.clientX, y: e.clientY }; e.preventDefault(); });
+  addEventListener('mousemove', (e) => {
+    if (!arrastando || J.fase !== 'jornal') return;
+    const dx = e.clientX - arrastando.x, dy = e.clientY - arrastando.y; arrastando.x = e.clientX; arrastando.y = e.clientY;
+    camAng -= dx * .0065; camUser.pitch = Math.max(-.12, Math.min(1.15, camUser.pitch + dy * .0045)); camUser.ate = performance.now() + 10000;
+  });
+  addEventListener('mouseup', () => { arrastando = null; });
+  addEventListener('wheel', (e) => { if (!(e.target && e.target.tagName === 'CANVAS')) return; camUser.dist = Math.max(2.6, Math.min(11, camUser.dist * (1 + Math.sign(e.deltaY) * .08))); camUser.ate = performance.now() + 10000; }, { passive: true });
   let camAlvoAnt = null, camAng = Math.atan2(-.4, .92), camLadoZ = 1, camT = performance.now(), cabecaYaw = 0;
   function camera(cp, cl) {
     if (J.fase === 'moto' && moto && moto.M.ativo) return moto.camera(cp, cl);
@@ -604,9 +614,13 @@ export function criaTrabalho(C) {
     let alvo = Math.atan2(-.4, .92 * camLadoZ); // na frente dele, um pouco pro lado da rua
     if (tio.pos.z < BOCA.z + 3.6) alvo = -Math.PI / 2; // no caminhão: de lado, pra a carroceria não tampar
     if (controlando && camAlvoAnt !== null) alvo = camAlvoAnt; camAlvoAnt = alvo;
-    let d = alvo - camAng; d = Math.atan2(Math.sin(d), Math.cos(d)); camAng += d * Math.min(1, dt * 2.8);
-    const D = 5.4, ox = Math.sin(camAng) * D, oz = Math.cos(camAng) * D;
-    cp.set(Math.max(RUA - 3.2, tio.pos.x + ox), tio.pos.y + 2.3, tio.pos.z + oz);
+    // câmera no mouse (clicar e arrastar / rodinha): fica onde você deixou enquanto joga; parado ~10 s, volta pra frente do tio
+    if (controlando && camUser.ate > agora) camUser.ate = Math.max(camUser.ate, agora + 10000);
+    const mouse = agora < camUser.ate;
+    if (!mouse) { let d = alvo - camAng; d = Math.atan2(Math.sin(d), Math.cos(d)); camAng += d * Math.min(1, dt * 2.8); camUser.pitch += (.2 - camUser.pitch) * Math.min(1, dt * 2); camUser.dist += (5.4 - camUser.dist) * Math.min(1, dt * 2); }
+    else camAlvoAnt = null;
+    const D = camUser.dist, hz = Math.cos(camUser.pitch) * D, ox = Math.sin(camAng) * hz, oz = Math.cos(camAng) * hz;
+    cp.set(mouse ? Math.max(RUA - 8.8, Math.min(RUA + 9.4, tio.pos.x + ox)) : Math.max(RUA - 3.2, tio.pos.x + ox), Math.max(.4, tio.pos.y + 1.25 + Math.sin(camUser.pitch) * D), tio.pos.z + oz);
     cl.set(tio.pos.x - ox * .08, tio.pos.y + 1.25, tio.pos.z - oz * .08);
     return [cp, cl];
   }
