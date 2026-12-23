@@ -502,6 +502,7 @@ const AGRADECE_CAFE = [ // a "pastilha turbo" (Finger Heart)
 ]
 // agradece NA HORA, fora da fila: o chat ouve o obrigado enquanto o ajudante está trabalhando
 const AGRADECEU_JOGO = new Map();
+const FALAS_PRESENTE = new Set(); // ids dos agradecimentos (não contam como fala pendente do chat)
 // destino: socket da tela de teste (fala só para ela, nunca vaza para a
 // live); sem destino, vai para todas as telas como sempre.
 // A voz tem prazo: Fish/Edge travados não podem segurar o agradecimento
@@ -520,9 +521,10 @@ async function agradeceNaHora(it, destino) {
     if (!buf) qual = 'texto';
     let audio = null;
     if (buf) { const id = randomUUID(); audios.set(id, { buf, t: Date.now() }); audio = '/audio/' + id; }
-    if (!destino) { sessao.pendentes++; sessao.ultimaFala = Date.now(); }
+    if (!destino) sessao.ultimaFala = Date.now(); // agradecimento NÃO trava os comentários: a tela intercala 3 agradecimentos + 1 comentário
     console.log('Fala enviada: [agradece na hora' + (destino ? ' · teste' : '') + ']', it.nome, '|', resposta.slice(0, 60), '| voz:', qual);
     const fala = { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: null, vip: false, danca: false, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: '', presenteImg: it.giftImg || IMG_CENA_JOGO[it.evJogo] || IMG_CENA_JOGO.ajudante, resposta, audio, tipo: 'presente', evento: null, gift: it.gift || '', moedas: it.moedas || 1, jornaisJa: true, urgente: true, prioridadeCena: !!it.depoisDoTurbo, evJogo: it.evJogo || null, cenaId: it.cenaId || null, teste: !!destino, prioridade: false };
+    if (!destino) { FALAS_PRESENTE.add(fala.id); if (FALAS_PRESENTE.size > 500) FALAS_PRESENTE.clear(); }
     if (destino) destino.emit('fala', fala); else io.emit('fala', fala);
   } catch (e) { console.log('Erro no agradecimento na hora:', e.message); }
 }
@@ -1769,8 +1771,9 @@ io.on('connection', (s) => {
       cb({ id: randomUUID(), nome, arroba: nome, foto: '', pergunta: '', presenteImg: ev === 'voo' ? (BAL.imgRosa || 'img/rosa.png') : IMG_EVENTO[ev], qtd: ev === 'voo' ? BAL_MAX : 1, resposta, resposta2, resposta3, audio, audio2, audio3, audio4, tipo: 'presente', evento: ev, ...extra });
     } catch (e) { console.log('Teste de evento falhou:', e.stack?.split('\n').slice(0, 3).join(' | ')); cb({ erro: e.message }); }
   });
-  s.on('tocou', () => {
+  s.on('tocou', (id) => {
     if (telaVoz && s.id !== telaVoz) return; // só a tela que fala conta
+    if (id && FALAS_PRESENTE.delete(id)) { sessao.ultimoTocou = Date.now(); processa(); return; } // era agradecimento: não mexe na conta do chat
     sessao.pendentes = Math.max(0, sessao.pendentes - 1); sessao.ultimoTocou = Date.now(); processa(); });
 });
 

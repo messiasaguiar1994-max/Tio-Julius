@@ -124,7 +124,8 @@ export function criaAjudantes(A) {
     if (!ops.length) { h.estado = 'volta'; return; }
     h.dAct = h.acts[ops[Math.floor(Math.random() * ops.length)]];
     h.dAct.reset(); h.dAct.setLoop(THREE.LoopRepeat, Infinity); h.dAct.fadeIn(.3).play(); h.andar.fadeOut(.3);
-    h.durDanca = 2.2 + Math.random() * 1.2; h.estado = 'danca';
+    const muitos = fila.length + lista.length > 3; // chovendo rosa: tudo mais rápido pra fila andar
+    h.dAct.timeScale = muitos ? 1.5 : 1; h.durDanca = muitos ? .8 + Math.random() * .4 : 2.2 + Math.random() * 1.2; h.estado = 'danca';
   }
   function foco() { const a = performance.now(); return lista.find(h => (h.foco && a - h.nasceu < 2300 && h.estado === 'entra') || (h.focoSai && h.estado === 'tchau')) || null; }
   function update(dt) {
@@ -177,13 +178,13 @@ export function criaAjudantes(A) {
       } else if (h.estado === 'danca') { // jogou no caminhão: dancinha virado pra câmera, e vai embora
         const c = window.__cam; if (c) vira(h, Math.atan2(c.position.x - h.pos.x, c.position.z - h.pos.z), dt);
         if (h.t > h.durDanca) { // acabou a dancinha: tchauzinho pra câmera (e a câmera vai nele)
-          if (h.dAct) h.dAct.fadeOut(.3); h.andar.reset().fadeIn(.3).play(); h.andar.timeScale = 0; h.estado = 'tchau'; h.t = 0;
+          if (h.dAct) h.dAct.fadeOut(.3); h.andar.reset().fadeIn(.3).play(); h.andar.timeScale = 0; h.estado = 'tchau'; h.t = 0; h.durTchau = fila.length + lista.length > 3 ? 1.0 : 2.1;
           const a = performance.now(); if (a - ultimoFocoSai > 5000) { h.focoSai = true; ultimoFocoSai = a; }
         }
       } else if (h.estado === 'tchau') {
         const c = window.__cam; if (c) vira(h, Math.atan2(c.position.x - h.pos.x, c.position.z - h.pos.z), dt);
         h.andar.timeScale = 0;
-        if (h.t > 2.1) { h.andar.timeScale = 1; h.estado = 'volta'; h.t = 0; h.focoSai = false; }
+        if (h.t > (h.durTchau || 2.1)) { h.andar.timeScale = 1; h.estado = 'volta'; h.t = 0; h.focoSai = false; }
       } else if (h.estado === 'volta') {
         if (anda(h, h.volta, dt)) h.estado = 'sai';
       } else if (h.estado === 'sai') {
@@ -195,7 +196,7 @@ export function criaAjudantes(A) {
       h.g.updateMatrixWorld(true);
       if (h.estado === 'tchau' && h.ossos && h.ossos.Rupperarm) { // braço direito levantado, abanando a mão
         h.ossos.Rupperarm.getWorldPosition(_a); _f.set(Math.sin(h.yaw), 0, Math.cos(h.yaw)); _l.set(-_f.z, 0, _f.x); // _l aqui = direita do boneco
-        const k = h.alt / 1.75, alvo = _a.clone().addScaledVector(_l, (.28 + Math.sin(h.t * 12) * .13) * k).addScaledVector(_f, .12 * k).add(_c.set(0, .5 * k, 0));
+        const k = h.alt / 1.75, alvo = _a.clone().addScaledVector(_l, (.28 + Math.sin(h.t * (h.durTchau < 2 ? 18 : 12)) * .13) * k).addScaledVector(_f, .12 * k).add(_c.set(0, .5 * k, 0));
         A.ikBraco([h.ossos.Rupperarm, h.ossos.Rforearm, h.ossos.Rhand], alvo, _l.clone());
       }
       if (h.carrinho) {
