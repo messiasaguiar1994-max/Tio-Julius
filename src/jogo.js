@@ -506,7 +506,7 @@ function posicionaBalao() {
     const hx = x; x = Math.max(bw / 2 + 8, Math.min(SW - bw / 2 - 6, hx + bw * .34));
     cauda = Math.round(Math.max(bw * .1, Math.min(bw * .9, hx - (x - bw / 2))));
   }
-  if (CFG.jogo) { const u = SW / 100; x = bw / 2 + u * 2.5; y = bh + u * 24.5; cauda = null; } // modo jogo: balão fixo no canto de cima à esquerda (não tampa quem mandou ajudante nem o tchau)
+  if (CFG.jogo) { const u = SW / 100; x = bw / 2 + u * 8.5; y = bh + u * 30; cauda = null; } // modo jogo: balão fixo no canto de cima à esquerda (não tampa quem mandou ajudante nem o tchau)
   else if (cenaTouro || tio.balaoCanto) { x = bw / 2 + 6; y = bh + SH * .095; } // cena do touro: balão no canto de cima à esquerda (não tampa a pessoa montada)
   x = Math.round(x - bw / 2); y = Math.round(y - bh);
   if (x !== bx || y !== by) { bx = x; by = y; balao.style.transform = `translate(${x}px, ${y}px)`; }
@@ -760,6 +760,7 @@ async function tocarProxima() {
   const comBalao = f.tipo !== 'monologo' && f.tipo !== 'operador'; // falando sozinho: só a voz, sem balão
   balao.classList.toggle('vip', !!f.vip);
   if (comBalao) { balao.style.display = 'block'; bw = 0; balao.classList.remove('sai'); void balao.offsetWidth; balao.classList.add('entra'); }
+  if (comBalao && CFG.jogo && f.tipo === 'presente') { const seqB = balaoCenaSeq; setTimeout(() => { if (seqB === balaoCenaSeq && falaAtual === f) { balao.classList.remove('entra'); balao.classList.add('sai'); setTimeout(() => { if (seqB === balaoCenaSeq && falaAtual === f) balao.style.display = 'none'; }, 350); } }, 2000); } // agradecimento: o balão aparece 2 s e some (a pessoa se vê trabalhando)
   tio.falando = true; camForce = tio.estado === 'acao' ? null : 'frente';
   somDaFala = temVoz || !!f.forcaSom;
   aplaudindo = f.tipo === 'presente';

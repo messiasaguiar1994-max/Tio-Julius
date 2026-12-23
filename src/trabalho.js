@@ -662,7 +662,7 @@ export function criaTrabalho(C) {
     const controlando = agora < (J.manualAte || 0); // você está mexendo no tio: a câmera fica parada no ângulo (senão as teclas mudariam de direção)
     const fz = Math.cos(tio.yaw); if (!J.pausa && !controlando && Math.abs(fz) > .4) camLadoZ = Math.sign(fz);
     let alvo = Math.atan2(-.4, .92 * camLadoZ); // na frente dele, um pouco pro lado da rua
-    if (tio.pos.z < BOCA.z + 3.6) alvo = -Math.PI / 2; // no caminhão: de lado, pra a carroceria não tampar
+    if (tio.pos.z < BOCA.z + 7) alvo = -Math.PI / 2; // chegando no caminhão: de lado, pela rua (a câmera nunca entra na carroceria)
     if (controlando && camAlvoAnt !== null) alvo = camAlvoAnt; camAlvoAnt = alvo;
     // câmera no mouse (clicar e arrastar / rodinha): fica onde você deixou enquanto joga; parado ~10 s, volta pra frente do tio
     if (controlando && camUser.ate > agora) camUser.ate = Math.max(camUser.ate, agora + 10000);
@@ -672,6 +672,8 @@ export function criaTrabalho(C) {
     const D = camUser.dist, hz = Math.cos(camUser.pitch) * D, ox = Math.sin(camAng) * hz, oz = Math.cos(camAng) * hz;
     cp.set(mouse ? Math.max(RUA - 8.8, Math.min(RUA + 9.4, tio.pos.x + ox)) : Math.max(RUA - 3.2, tio.pos.x + ox), Math.max(.4, tio.pos.y + 1.25 + Math.sin(camUser.pitch) * D), tio.pos.z + oz);
     cl.set(tio.pos.x - ox * .08, tio.pos.y + 1.25, tio.pos.z - oz * .08);
+    // trava: se a câmera fosse ficar dentro do caminhão (ou rente a ele), sai pelo lado da rua
+    if (caminhao && caminhao.visible && cp.x > CX0 - .8 && cp.x < CX1 + .8 && cp.z > CZ0 - .8 && cp.z < CZ1 + 1.2) cp.x = CX0 - .8;
     return [cp, cl];
   }
   // dentro da área do jogo não passam pedestres (eles atravessariam o tio)
