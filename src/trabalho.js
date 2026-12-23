@@ -333,7 +333,7 @@ export function criaTrabalho(C) {
       if (d > .15 && J.t < 3) { const s2 = Math.min(d, 3.2 * dt); tio.pos.x += dx / d * s2; tio.pos.z += dz / d * s2; tio.pos.y = chaoY(tio.pos.x); tio.yaw = Math.atan2(dx, dz); anim('correndo', .2); return true; }
       foiPraFesta = true; tio.yaw = Math.atan2(J.festaCam.cp.x - tio.pos.x, J.festaCam.cp.z - tio.pos.z); anim('comemorando', .2, 1);
       J.t = 0; pres.festa();
-      const top = Object.entries(J.top || {}).sort((a, b) => ((b[1].d || 0) - (a[1].d || 0) || b[1].n - a[1].n)).slice(0, 3).map(x => x[0]);
+      const top = Object.entries(J.top || {}).sort((a, b) => ((b[1].d || 0) - (a[1].d || 0) || b[1].n - a[1].n)).slice(0, 5).map(x => x[0]);
       try { window.__sock && window.__sock.emit('jogoFesta', { nomes: top }); } catch { }
       return false;
     });

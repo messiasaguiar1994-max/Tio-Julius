@@ -1760,7 +1760,7 @@ io.on('connection', (s) => {
   s.on('jogoPiloto', (d) => io.emit('jogoPlacar', { ...(sessao.jogo || {}), piloto: !!(d && d.on), pilotoAte: (d && d.ate) || 0 }));
   s.on('jogoFesta', async (d) => { // caminhão cheio: o tio comemora e agradece quem mais ajudou (só a tela do jogo)
     try {
-      const nomes = (Array.isArray(d && d.nomes) ? d.nomes : []).slice(0, 3).map(n => limpaNome(String(n || '').slice(0, 30))).filter(Boolean);
+      const nomes = (Array.isArray(d && d.nomes) ? d.nomes : []).slice(0, 5).map(n => limpaNome(String(n || '').slice(0, 30))).filter(Boolean);
       const lista = nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : (nomes[0] || '');
       const opcoes = lista ? [
         `Caminhão cheio! Mil jornais! Obrigado, ${lista}! Minhas costas vão dormir sorrindo hoje!`,
