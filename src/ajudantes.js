@@ -192,7 +192,7 @@ export function criaAjudantes(A) {
           A.ikBraco([h.ossos.Lupperarm, h.ossos.Lforearm, h.ossos.Lhand], h.carrinho.localToWorld(md.clone()), _l.clone());
           A.ikBraco([h.ossos.Rupperarm, h.ossos.Rforearm, h.ossos.Rhand], h.carrinho.localToWorld(me.clone()), _l.clone().negate()); }
         if (h.osCab) h.osCab.getWorldPosition(_a); else _a.copy(h.pos).setY(h.pos.y + h.alt);
-        h.sp.position.set(_a.x, _a.y + .4 * h.alt / 1.75, _a.z);
+        h.sp.position.set(_a.x, _a.y + h.sp.scale.y / 2 + .3 * h.alt / 1.75, _a.z); // foto e nome inteiros acima da cabeça
         continue;
       }
       // braços: sobem pra segurar a carga e descem quando solta
@@ -215,7 +215,7 @@ export function criaAjudantes(A) {
       }
       // nome e foto de quem mandou, em cima da cabeça
       if (h.osCab) h.osCab.getWorldPosition(_a); else _a.copy(h.pos).setY(h.pos.y + h.alt);
-      h.sp.position.set(_a.x, _a.y + .4 * h.alt / 1.75, _a.z);
+      h.sp.position.set(_a.x, _a.y + h.sp.scale.y / 2 + .3 * h.alt / 1.75, _a.z); // foto e nome inteiros acima da cabeça
     }
     // carga voando pro caminhão / pro balde
     for (let i = voos.length - 1; i >= 0; i--) {

@@ -188,7 +188,7 @@ export function criaTrabalho(C) {
 
   // ---------------- controles: teclado desta tela + controle remoto (página /controle.html)
   const tecla = { w: 0, a: 0, s: 0, d: 0, shift: 0 }, remoto = { w: 0, a: 0, s: 0, d: 0, shift: 0 };
-  let pedeAcao = false, ultimoManual = 0;
+  let pedeAcao = false, ultimoManual = 0, ctrlF = null, ctrlAte = 0;
   const MAPA = { w: 'w', arrowup: 'w', a: 'a', arrowleft: 'a', s: 's', arrowdown: 's', d: 'd', arrowright: 'd', shift: 'shift' };
   addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
@@ -444,7 +444,12 @@ export function criaTrabalho(C) {
         else if (d > .15) { ix = dx / d; iz = dz / d; }
       }
     } else {
-      ix = (tecla.d || remoto.d) - (tecla.a || remoto.a); iz = (tecla.s || remoto.s) - (tecla.w || remoto.w);
+      // teclas relativas à CÂMERA: W = pra dentro da tela, S = pra fora, A = esquerda, D = direita.
+      // A direção é "congelada" no começo do toque, pra não mudar enquanto a tecla está apertada.
+      const fw = (tecla.w || remoto.w) - (tecla.s || remoto.s), rt = (tecla.d || remoto.d) - (tecla.a || remoto.a);
+      if ((fw || rt) && (!ctrlF || agora > ctrlAte)) { const c = window.__cam; let fx = 0, fz = -1; if (c) { fx = tio.pos.x - c.position.x; fz = tio.pos.z - c.position.z; const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; } ctrlF = [fx, fz]; }
+      if (fw || rt) { ctrlAte = agora + 400; J.manualAte = agora + 1800; }
+      if (ctrlF) { const [fx, fz] = ctrlF; ix = fx * fw - fz * rt; iz = fz * fw + fx * rt; }
     }
     if (pedeAcao) { pedeAcao = false; acaoBotao(); }
     const k = Math.hypot(ix, iz);
@@ -550,19 +555,25 @@ export function criaTrabalho(C) {
   }
 
   // ---------------- câmera do jogo: alta, de frente pra rua (a banca no fundo, o caminhão perto)
-  let camAng = Math.atan2(-.4, .92), camLadoZ = 1, camT = performance.now(), cabecaYaw = 0;
+  let camAlvoAnt = null, camAng = Math.atan2(-.4, .92), camLadoZ = 1, camT = performance.now(), cabecaYaw = 0;
   function camera(cp, cl) {
     if (J.fase === 'moto' && moto && moto.M.ativo) return moto.camera(cp, cl);
     if (pres.camera(cp, cl)) return [cp, cl]; // câmera da cena do presente
+    if (pres.temCena() || J.cafe) { // durante as cenas: o mesmo ângulo de antes (câmera fixa atrás, acompanhando de lado)
+      const cx = CAM_X + (tio.pos.x - CAM_X) * .75;
+      cp.set(cx, tio.pos.y + 3.6, tio.pos.z + 5.6); cl.set(cx - .3, 1.05, tio.pos.z - 2.6); return [cp, cl];
+    }
     if (J.festaCam) { cp.copy(J.festaCam.cp); cl.copy(J.festaCam.cl); return [cp, cl]; } // caminhão cheio: câmera parada mostrando o tio e a turma
     const fh = !J.fim && ajud.foco && ajud.foco();
-    if (fh) { const fx = Math.sin(fh.yaw), fz2 = Math.cos(fh.yaw); cp.set(fh.pos.x + fx * 3.1, fh.pos.y + 1.7, fh.pos.z + fz2 * 3.1); cl.set(fh.pos.x, fh.pos.y + 1.4, fh.pos.z); return [cp, cl]; } // quem mandou rosa se vê chegando
+    if (fh) { const fx = Math.sin(fh.yaw), fz2 = Math.cos(fh.yaw); cp.set(fh.pos.x + fx * 3.6, fh.pos.y + 1.75, fh.pos.z + fz2 * 3.6); cl.set(fh.pos.x, fh.pos.y + 1.7, fh.pos.z); return [cp, cl]; } // quem mandou rosa se vê chegando
     // câmera SEMPRE NA FRENTE do tio (na diagonal, do lado da rua): o público vê o rosto dele quase o tempo todo.
     // Quando ele vira pra voltar, a câmera dá a volta devagar pelo lado da rua (nunca entra nos prédios nem no caminhão).
     const agora = performance.now(), dt = Math.min(.1, (agora - camT) / 1000); camT = agora;
-    const fz = Math.cos(tio.yaw); if (!J.pausa && Math.abs(fz) > .4) camLadoZ = Math.sign(fz);
+    const controlando = agora < (J.manualAte || 0); // você está mexendo no tio: a câmera fica parada no ângulo (senão as teclas mudariam de direção)
+    const fz = Math.cos(tio.yaw); if (!J.pausa && !controlando && Math.abs(fz) > .4) camLadoZ = Math.sign(fz);
     let alvo = Math.atan2(-.4, .92 * camLadoZ); // na frente dele, um pouco pro lado da rua
     if (tio.pos.z < BOCA.z + 3.6) alvo = -Math.PI / 2; // no caminhão: de lado, pra a carroceria não tampar
+    if (controlando && camAlvoAnt !== null) alvo = camAlvoAnt; camAlvoAnt = alvo;
     let d = alvo - camAng; d = Math.atan2(Math.sin(d), Math.cos(d)); camAng += d * Math.min(1, dt * 2.8);
     const D = 5.4, ox = Math.sin(camAng) * D, oz = Math.cos(camAng) * D;
     cp.set(Math.max(RUA - 3.2, tio.pos.x + ox), tio.pos.y + 2.3, tio.pos.z + oz);
