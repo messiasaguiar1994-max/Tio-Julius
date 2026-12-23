@@ -31,6 +31,29 @@ export function criaTrabalho(C) {
   const AZ0 = CAMINHAO.z - 6.5, AZ1 = PEGA.z + 8;                      // o quarteirão todo, de esquina a esquina
   // o caminhão é sólido: o tio não atravessa ele
   const CX0 = CAMINHAO.x - 1.55, CX1 = CAMINHAO.x + 1.55, CZ0 = CAMINHAO.z - 4.3, CZ1 = BOCA.z + .35;
+  // objetos sólidos da calçada: o tio esbarra e contorna (não atravessa)
+  let SOLIDOS = null;
+  function solidos() {
+    if (SOLIDOS) return SOLIDOS;
+    SOLIDOS = [{ x: RUA + 4.35, z: PILHA.z - 6.5, r: .5 }]; // o poste verde da ventania
+    if (nodePos) for (let j = 0; j <= 4; j++) { const Z = nodePos(j);
+      SOLIDOS.push({ x: RUA + 4.3, z: Z + 11.2, r: .5 }, { x: RUA - 4.3, z: Z - 11.2, r: .5 }, // postes de luz
+        { x: RUA + 4.3, z: Z + 4.3, r: .45 }, { x: RUA - 4.3, z: Z - 4.3, r: .45 }, // semáforos
+        { x: RUA + 4.3, z: Z - 16, r: .6 }); // hidrante
+      if (j % 2 === 0) SOLIDOS.push({ x: RUA + 9.55, z: Z + 14, r: .7 }); // caixa de correio azul
+    }
+    return SOLIDOS;
+  }
+  function tiraDosObjetos(p, mx, mz) {
+    for (const o of solidos()) {
+      const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz);
+      if (d >= o.r || d < 1e-4) continue;
+      const nx = dx / d, nz = dz / d;
+      p.x = o.x + nx * o.r; p.z = o.z + nz * o.r; // empurra pra fora
+      const ml = Math.hypot(mx || 0, mz || 0);
+      if (ml > .01 && (-(mx * nx + mz * nz)) / ml > .9) { const lado = (mx * nz - mz * nx) >= 0 ? 1 : -1; p.x += -nz * lado * .04; p.z += nx * lado * .04; } // de frente: escorrega pro lado pra contornar
+    }
+  }
   function tiraDoCaminhao(p) {
     if (!(caminhao && caminhao.visible && Math.abs(caminhao.position.z - CAMINHAO.z) < .5)) return;
     if (p.x > CX0 && p.x < CX1 && p.z > CZ0 && p.z < CZ1) {
@@ -465,7 +488,7 @@ export function criaTrabalho(C) {
       // anda normal; segurando SHIFT, corre (o piloto automático corre)
       const corre = turbo || tecla.shift || remoto.shift || (J.piloto && !manual);
       const vel = (J.carregando ? (corre ? 2.7 : 1.7) : (corre ? 3.6 : 1.9)) * (agora < J.boost ? 1.3 : 1) * (turbo ? 3.2 : 1);
-      tio.pos.x = clampX(tio.pos.x + ix * vel * dt); tio.pos.z = clampZ(tio.pos.z + iz * vel * dt); tiraDoCaminhao(tio.pos); tio.pos.y = Math.abs(tio.pos.x - RUA) < 3.65 ? .02 : .16; // no asfalto ou na calçada (o meio-fio começa antes dos 4 m)
+      tio.pos.x = clampX(tio.pos.x + ix * vel * dt); tio.pos.z = clampZ(tio.pos.z + iz * vel * dt); tiraDoCaminhao(tio.pos); tiraDosObjetos(tio.pos, ix, iz); tio.pos.y = Math.abs(tio.pos.x - RUA) < 3.65 ? .02 : .16; // no asfalto ou na calçada (o meio-fio começa antes dos 4 m)
       tio.yawAlvo = Math.atan2(ix, iz);
       if (J.estado === 'livre') {
         if (J.carregando) anim('correndo_com_caixa', .2, Math.min(2.6, vel / 2.7));
@@ -490,7 +513,7 @@ export function criaTrabalho(C) {
       }
       if (J.t > 1.15) J.estado = 'livre';
     } else if (J.estado === 'pular') { if (J.t > .85) J.estado = 'livre'; }
-    else if (J.estado === 'tropeco') { if (J.t < .9) { tio.pos.x = clampX(tio.pos.x + Math.sin(tio.yaw) * 1.2 * dt); tio.pos.z = clampZ(tio.pos.z + Math.cos(tio.yaw) * 1.2 * dt); } if (J.t > 2.3) J.estado = 'livre'; }
+    else if (J.estado === 'tropeco') { if (J.t < .9) { tio.pos.x = clampX(tio.pos.x + Math.sin(tio.yaw) * 1.2 * dt); tio.pos.z = clampZ(tio.pos.z + Math.cos(tio.yaw) * 1.2 * dt); tiraDosObjetos(tio.pos, 0, 0); } if (J.t > 2.3) J.estado = 'livre'; }
     else if (J.estado === 'comemora') { if (J.t > 2.9 && !J.festaCam) J.estado = 'livre'; if (J.festaCam && J.t > 2.9) anim(['danca1', 'salsa', 'cancan'].find(c => tio.acts[c]) || 'comemorando', .3, 1); }
   }
 
