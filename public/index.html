@@ -24,6 +24,8 @@
   @keyframes sai { to { opacity: 0; scale: .8; } }
   .b-topo { display: flex; align-items: center; gap: calc(var(--b) * 3); margin-bottom: calc(var(--b) * 2.4); }
   #b-foto { width: calc(var(--b) * 17); height: calc(var(--b) * 17); flex: none; border-radius: 50%; border: calc(var(--b) * .8) solid #f97316; object-fit: cover; background: #f59e0b; box-shadow: 0 0 0 calc(var(--b) * .6) #1b1b1b; }
+  .b-foto-extra { width: calc(var(--b) * 17); height: calc(var(--b) * 17); flex: none; border-radius: 50%; border: calc(var(--b) * .8) solid #f97316; object-fit: cover; background: #f59e0b; box-shadow: 0 0 0 calc(var(--b) * .6) #1b1b1b; margin-left: calc(var(--b) * -8); }
+  .b-topo:has(.b-foto-extra) #b-nome { font-size: calc(var(--b) * 4.8); }
   #b-nome { font-size: calc(var(--b) * 6.2); line-height: 1.1; color: #c2410c; word-break: break-word; }
   #b-perg { font-family: 'Segoe UI', Arial, sans-serif; font-weight: 700; font-size: calc(var(--b) * 5.6); line-height: 1.22; color: #1b1b1b; }
   #b-resp { display: none; }

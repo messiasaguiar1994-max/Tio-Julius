@@ -749,6 +749,12 @@ async function tocarProxima() {
   if (f.prioridadeCena) seguraFilaAte = 0;
   bFoto.src = f.foto || fotoInicial(f.nome);
   bNome.textContent = (f.arroba || f.nome) ? '@' + (f.arroba || f.nome) : '';
+  balao.querySelectorAll('.b-foto-extra').forEach(e => e.remove());
+  if (Array.isArray(f.pessoas) && f.pessoas.length > 1) { // várias pessoas juntas: as fotos lado a lado e todos os nomes
+    const ps = f.pessoas.slice(0, 3); bFoto.src = ps[0].foto || fotoInicial(ps[0].nome);
+    for (const p of ps.slice(1).reverse()) { const im = document.createElement('img'); im.className = 'b-foto-extra'; im.alt = ''; im.src = p.foto || fotoInicial(p.nome); bFoto.after(im); }
+    bNome.textContent = ps.map(p => '@' + (p.arroba || p.nome)).join(', ');
+  }
   if (f.presenteImg || f.tipo === 'presente') montaPresenteNoBalao(f); // figura + nome do presente (e "3x" se veio mais de um)
   else {
     bPerg.textContent = f.pergunta || (f.tipo === 'chegada' ? 'chegou na live 👋' : '');
@@ -2572,6 +2578,7 @@ function botoesTeste() {
     bt('🔄 Zerar placar', () => trabalho && trabalho.controleRemoto({ zera: 1 }));
     bt('👋 Tchau', () => trabalho && trabalho.tchau());
     bt('🌹 1 ajudante', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Rose', qtd: 1, moedas: 1 }));
+    bt('🌹 3 pessoas juntas', () => window.__sock && window.__sock.emit('testeRosasJuntas'));
     bt('🌹 x10 ajudantes', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Rose', qtd: 10, moedas: 1 }));
     bt('☕ Café (Finger Heart)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Finger Heart', qtd: 1, moedas: 5, teste: true }));
     bt('🐦 Passarada (Slow Motion)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Slow Motion', qtd: 1, moedas: 1, teste: true }));

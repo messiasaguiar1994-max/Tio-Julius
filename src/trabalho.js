@@ -200,7 +200,7 @@ export function criaTrabalho(C) {
   function escurece(fn) { if (!fade) return fn(); fade.classList.add('mostra'); setTimeout(() => { try { fn(); } finally { setTimeout(() => fade.classList.remove('mostra'), 250); } }, 550); }
   function pop(txt, cor) {
     if (!pops) return; const d = document.createElement('div'); d.className = 'pop'; d.textContent = txt; if (cor) d.style.color = cor;
-    d.style.left = (30 + Math.random() * 40) + '%'; pops.appendChild(d); setTimeout(() => d.remove(), 2600);
+    d.style.left = (40 + Math.random() * 20) + '%'; d.style.marginTop = 'calc(var(--u) * ' + (pops.children.length % 4) * 6 + ')'; pops.appendChild(d); // vários juntos: um embaixo do outro setTimeout(() => d.remove(), 2600);
   }
   function ajuda() {
     aviso(J.fase === 'moto'

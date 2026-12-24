@@ -514,7 +514,34 @@ async function agradeceNaHora(it, destino) {
     const agora = Date.now(), ult = AGRADECEU_JOGO.get(it.nome) || 0;
     if (!destino && agora - ult < 4e3 && !it.depoisDoTurbo) { console.log('  (já agradeceu', it.nome, 'agora mesmo)'); return; } // agradece todo presente (só não repete no mesmo instante)
     if (!destino) { AGRADECEU_JOGO.set(it.nome, agora); if (AGRADECEU_JOGO.size > 500) AGRADECEU_JOGO.clear(); }
-    const resposta = linhaAgradeceJogo(it);
+    const ev = it.evJogo || tipoJogo(it.gift, it.moedas);
+    if (!destino && !it.depoisDoTurbo && !CENAS_JOGO.has(ev)) return juntaAjudante(it); // rosas de várias pessoas juntas: um agradecimento só pra todas
+    return enviaAgradece(it, linhaAgradeceJogo(it), destino);
+  } catch (e) { console.log('Erro no agradecimento na hora:', e.message); }
+}
+// junta quem mandou ajudante quase ao mesmo tempo (até 3 pessoas, janela de 2,5 s)
+// e o tio agradece todas de uma vez, citando cada nome
+const GRUPO_AJ = { itens: [], t: null };
+function juntaAjudante(it) {
+  const k = limpaNome(it.nome);
+  const ja = GRUPO_AJ.itens.find(x => limpaNome(x.nome) === k);
+  if (ja) ja.qtd = (ja.qtd || 1) + (it.qtd || 1); else GRUPO_AJ.itens.push({ ...it });
+  if (GRUPO_AJ.itens.length >= 3) return soltaGrupo();
+  if (!GRUPO_AJ.t) GRUPO_AJ.t = setTimeout(soltaGrupo, 2500);
+}
+function soltaGrupo(destino, lista) {
+  let itens = lista;
+  if (!itens) { clearTimeout(GRUPO_AJ.t); GRUPO_AJ.t = null; itens = GRUPO_AJ.itens.splice(0, 3); }
+  if (!itens.length) return;
+  if (itens.length === 1) return enviaAgradece(itens[0], linhaAgradeceJogo(itens[0]), destino);
+  const nomes = itens.map(x => limpaNome(x.nome));
+  const ns = nomes.length === 2 ? `${nomes[0]} e ${nomes[1]}` : `${nomes[0]}, ${nomes[1]} e ${nomes[2]}`;
+  const resposta = daPilha('grupoAj', AGRADECE_GRUPO)(ns);
+  const pessoas = itens.map(x => ({ nome: x.nome, arroba: x.arroba || x.nome, foto: x.foto || '' }));
+  return enviaAgradece({ ...itens[0], qtd: itens.length }, resposta, destino, pessoas);
+}
+async function enviaAgradece(it, resposta, destino, pessoas) {
+  try {
     let buf = null, qual = 'fish';
     const geraVoz = (async () => { let b = null; try { b = await vozFish(resposta, sessao.voz); } catch { } if (!b) { qual = 'microsoft'; try { b = await vozEdge(resposta); } catch { } } return b; })();
     buf = await Promise.race([geraVoz, new Promise(r => setTimeout(() => r(null), 12000))]);
@@ -523,7 +550,7 @@ async function agradeceNaHora(it, destino) {
     if (buf) { const id = randomUUID(); audios.set(id, { buf, t: Date.now() }); audio = '/audio/' + id; }
     if (!destino) sessao.ultimaFala = Date.now(); // agradecimento NÃO trava os comentários: a tela intercala 3 agradecimentos + 1 comentário
     console.log('Fala enviada: [agradece na hora' + (destino ? ' · teste' : '') + ']', it.nome, '|', resposta.slice(0, 60), '| voz:', qual);
-    const fala = { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: null, vip: false, danca: false, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: '', presenteImg: it.giftImg || IMG_CENA_JOGO[it.evJogo] || IMG_CENA_JOGO.ajudante, resposta, audio, tipo: 'presente', evento: null, gift: it.gift || '', moedas: it.moedas || 1, jornaisJa: true, urgente: true, prioridadeCena: !!it.depoisDoTurbo, evJogo: it.evJogo || null, cenaId: it.cenaId || null, teste: !!destino, prioridade: false };
+    const fala = { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: null, vip: false, danca: false, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: '', presenteImg: it.giftImg || IMG_CENA_JOGO[it.evJogo] || IMG_CENA_JOGO.ajudante, resposta, audio, tipo: 'presente', evento: null, gift: it.gift || '', moedas: it.moedas || 1, jornaisJa: true, urgente: true, prioridadeCena: !!it.depoisDoTurbo, evJogo: it.evJogo || null, cenaId: it.cenaId || null, teste: !!destino, prioridade: false, pessoas: pessoas || null };
     if (!destino) { FALAS_PRESENTE.add(fala.id); if (FALAS_PRESENTE.size > 500) FALAS_PRESENTE.clear(); }
     if (destino) destino.emit('fala', fala); else io.emit('fala', fala);
   } catch (e) { console.log('Erro no agradecimento na hora:', e.message); }
@@ -663,6 +690,32 @@ const AGRADECE_AJUDANTE = [ // a pessoa que mandou É o ajudante: o tio fala dir
   (n) => `${n}, valeu! Hoje eu vou dormir cedo pra economizar luz, e descansado graças a você.`,
   (n) => `Obrigado, ${n}! Seu trabalho é tão bom que eu vou cobrar do patrão como se fosse meu.`,
   (n) => `${n}, que maravilha! Você carregando e eu aqui, aposentado antes do tempo.`,
+];
+const AGRADECE_GRUPO = [ // várias pessoas mandaram ajudante juntas: o tio fala com todas ("vocês")
+  (n) => `Valeu, ${n}! Com vocês de ajudante eu posso tirar férias e ainda cobrar hora extra do patrão!`,
+  (n) => `${n}, que turma boa! Com vocês carregando, eu vou só apontar onde põe e fingir que tô cansado!`,
+  (n) => `Obrigado, ${n}! Com vocês aqui dá pra encher o caminhão e ainda sobrar tempo pra um cochilo!`,
+  (n) => `${n}! Vocês juntos trabalham mais que a prefeitura inteira! E de graça, que é o melhor!`,
+  (n) => `Valeu, ${n}! Com vocês de ajudante eu vou abrir uma firma. Só não vou pagar ninguém, tá?`,
+  (n) => `Olha só, ${n}! Mutirão no bairro! Depois vocês passam lá em casa pra bater a laje também?`,
+  (n) => `${n}, obrigado! Com vocês, eu economizo o sapato, a lombar e ainda a água do banho!`,
+  (n) => `Valeu, ${n}! Vocês carregam e eu fiscalizo. Fiscal não sua, fiscal só aponta!`,
+  (n) => `${n}! Chegou a equipe toda! Agora sim dá pra pintar minha casa. Vocês levam a tinta, né?`,
+  (n) => `Muito obrigado, ${n}! Com vocês de ajudante, até o patrão vai achar que eu fiquei forte!`,
+  (n) => `${n}, que maravilha! Vocês trabalhando e eu aqui pensando no almoço que ninguém vai pagar!`,
+  (n) => `Valeu, ${n}! Com vocês eu faço o serviço da semana numa tarde e guardo a energia da conta de luz!`,
+  (n) => `${n}! Vocês são mais rápidos que fofoca no bairro! Obrigado, turma!`,
+  (n) => `Obrigado, ${n}! Com vocês aqui eu já posso me aposentar. Só falta o INSS concordar!`,
+  (n) => `${n}, vocês chegaram juntinhos! Parece até mutirão de igreja, só que sem o bolo no final!`,
+  (n) => `Valeu, ${n}! Com vocês de ajudante dá até pra cavar a piscina lá de casa. A pá é de vocês!`,
+  (n) => `${n}! Turma do barulho! Vocês carregam, eu canto, e o caminhão enche sozinho!`,
+  (n) => `Obrigado, ${n}! Com essa equipe eu vou pedir aumento... pra mim, claro!`,
+  (n) => `${n}, que time! Com vocês eu nem preciso tomar café pra ter energia. Economia na padaria!`,
+  (n) => `Valeu, ${n}! Vocês trabalham tanto que eu vou dar uma medalha. De papelão, mas é medalha!`,
+  (n) => `${n}! Com vocês aqui o patrão vai pensar que eu contratei gente. Contratei, só não pago!`,
+  (n) => `Muito obrigado, ${n}! Com vocês de ajudante, eu vou consertar o telhado e o muro no mesmo dia!`,
+  (n) => `${n}, obrigado! Vocês juntos levantam esse bairro! E o meu salário, quem levanta?`,
+  (n) => `Valeu, ${n}! Vocês são a melhor equipe que eu nunca precisei pagar!`,
 ];
 const AGRADECE_AJUDANTES = [
   (n, q) => `${n}! Você veio ${q} vezes?! Trabalha mais que eu num mês inteiro! Muito obrigado!`,
@@ -1798,6 +1851,12 @@ io.on('connection', (s) => {
         agradeceNaHora({ evJogo: d.tipo, depoisDoTurbo: true, tipo: 'presente', nome: 'teste', arroba: 'teste', foto: '', gift: p.gift, giftImg: IMG_CENA_JOGO[d.tipo], moedas: p.moedas, qtd: 1, valor: p.moedas, cenaId }, s);
       }
     }
+  });
+  s.on('testeRosasJuntas', () => { // botão do modo teste: 3 pessoas mandam ajudante juntas (só nesta tela)
+    if (!s.data.teste || Date.now() - (s.data.testeRosas || 0) < 8000) return; s.data.testeRosas = Date.now();
+    const itens = ['Ana', 'Bruno', 'Carla'].map(nome => ({ evJogo: 'ajudante', tipo: 'presente', nome, arroba: nome, foto: '', gift: 'Rose', giftImg: IMG_CENA_JOGO.ajudante, moedas: 1, qtd: 1, valor: 1 }));
+    for (const it of itens) s.emit('jogoPresente', { tipo: 'presente', nome: it.nome, arroba: it.nome, foto: '', gift: 'Rose', giftImg: IMG_CENA_JOGO.ajudante, moedas: 1, qtd: 1, valor: 1, evJogo: 'ajudante', cenaId: null });
+    soltaGrupo(s, itens);
   });
   s.on('jogoGrito', async (tipo, cb) => { cb = typeof cb === 'function' ? cb : () => { };
     const L = GRITOS_JOGO[tipo]; if (!L || Date.now() - (s.data.grito || 0) < 1500) return cb({});
