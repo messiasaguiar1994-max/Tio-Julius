@@ -749,11 +749,16 @@ async function tocarProxima() {
   if (f.prioridadeCena) seguraFilaAte = 0;
   bFoto.src = f.foto || fotoInicial(f.nome);
   bNome.textContent = (f.arroba || f.nome) ? '@' + (f.arroba || f.nome) : '';
-  balao.querySelectorAll('.b-foto-extra').forEach(e => e.remove());
-  if (Array.isArray(f.pessoas) && f.pessoas.length > 1) { // várias pessoas juntas: as fotos lado a lado e todos os nomes
-    const ps = f.pessoas.slice(0, 3); bFoto.src = ps[0].foto || fotoInicial(ps[0].nome);
-    for (const p of ps.slice(1).reverse()) { const im = document.createElement('img'); im.className = 'b-foto-extra'; im.alt = ''; im.src = p.foto || fotoInicial(p.nome); bFoto.after(im); }
-    bNome.textContent = ps.map(p => '@' + (p.arroba || p.nome)).join(', ');
+  balao.querySelectorAll('.b-grupo').forEach(e => e.remove()); bFoto.style.display = ''; bNome.style.display = '';
+  if (Array.isArray(f.pessoas) && f.pessoas.length > 1) { // várias pessoas juntas: cada foto separada, com o nome logo embaixo
+    const g = document.createElement('div'); g.className = 'b-grupo';
+    for (const p of f.pessoas.slice(0, 3)) {
+      const c = document.createElement('div'); c.className = 'b-pess';
+      const im = document.createElement('img'); im.alt = ''; im.src = p.foto || fotoInicial(p.nome);
+      const nm = document.createElement('span'); nm.textContent = '@' + (p.arroba || p.nome);
+      c.append(im, nm); g.appendChild(c);
+    }
+    bFoto.style.display = 'none'; bNome.style.display = 'none'; bFoto.parentNode.appendChild(g);
   }
   if (f.presenteImg || f.tipo === 'presente') montaPresenteNoBalao(f); // figura + nome do presente (e "3x" se veio mais de um)
   else {
