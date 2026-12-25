@@ -2484,14 +2484,17 @@ function loop() {
   // O teto de quadros é o da tela (no OBS, 30 por segundo; no navegador, 60):
   // se o jogo não alcança o teto, desenha com menos detalhe; se sobra folga, volta a nitidez.
   perf.n++; perf.t += dt;
-  if (perf.t > 2) {
+  if (perf.t > 1) { // confere a cada 1 s (reage rápido, antes de engasgar)
     const fps = perf.n / perf.t; perf.n = 0; perf.t = 0;
-    perf.hist.push(fps); if (perf.hist.length > 15) perf.hist.shift();
+    perf.hist.push(fps); if (perf.hist.length > 30) perf.hist.shift();
     const teto = Math.max(...perf.hist) >= 45 ? 60 : 30; // OBS limita em 30
     const agoraP = performance.now();
-    let alvo = escala;
-    if (fps < teto * .86) { alvo = Math.max(.55, escala - .1); perf.bloqSobe = agoraP + 20000; } // travando: alivia
-    else if (fps >= teto * .95 && escala < 1 && agoraP > perf.bloqSobe) alvo = Math.min(1, escala + .05); // com folga: mais nítido
+    // momento pesado (cena, festa ou muitos ajudantes): alivia ANTES de engasgar, pra placa de vídeo sobrar pro OBS
+    let pesado = false; try { pesado = !!window.__cenaAtual || (window.__festaAte || 0) > agoraP || (trabalho && trabalho.ajudantes && trabalho.ajudantes() >= 5); } catch { }
+    const maxE = pesado ? .8 : 1;
+    let alvo = Math.min(escala, maxE);
+    if (fps < teto * .9) { alvo = Math.max(.55, Math.min(alvo, escala - .15)); perf.bloqSobe = agoraP + 20000; } // travando: alivia na hora
+    else if (fps >= teto * .95 && escala < maxE && agoraP > perf.bloqSobe) alvo = Math.min(maxE, escala + .05); // com folga: volta a nitidez aos poucos
     if (alvo !== escala) { escala = +alvo.toFixed(2); renderer.setPixelRatio(escala); }
     const r = perf.rel; r.soma += fps; r.k++; r.min = Math.min(r.min, fps);
     if (agoraP - r.t0 > 30000) { // a cada 30 s: manda pro servidor como o jogo está rodando (aparece nos registros)
