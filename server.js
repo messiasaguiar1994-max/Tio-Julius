@@ -1832,6 +1832,11 @@ io.on('connection', (s) => {
       s.emit('fala', { id: randomUUID(), tipo: 'monologo', festa: true, nome: '', foto: '', pergunta: '', resposta, audio, acao: null, vip: false, danca: false });
     } catch (e) { console.log('Erro na fala do caminhão cheio:', e.message); }
   });
+  s.on('fpsJogo', (d) => { // como o jogo está rodando na tela do OBS (para achar travadas)
+    if (!d || typeof d !== 'object') return;
+    const n = (v) => Math.round(Number(v) * 10) / 10 || 0;
+    console.log(`FPS do jogo${s.data.teste ? ' (teste)' : ''}: ${n(d.fps)} (pior: ${n(d.min)}, teto ${n(d.teto)}) | nitidez ${Math.round(n(d.escala) * 100)}% | ${Math.round(n(d.w))}x${Math.round(n(d.h))} | desenhos ${Math.round(n(d.desenhos))}`);
+  });
   s.on('jogoAgradece', (d) => { // fim da cena do presente: agradece (ou reclama de) quem mandou, com nome/@/foto/presente certos
     if (!d || !CENAS_JOGO.has(d.tipo)) return;
     const itens = Array.isArray(d.itens) && d.itens.length ? d.itens : (Array.isArray(d.nomes) ? d.nomes.map(nome => ({ nome })) : []);

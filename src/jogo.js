@@ -2387,7 +2387,7 @@ window.__naEsquina = () => naEsquina(); window.__offs = () => { const off = (v) 
 window.__evento = (ev, qtd = 1) => receberFala({ qtd, nome: 'teste', foto: '', pergunta: '', presenteImg: ({ garca: 'img/coracao.png', patrao: 'img/dino.png', touro: 'img/capivara.png', diva: 'img/caracol.png' })[ev] || 'img/coracao.png', resposta: ev === 'patrao' ? 'Não acredito que você chamou meu patrão!' : 'Ah, como você faz uma coisa dessas?', resposta2: ev === 'patrao' ? 'Me solta! Me solta! Eu não quero trabalhar!' : null, resposta3: ev === 'patrao' ? 'Olha meu olho roxo! Hoje é minha folga!' : null, briga: ev === 'patrao' ? 'Toma essa pra aprender que hoje é meu dia de folga!' : null, tipo: 'presente', evento: ev });
 
 // ---------------- loop
-const clock = new THREE.Clock(); const perf = { n: 0, t: 0 };
+const clock = new THREE.Clock(); const perf = { n: 0, t: 0, hist: [], bloqSobe: 0, rel: { soma: 0, k: 0, min: 999, t0: performance.now() } };
 let danceTimer = performance.now() + 90000;
 function loop() {
   requestAnimationFrame(loop);
@@ -2480,16 +2480,28 @@ function loop() {
   renderer.render(scene, camera);
   if (trabalho) trabalho.depoisRender(renderer); // modo jogo: bolinha com o tio de frente na moto
   posicionaBalao();
-  // resolução automática: se o PC não aguentar 50 fps, desenha em resolução menor
+  // resolução automática: a melhor nitidez que o PC aguenta SEM travar.
+  // O teto de quadros é o da tela (no OBS, 30 por segundo; no navegador, 60):
+  // se o jogo não alcança o teto, desenha com menos detalhe; se sobra folga, volta a nitidez.
   perf.n++; perf.t += dt;
   if (perf.t > 2) {
     const fps = perf.n / perf.t; perf.n = 0; perf.t = 0;
-    const alvo = fps < 48 ? Math.max(.55, escala - .1) : fps > 58 && escala < 1 ? Math.min(1, escala + .05) : escala;
-    if (alvo !== escala) { escala = alvo; renderer.setPixelRatio(escala); }
+    perf.hist.push(fps); if (perf.hist.length > 15) perf.hist.shift();
+    const teto = Math.max(...perf.hist) >= 45 ? 60 : 30; // OBS limita em 30
+    const agoraP = performance.now();
+    let alvo = escala;
+    if (fps < teto * .86) { alvo = Math.max(.55, escala - .1); perf.bloqSobe = agoraP + 20000; } // travando: alivia
+    else if (fps >= teto * .95 && escala < 1 && agoraP > perf.bloqSobe) alvo = Math.min(1, escala + .05); // com folga: mais nítido
+    if (alvo !== escala) { escala = +alvo.toFixed(2); renderer.setPixelRatio(escala); }
+    const r = perf.rel; r.soma += fps; r.k++; r.min = Math.min(r.min, fps);
+    if (agoraP - r.t0 > 30000) { // a cada 30 s: manda pro servidor como o jogo está rodando (aparece nos registros)
+      try { if (window.__sock && window.__sock.connected) window.__sock.emit('fpsJogo', { fps: +(r.soma / r.k).toFixed(1), min: +r.min.toFixed(1), teto, escala, desenhos: renderer.info.render.calls, w: SW, h: SH }); } catch { }
+      r.soma = 0; r.k = 0; r.min = 999; r.t0 = agoraP;
+    }
   }
 }
 loop();
-window.__info = () => renderer.info.render;
+window.__info = () => renderer.info.render; window.__mem = () => ({ ...renderer.info.memory, prog: renderer.info.programs ? renderer.info.programs.length : 0, objs: (() => { let n = 0; scene.traverse(() => n++); return n; })(), escala });
 window.__dancar = dancar; window.__acao = acao; window.__tio = tio; window.__cam = camera; window.__npcs = npcs;
 
 // ---------------- conexão com o servidor ou modo demonstração
