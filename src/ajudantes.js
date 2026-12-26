@@ -122,14 +122,22 @@ export function criaAjudantes(A) {
     if (!soEsq) A.ikBraco([o.Rupperarm, o.Rforearm, o.Rhand], alvo.clone().addScaledVector(_l, -lado), _l.clone().negate());
   }
 
-  const DANCAS = ['danca1', 'danca2', 'salsa', 'salsa2', 'robo', 'cancan', 'silly', 'maraschino', 'danca'];
+  const DANCAS = ['danca1', 'capoeira', 'cambalhota', 'flutuar', 'danca2', 'salsa', 'salsa2', 'robo', 'cancan', 'silly', 'maraschino', 'danca']; // as que o modelo do ajudante tiver
+  let baralho = [], ultimaDanca = '';
   function comecaDanca(h) {
     const ops = DANCAS.filter(n => h.acts && h.acts[n]); h.t = 0;
     if (!ops.length) { h.estado = 'volta'; return; }
-    h.dAct = h.acts[ops[Math.floor(Math.random() * ops.length)]];
+    // cada ajudante faz uma dança diferente: sorteia de um "baralho" embaralhado (só repete depois de usar todas)
+    // e evita as que os outros ajudantes estão dançando agora
+    const usando = new Set(lista.filter(o => o !== h && o.estado === 'danca' && o.dNome).map(o => o.dNome));
+    let livres = ops.filter(n => !usando.has(n)); if (!livres.length) livres = ops;
+    baralho = baralho.filter(n => livres.includes(n));
+    if (!baralho.length) { baralho = livres.slice(); for (let i = baralho.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [baralho[i], baralho[j]] = [baralho[j], baralho[i]]; } if (baralho.length > 1 && baralho[0] === ultimaDanca) baralho.push(baralho.shift()); }
+    h.dNome = baralho.shift(); ultimaDanca = h.dNome;
+    h.dAct = h.acts[h.dNome];
     h.dAct.reset(); h.dAct.setLoop(THREE.LoopRepeat, Infinity); h.dAct.fadeIn(.3).play(); h.andar.fadeOut(.3);
     const muitos = fila.length + lista.length > 3; // chovendo rosa: tudo mais rápido pra fila andar
-    h.dAct.timeScale = muitos ? 1.5 : 1; h.durDanca = muitos ? .8 + Math.random() * .4 : 2.2 + Math.random() * 1.2; h.estado = 'danca';
+    h.dAct.timeScale = (muitos ? 1.5 : 1) * (.85 + Math.random() * .35); /* cada um num ritmo um pouco diferente */ h.durDanca = muitos ? .8 + Math.random() * .4 : 2.2 + Math.random() * 1.2; h.estado = 'danca';
   }
   function tapinha() { return lista.find(h => h.estado === 'tapinha') || null; }
   function vindo() { return lista.find(h => h.estado === 'vaiTio') || null; }
@@ -279,5 +287,5 @@ export function criaAjudantes(A) {
     for (const v of voos) { (v.R.tira || ((o) => scene.remove(o)))(v.o); v.R.libera(v.n); }
     lista.length = 0; fila.length = 0; voos.length = 0;
   }
-  return { foco, tapinha, vindo, montaCarrinho, update, chegam, chegaCarrinho, limpa, quantos: () => lista.length + fila.length, dbg: () => ({ fila: fila.length, l: lista.map(h => [h.estado, +h.pos.x.toFixed(1), +h.pos.z.toFixed(1)]) }) };
+  return { foco, tapinha, vindo, montaCarrinho, update, chegam, chegaCarrinho, limpa, quantos: () => lista.length + fila.length, dbg: () => ({ fila: fila.length, l: lista.map(h => [h.estado, +h.pos.x.toFixed(1), +h.pos.z.toFixed(1), h.dNome || '']), clips: lista[0] && lista[0].acts ? Object.keys(lista[0].acts) : [] }) };
 }
