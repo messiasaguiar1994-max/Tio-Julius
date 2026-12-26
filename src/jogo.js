@@ -542,7 +542,7 @@ function mostraBalaoCena(f) {
   interrompeFalaAtual(true);
   const seq = ++balaoCenaSeq;
   bFoto.src = f.foto || fotoInicial(f.nome);
-  bNome.textContent = '@' + (f.arroba || f.nome || '');
+  bNome.textContent = f.nome || f.arroba || '';
   montaPresenteNoBalao(f);
   bResp.textContent = '';
   balao.classList.remove('vip', 'sai'); balao.style.display = 'block'; bw = 0;
@@ -748,14 +748,14 @@ async function tocarProxima() {
   seguidasPres = f.tipo === 'presente' ? seguidasPres + 1 : (f.festa ? seguidasPres : 0);
   if (f.prioridadeCena) seguraFilaAte = 0;
   bFoto.src = f.foto || fotoInicial(f.nome);
-  bNome.textContent = (f.arroba || f.nome) ? '@' + (f.arroba || f.nome) : '';
+  bNome.textContent = f.nome || f.arroba || ''; // sempre o nome do perfil, nunca o @
   balao.querySelectorAll('.b-grupo').forEach(e => e.remove()); bFoto.style.display = ''; bNome.style.display = '';
   if (Array.isArray(f.pessoas) && f.pessoas.length > 1) { // várias pessoas juntas: cada foto separada, com o nome logo embaixo
     const g = document.createElement('div'); g.className = 'b-grupo';
     for (const p of f.pessoas.slice(0, 3)) {
       const c = document.createElement('div'); c.className = 'b-pess';
       const im = document.createElement('img'); im.alt = ''; im.src = p.foto || fotoInicial(p.nome);
-      const nm = document.createElement('span'); nm.textContent = '@' + (p.arroba || p.nome);
+      const nm = document.createElement('span'); nm.textContent = p.nome || p.arroba;
       c.append(im, nm); g.appendChild(c);
     }
     bFoto.style.display = 'none'; bNome.style.display = 'none'; bFoto.parentNode.appendChild(g);
@@ -1403,7 +1403,7 @@ function criaMontador(f) {
   if (!osCab) pe.inner.traverse(o => { if (!osCab && o.isBone && /head/i.test(o.name) && !/nub|top|end/i.test(o.name)) osCab = o; });
   if (osCab) osCab.scale.setScalar(.001);
   const cab = fotoCabeca(f.foto, f.nome); scene.add(cab);
-  const rot = document.createElement('div'); rot.className = 'morador'; const sp = document.createElement('span'); sp.textContent = '@' + String(f.nome || f.arroba || '').slice(0, 18); rot.append(sp); // mesmo nome que aparece no balão da mensagem document.getElementById('palco').appendChild(rot);
+  const rot = document.createElement('div'); rot.className = 'morador'; const sp = document.createElement('span'); sp.textContent = String(f.nome || f.arroba || '').slice(0, 18); rot.append(sp); // mesmo nome que aparece no balão da mensagem document.getElementById('palco').appendChild(rot);
   return { holder, pe, ossos: ossosBraco(pe.inner), pernas: ossosP, osCab, cab, rot, yQ, alt: kit.alt, tchau: 0 };
 }
 function hashNome(n) { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) | 0; return h; }
@@ -2122,7 +2122,7 @@ function criaMorador(p) {
   scene.add(holder);
   const rot = document.createElement('div'); rot.className = 'morador';
   const im = document.createElement('img'); im.alt = ''; im.src = p.foto || 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#0f5132"/><text x="20" y="27" font-size="20" text-anchor="middle" fill="#fff" font-family="Arial">' + (p.nome || '?')[0].toUpperCase() + '</text></svg>');
-  const sp = document.createElement('span'); sp.textContent = '@' + (p.arroba || p.nome).slice(0, 18);
+  const sp = document.createElement('span'); sp.textContent = (p.nome || p.arroba).slice(0, 18);
   im.onerror = () => { im.onerror = null; im.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#0f5132"/><text x="20" y="27" font-size="20" text-anchor="middle" fill="#fff" font-family="Arial">' + (p.nome || '?')[0].toUpperCase() + '</text></svg>'); };
   rot.append(sp); document.getElementById('palco').appendChild(rot);
   // a cabeça do boneco vira a foto da pessoa (a cabeça 3D encolhe até sumir)
@@ -2523,7 +2523,7 @@ function proximoSeguidor() {
   segAtivo = true;
   const ini = (s.nome || '?')[0].toUpperCase();
   segEl.querySelector('img').src = s.foto || 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#c2410c"/><text x="20" y="27" font-size="20" text-anchor="middle" fill="#fff" font-family="Arial">' + ini + '</text></svg>');
-  segEl.querySelector('span').textContent = '@' + (s.nome || '').slice(0, 22) + ' seguiu o criador';
+  segEl.querySelector('span').textContent = (s.nome || '').slice(0, 22) + ' seguiu o criador';
   segEl.classList.remove('mostra'); void segEl.offsetWidth; segEl.classList.add('mostra');
   const palco = document.getElementById('palco');
   const cores = ['#f43f5e', '#22c55e', '#3b82f6', '#fbbf24', '#a855f7', '#fff'];
