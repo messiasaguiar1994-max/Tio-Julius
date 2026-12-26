@@ -1419,13 +1419,16 @@ function proximoDaFila() {
 // Os agradecimentos normais esperam; as cenas continuam furando tudo.
 const RAJADA_LIMITE = 10, RAJADA_QTD = 3;
 async function processaRajada() {
-  // pega os comentários mais antigos, um por pessoa (se a pessoa tem 2 esperando, junta os dois numa resposta só)
+  // pega os comentários mais antigos, um por pessoa (se a pessoa tem 2 esperando, responde só o mais novo)
   const pessoas = [];
   for (const i of sessao.fila) if (i.tipo === 'comentario' && !pessoas.includes(i.nome)) { pessoas.push(i.nome); if (pessoas.length >= RAJADA_QTD) break; }
   const lote = pessoas.map(nome => {
     const dela = sessao.fila.filter(i => i.tipo === 'comentario' && i.nome === nome);
     sessao.fila = sessao.fila.filter(i => !(i.tipo === 'comentario' && i.nome === nome));
-    return { ...dela[0], texto: dela.map(i => i.texto).join(' / '), textoTela: dela[dela.length - 1].textoTela || dela[dela.length - 1].texto, salve: dela.every(i => i.pedidoSalve) };
+    // responde o comentário MAIS NOVO da pessoa, e é esse mesmo que aparece no balão
+    // (antes juntava os dois: a IA respondia o antigo e a tela mostrava o novo — resposta sem nada a ver)
+    const ult = dela[dela.length - 1];
+    return { ...ult, texto: ult.texto, textoTela: ult.textoTela || ult.texto, salve: !!ult.pedidoSalve };
   });
   for (const i of lote) if (RE_CUIDADO.test(i.texto || '')) i.cuidado = true;
   const paraIA = lote.filter(i => !i.salve && !i.cuidado);
