@@ -1374,10 +1374,10 @@ function enfileira(item, prioridade = false) {
   // nunca descarta um presente que dispara evento (garça, patrão, capivara); dos outros, guarda os mais caros
   let sobra = Math.max(0, 6 - pres.filter(i => i.evento).length);
   const presFila = pres.filter(i => i.evento || sobra-- > 0);
-  // comentários: ninguém é descartado; só sai da fila quem esperou mais de 5 minutos (a pessoa provavelmente já foi embora)
+  // comentários: ninguém é descartado; só sai da fila quem esperou mais de 2 minutos (a resposta chegaria tarde demais)
   const agora = Date.now();
   if (!item.t) item.t = agora;
-  const vivo = (i) => agora - (i.t || agora) < 300000;
+  const vivo = (i) => agora - (i.t || agora) < 120000;
   const vips = sessao.fila.filter(i => i.tipo !== 'presente' && i.vip && vivo(i));
   const resto = sessao.fila.filter(i => i.tipo !== 'presente' && !i.vip && vivo(i));
   sessao.fila = [...presFila, ...vips, ...resto];
@@ -1419,22 +1419,22 @@ function proximoDaFila() {
 // Os agradecimentos normais esperam; as cenas continuam furando tudo.
 const RAJADA_LIMITE = 10, RAJADA_QTD = 3;
 async function processaRajada() {
-  // pega os comentários mais antigos, um por pessoa (se a pessoa tem 2 esperando, responde só o mais novo)
+  // pega os comentários mais antigos, um por pessoa (se a pessoa tem 2 esperando, responde as duas juntas e mostra as duas)
   const pessoas = [];
   for (const i of sessao.fila) if (i.tipo === 'comentario' && !pessoas.includes(i.nome)) { pessoas.push(i.nome); if (pessoas.length >= RAJADA_QTD) break; }
   const lote = pessoas.map(nome => {
     const dela = sessao.fila.filter(i => i.tipo === 'comentario' && i.nome === nome);
     sessao.fila = sessao.fila.filter(i => !(i.tipo === 'comentario' && i.nome === nome));
-    // responde o comentário MAIS NOVO da pessoa, e é esse mesmo que aparece no balão
-    // (antes juntava os dois: a IA respondia o antigo e a tela mostrava o novo — resposta sem nada a ver)
-    const ult = dela[dela.length - 1];
-    return { ...ult, texto: ult.texto, textoTela: ult.textoTela || ult.texto, salve: !!ult.pedidoSalve };
+    // a pessoa mandou 2+ mensagens: o tio responde as duas juntas E o balão mostra as duas (uma embaixo da outra),
+    // pra quem mandou entender o que ele está respondendo (antes a tela mostrava só a última)
+    const ult = dela[dela.length - 1], dois = dela.slice(-2);
+    return { ...ult, texto: dois.map(i => i.texto).join(' / '), textoTela: dois.map(i => i.textoTela || i.texto).join('\n'), salve: dois.every(i => i.pedidoSalve) };
   });
   for (const i of lote) if (RE_CUIDADO.test(i.texto || '')) i.cuidado = true;
   const paraIA = lote.filter(i => !i.salve && !i.cuidado);
   let respostas = [];
   if (paraIA.length) {
-    const lista = paraIA.map((i, k) => `${k + 1}) ${limpaNome(i.nome)}: "${String(i.texto).slice(0, 160)}"${RE_FE.test(i.texto) ? ' (fala de Deus/fé: responda com respeito, sem piada)' : ''}`).join('\n');
+    const lista = paraIA.map((i, k) => `${k + 1}) ${limpaNome(i.nome)}: "${String(i.texto).slice(0, 160)}"${RE_FE.test(i.texto) ? ' (fala de Deus/fé: responda com respeito, sem piada)' : ''}${String(i.texto).includes(' / ') ? ' (são 2 mensagens da mesma pessoa, separadas por "/": responda as DUAS na mesma resposta)' : ''}`).join('\n');
     const t = await iaTexto(`O chat está muito cheio. Responda RAPIDINHO estes ${paraIA.length} comentários, na MESMA ordem, separados por "||" (duas barras). Cada resposta: no MÁXIMO 14 palavras, começando pelo nome da pessoa, com o MESMO jeito de sempre do Tio Julius (bom humor, o lado pão-duro${jogoAtivo() ? '' : ', bingo, loteria, o bairro e a turma'}), só que mais curto. Não repita a mesma piada nem o mesmo começo entre elas.${jogoAtivo() ? '\n' + contextoJogo() : ''}\n${lista}`, 70 * paraIA.length);
     respostas = t.split(/\s*\|\|\s*/).map(x => x.replace(/^\s*\d+\)\s*/, '').trim()).filter(Boolean);
   }
