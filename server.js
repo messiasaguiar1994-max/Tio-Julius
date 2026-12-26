@@ -1374,10 +1374,10 @@ function enfileira(item, prioridade = false) {
   // nunca descarta um presente que dispara evento (garça, patrão, capivara); dos outros, guarda os mais caros
   let sobra = Math.max(0, 6 - pres.filter(i => i.evento).length);
   const presFila = pres.filter(i => i.evento || sobra-- > 0);
-  // comentários: ninguém é descartado; só sai da fila quem esperou mais de 2 minutos (a resposta chegaria tarde demais)
+  // comentários: ninguém é descartado; só sai da fila quem esperou mais de 5 minutos (a pessoa provavelmente já foi embora)
   const agora = Date.now();
   if (!item.t) item.t = agora;
-  const vivo = (i) => agora - (i.t || agora) < 120000;
+  const vivo = (i) => agora - (i.t || agora) < 300000;
   const vips = sessao.fila.filter(i => i.tipo !== 'presente' && i.vip && vivo(i));
   const resto = sessao.fila.filter(i => i.tipo !== 'presente' && !i.vip && vivo(i));
   sessao.fila = [...presFila, ...vips, ...resto];
