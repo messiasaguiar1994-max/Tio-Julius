@@ -2483,6 +2483,8 @@ function loop() {
   // resolução automática: a melhor nitidez que o PC aguenta SEM travar.
   // O teto de quadros é o da tela (no OBS, 30 por segundo; no navegador, 60):
   // se o jogo não alcança o teto, desenha com menos detalhe; se sobra folga, volta a nitidez.
+  // durante uma cena, o palco é só dela: o balão dos comentários some (fica só quem mandou o presente)
+  if (CFG.jogo) { const emCena = !!window.__cenaAtual && !(falaAtual && (falaAtual.tipo === 'presente' || falaAtual.cenaId || falaAtual.festa)); if (emCena !== balao.classList.contains('some-cena')) balao.classList.toggle('some-cena', emCena); }
   perf.n++; perf.t += dt;
   if (perf.t > 1) { // confere a cada 1 s (reage rápido, antes de engasgar)
     const fps = perf.n / perf.t; perf.n = 0; perf.t = 0;
