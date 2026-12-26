@@ -1435,7 +1435,7 @@ async function processaRajada() {
   let respostas = [];
   if (paraIA.length) {
     const lista = paraIA.map((i, k) => `${k + 1}) ${limpaNome(i.nome)}: "${String(i.texto).slice(0, 160)}"${RE_FE.test(i.texto) ? ' (fala de Deus/fé: responda com respeito, sem piada)' : ''}${String(i.texto).includes(' / ') ? ' (são 2 mensagens da mesma pessoa, separadas por "/": responda as DUAS na mesma resposta)' : ''}`).join('\n');
-    const t = await iaTexto(`O chat está muito cheio. Responda RAPIDINHO estes ${paraIA.length} comentários, na MESMA ordem, separados por "||" (duas barras). Cada resposta: entre 10 e 20 palavras, começando pelo nome da pessoa, respondendo EXATAMENTE o que ELA disse (específica, nada genérico) e com UMA tirada criativa e engraçada (comparação, exagero, o lado liso/pão-duro). Exemplo de tom: "Grazi, nem pensa, tô mais liso que sabonete!" || "Mateus, o Cris tá dormindo ou fazendo tarefa da escola, coitado." || "Ana, falta mais jornal do que minha coluna consegue carregar!". com o MESMO jeito de sempre do Tio Julius (bom humor, o lado pão-duro${jogoAtivo() ? '' : ', bingo, loteria, o bairro e a turma'}), só que mais curto. Não repita a mesma piada nem o mesmo começo entre elas.${jogoAtivo() ? '\n' + contextoJogo() : ''}\n${lista}`, 95 * paraIA.length);
+    const t = await iaTexto(`O chat está muito cheio. Responda RAPIDINHO estes ${paraIA.length} comentários, na MESMA ordem, separados por "||" (duas barras). Cada resposta: no MÁXIMO 12 palavras, começando pelo nome da pessoa e respondendo EXATAMENTE o que ELA disse (específica, nada genérico), com o MESMO jeito de sempre do Tio Julius (bom humor, o lado pão-duro${jogoAtivo() ? '' : ', bingo, loteria, o bairro e a turma'}), só que mais curto. Não repita a mesma piada nem o mesmo começo entre elas.${jogoAtivo() ? '\n' + contextoJogo() : ''}\n${lista}`, 70 * paraIA.length);
     respostas = t.split(/\s*\|\|\s*/).map(x => x.replace(/^\s*\d+\)\s*/, '').trim()).filter(Boolean);
   }
   const falas = [];
@@ -1443,7 +1443,7 @@ async function processaRajada() {
   for (const i of lote) {
     let r = i.salve ? recusaSalve(i.nome) : i.cuidado ? await respostaIA(i.nome, i.texto, 'comentario', i) : respostas[k++];
     if (!r) { sessao.fila.unshift(i); continue; } // a IA não respondeu essa: volta pra fila e vai do jeito normal
-    r = semPresente(r.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim()).slice(0, 220);
+    r = semPresente(r.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim()).slice(0, 160);
     falas.push({ i, r });
   }
   if (!falas.length) return false;
