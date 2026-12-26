@@ -749,19 +749,8 @@ async function tocarProxima() {
   if (f.prioridadeCena) seguraFilaAte = 0;
   bFoto.src = f.foto || fotoInicial(f.nome);
   bNome.textContent = f.nome || f.arroba || ''; // sempre o nome do perfil, nunca o @
-  balao.querySelectorAll('.b-grupo, .b-lista').forEach(e => e.remove()); bFoto.style.display = ''; bNome.style.display = ''; balao.classList.remove('lista');
-  const listaCom = Array.isArray(f.pessoas) && f.pessoas.length > 1 && f.tipo === 'comentario';
-  if (listaCom) { // chat cheio: várias pessoas numa fala só — cada linha com foto, nome e a mensagem dela
-    const l = document.createElement('div'); l.className = 'b-lista';
-    for (const p of f.pessoas.slice(0, 5)) {
-      const c = document.createElement('div'); c.className = 'b-linha';
-      const im = document.createElement('img'); im.alt = ''; im.src = p.foto || fotoInicial(p.nome);
-      const tx = document.createElement('div'); const nm = document.createElement('b'); nm.textContent = p.nome || p.arroba;
-      const ms = document.createElement('span'); ms.textContent = p.texto || ''; tx.append(nm, ms);
-      c.append(im, tx); l.appendChild(c);
-    }
-    bFoto.style.display = 'none'; bNome.style.display = 'none'; bFoto.parentNode.appendChild(l); balao.classList.add('lista');
-  } else if (Array.isArray(f.pessoas) && f.pessoas.length > 1) { // várias pessoas juntas: cada foto separada, com o nome logo embaixo
+  balao.querySelectorAll('.b-grupo').forEach(e => e.remove()); bFoto.style.display = ''; bNome.style.display = '';
+  if (Array.isArray(f.pessoas) && f.pessoas.length > 1) { // várias pessoas juntas: cada foto separada, com o nome logo embaixo
     const g = document.createElement('div'); g.className = 'b-grupo';
     for (const p of f.pessoas.slice(0, 3)) {
       const c = document.createElement('div'); c.className = 'b-pess';
@@ -773,7 +762,7 @@ async function tocarProxima() {
   }
   if (f.presenteImg || f.tipo === 'presente') montaPresenteNoBalao(f); // figura + nome do presente (e "3x" se veio mais de um)
   else {
-    bPerg.textContent = listaCom ? '' : (f.pergunta || (f.tipo === 'chegada' ? 'chegou na live 👋' : ''));
+    bPerg.textContent = f.pergunta || (f.tipo === 'chegada' ? 'chegou na live 👋' : '');
     bPerg.style.display = bPerg.textContent ? 'block' : 'none';
   }
   bResp.textContent = '';

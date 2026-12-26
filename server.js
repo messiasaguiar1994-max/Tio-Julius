@@ -1374,10 +1374,10 @@ function enfileira(item, prioridade = false) {
   // nunca descarta um presente que dispara evento (garça, patrão, capivara); dos outros, guarda os mais caros
   let sobra = Math.max(0, 6 - pres.filter(i => i.evento).length);
   const presFila = pres.filter(i => i.evento || sobra-- > 0);
-  // comentários: ninguém é descartado; só sai da fila quem esperou mais de 5 minutos (a pessoa provavelmente já foi embora)
+  // comentários: ninguém é descartado; só sai da fila quem esperou mais de 2 minutos (a resposta chegaria tarde demais)
   const agora = Date.now();
   if (!item.t) item.t = agora;
-  const vivo = (i) => agora - (i.t || agora) < 300000;
+  const vivo = (i) => agora - (i.t || agora) < 120000;
   const vips = sessao.fila.filter(i => i.tipo !== 'presente' && i.vip && vivo(i));
   const resto = sessao.fila.filter(i => i.tipo !== 'presente' && !i.vip && vivo(i));
   sessao.fila = [...presFila, ...vips, ...resto];
@@ -1417,7 +1417,7 @@ function proximoDaFila() {
 // ---------------- RAJADA: com mais de 10 comentários esperando, ele responde rapidinho uns 3 de uma vez
 // (uma única chamada da IA pros 3, respostas curtas, tocadas uma atrás da outra) até o atraso baixar.
 // Os agradecimentos normais esperam; as cenas continuam furando tudo.
-const RAJADA_LIMITE = 5, RAJADA_QTD = 5; // chat cheio: junta 5 pessoas numa fala só (ninguém fica sem resposta)
+const RAJADA_LIMITE = 10, RAJADA_QTD = 3;
 async function processaRajada() {
   // pega os comentários mais antigos, um por pessoa (se a pessoa tem 2 esperando, responde as duas juntas e mostra as duas)
   const pessoas = [];
@@ -1435,7 +1435,7 @@ async function processaRajada() {
   let respostas = [];
   if (paraIA.length) {
     const lista = paraIA.map((i, k) => `${k + 1}) ${limpaNome(i.nome)}: "${String(i.texto).slice(0, 160)}"${RE_FE.test(i.texto) ? ' (fala de Deus/fé: responda com respeito, sem piada)' : ''}${String(i.texto).includes(' / ') ? ' (são 2 mensagens da mesma pessoa, separadas por "/": responda as DUAS na mesma resposta)' : ''}`).join('\n');
-    const t = await iaTexto(`O chat está muito cheio. Responda RAPIDINHO estes ${paraIA.length} comentários, na MESMA ordem, separados por "||" (duas barras). Cada resposta: no MÁXIMO 12 palavras, começando pelo nome da pessoa e respondendo EXATAMENTE o que ELA disse (específica, nada genérico), com o MESMO jeito de sempre do Tio Julius (bom humor, o lado pão-duro${jogoAtivo() ? '' : ', bingo, loteria, o bairro e a turma'}), só que mais curto. Não repita a mesma piada nem o mesmo começo entre elas.${jogoAtivo() ? '\n' + contextoJogo() : ''}\n${lista}`, 70 * paraIA.length);
+    const t = await iaTexto(`O chat está muito cheio. Responda RAPIDINHO estes ${paraIA.length} comentários, na MESMA ordem, separados por "||" (duas barras). Cada resposta: no MÁXIMO 14 palavras, começando pelo nome da pessoa, com o MESMO jeito de sempre do Tio Julius (bom humor, o lado pão-duro${jogoAtivo() ? '' : ', bingo, loteria, o bairro e a turma'}), só que mais curto. Não repita a mesma piada nem o mesmo começo entre elas.${jogoAtivo() ? '\n' + contextoJogo() : ''}\n${lista}`, 70 * paraIA.length);
     respostas = t.split(/\s*\|\|\s*/).map(x => x.replace(/^\s*\d+\)\s*/, '').trim()).filter(Boolean);
   }
   const falas = [];
@@ -1443,20 +1443,18 @@ async function processaRajada() {
   for (const i of lote) {
     let r = i.salve ? recusaSalve(i.nome) : i.cuidado ? await respostaIA(i.nome, i.texto, 'comentario', i) : respostas[k++];
     if (!r) { sessao.fila.unshift(i); continue; } // a IA não respondeu essa: volta pra fila e vai do jeito normal
-    r = semPresente(r.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim()).slice(0, 160);
+    r = semPresente(r.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim()).slice(0, 200);
+    if (RE_FE.test(i.texto) === false) { const v = variaBordao(r); r = v.txt; }
     falas.push({ i, r });
   }
   if (!falas.length) return false;
-  // UMA fala só pra todo o grupo: a tela mostra foto, nome e mensagem de cada um, e o tio responde um por um, na ordem
-  const resposta = falas.map(f => /[.!?]$/.test(f.r) ? f.r : f.r + '.').join(' ');
-  let buf = null; try { buf = await vozFish(resposta, sessao.voz); } catch { } if (!buf) { try { buf = await vozEdge(resposta); } catch { } }
-  let audio = null; if (buf) { const id = randomUUID(); audios.set(id, { buf, t: Date.now() }); audio = '/audio/' + id; }
-  sessao.pendentes++; sessao.ultimaFala = Date.now();
-  for (const f of falas) sessao.respondidos.set(f.i.nome, Date.now());
-  const quem = falas.map(f => ({ nome: f.i.nome, arroba: f.i.arroba || '', foto: f.i.foto || '', texto: String(f.i.textoTela || f.i.texto || '').slice(0, 140) }));
-  console.log('Fala enviada: [rajada de ' + falas.length + ']', falas.map(f => f.i.nome).join(', '), '|', resposta.slice(0, 80));
-  const p0 = falas[0].i;
-  io.emit('fala', { arroba: p0.arroba || '', valor: 0, qtd: 1, acao: null, vip: false, danca: false, id: randomUUID(), nome: p0.nome, foto: p0.foto, pergunta: quem.map(x => x.texto).join('\n'), presenteImg: null, resposta, audio, tipo: 'comentario', pessoas: falas.length > 1 ? quem : null, rajada: true });
+  const bufs = await Promise.all(falas.map(f => vozFish(f.r, sessao.voz).then(b => b || vozEdge(f.r))));
+  falas.forEach((f, n) => {
+    let audio = null; if (bufs[n]) { const id = randomUUID(); audios.set(id, { buf: bufs[n], t: Date.now() }); audio = '/audio/' + id; }
+    sessao.pendentes++; sessao.ultimaFala = Date.now(); sessao.respondidos.set(f.i.nome, Date.now());
+    console.log('Fala enviada: [rajada]', f.i.nome, '|', f.r.slice(0, 60));
+    io.emit('fala', { arroba: f.i.arroba || '', valor: 0, qtd: 1, acao: null, vip: !!f.i.vip, danca: false, id: randomUUID(), nome: f.i.nome, foto: f.i.foto, pergunta: f.i.textoTela || f.i.texto, presenteImg: null, resposta: f.r, audio, tipo: 'comentario', evento: null, rapida: true });
+  });
   sessao.seguidasPrior = 0; sessao.vipFeito = false;
   return true;
 }
@@ -1468,7 +1466,7 @@ async function processa() {
   // a cena é preparada na hora, mesmo com falas esperando na tela (lá ela passa na frente: no máximo termina a fala que está tocando)
   if (sessao.pendentes >= 2 && !temCena) { console.log('Aguardando a tela tocar as falas anteriores (pendentes:', sessao.pendentes + ')'); return; }
   // passou de 10 atrasados: entra no modo rápido e só sai quando sobrar 3 ou menos esperando
-  if (atraso > RAJADA_LIMITE) sessao.modoRajada = true; else if (atraso <= 2) sessao.modoRajada = false;
+  if (atraso > RAJADA_LIMITE) sessao.modoRajada = true; else if (atraso <= 3) sessao.modoRajada = false;
   if (!temCena && sessao.modoRajada && atraso > 0 && sessao.pendentes <= 1 && Date.now() > (sessao.semRajadaAte || 0)) {
     sessao.ocupado = true;
     console.log('Chat atrasado (' + atraso + ' comentários esperando): respondendo em rajada');
