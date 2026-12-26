@@ -745,6 +745,7 @@ async function tocarProxima() {
   if (faltamBaloes() && !(fila[0] && fila[0].evento === 'voo')) await esperaBaloes(); // o chat vê os balões subindo antes da próxima mensagem
   if (cancelada()) return; // interrompida antes de começar: a fila segue quando a cena deixar
   const f = fila.shift(); falaAtual = f; balaoCenaSeq++; // o balão agora é desta fala
+  if (CFG.jogo && f.tipo === 'presente') { try { trabalho && trabalho.agradeceuAjudante && trabalho.agradeceuAjudante([f.nome, ...((f.pessoas || []).map(p => p.nome))]); } catch { } } // o ajudante dessa pessoa já pode ir embora
   seguidasPres = f.tipo === 'presente' ? seguidasPres + 1 : (f.festa ? seguidasPres : 0);
   if (f.prioridadeCena) seguraFilaAte = 0;
   bFoto.src = f.foto || fotoInicial(f.nome);
