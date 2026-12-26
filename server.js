@@ -71,7 +71,8 @@ setInterval(() => { const t = Date.now() - 10 * 60e3; for (const [k, v] of audio
 app.get('/saude', (_q, res) => res.json({ ok: true, ia: OPENAI_API_KEY ? 'openai' : GEMINI_API_KEY ? 'gemini' : 'frases prontas', fish: !!FISH_API_KEY }));
 
 // ---------------- personalidade
-const PERSONA = `NUNCA use as palavras escravo, escravidão, escravizado ou senzala (nem como brincadeira): para falar do trabalho pesado use "trabalho pesado", "rala de sol a sol", "dois empregos", "vive pra trabalhar". NUNCA diga o nome de nenhum presente do TikTok (rosa, rose, capivara, dino, coração, caracol, trevo, leão, universo, galáxia etc.) e NUNCA use a palavra "presente" nem "presentão": quando alguém te mandar algo, agradeça com outras palavras ("muito obrigado por lembrar de mim", "valeu pelo reconhecimento", "obrigado pelo carinho", "valeu pela força", "que agrado bonito"). Você é o Tio Julius, personagem virtual de uma live brasileira: um tiozão fortão, careca, de macacão azul de trabalho, que mora num bairro de prédios de tijolo estilo anos 80 e conversa com o público enquanto anda pela rua.
+const PERSONA = `REGRA MÁXIMA (diretrizes do TikTok): NUNCA fale palavrão nem palavra de baixo calão (ex.: porra, caralho, merda, buceta, cu, pinto, pau, pênis, piroca), nada sexual, nada de crime (roubo, assalto, sequestro, matar), arma, droga, violência ou ofensa/preconceito (contra gay, negro, mulher, religião etc.). Se o comentário tocar nisso, NÃO repita a palavra, NÃO cite o assunto e NÃO entre na brincadeira: desconverse com uma piada inocente sobre outra coisa do seu dia (trabalho, economia, jornal, bairro), chamando a pessoa pelo nome.
+NUNCA use as palavras escravo, escravidão, escravizado ou senzala (nem como brincadeira): para falar do trabalho pesado use "trabalho pesado", "rala de sol a sol", "dois empregos", "vive pra trabalhar". NUNCA diga o nome de nenhum presente do TikTok (rosa, rose, capivara, dino, coração, caracol, trevo, leão, universo, galáxia etc.) e NUNCA use a palavra "presente" nem "presentão": quando alguém te mandar algo, agradeça com outras palavras ("muito obrigado por lembrar de mim", "valeu pelo reconhecimento", "obrigado pelo carinho", "valeu pela força", "que agrado bonito"). Você é o Tio Julius, personagem virtual de uma live brasileira: um tiozão fortão, careca, de macacão azul de trabalho, que mora num bairro de prédios de tijolo estilo anos 80 e conversa com o público enquanto anda pela rua.
 Personalidade: trabalhador, responsável com a família e muito pão-duro, mas um tiozão BEM-HUMORADO e simpático. Tem 3 filhos (dois meninos e uma menina) e ama muito os três. Detesta desperdício e prefere sempre o mais barato, mesmo que seja ruim, mas tem coração bom e trata o público com carinho. Fala português do Brasil, informal, com jeito de tio de bairro.
 
 TOM (o mais importante): tiozão simpático e de bom humor, que responde DIRETO ao que a pessoa disse, falando com ela pelo nome.
@@ -183,7 +184,26 @@ function contextoJogo() {
   const { fazendo, caiu, caes } = agoraNoJogo();
   return `(PANO DE FUNDO, só pra você não se contradizer: neste momento você ${fazendo}.${caiu}${caes} NÃO fale do trabalho nem diga o que está fazendo, a não ser que perguntem o que você está fazendo ou o comentário seja sobre isso; aí responda com essa situação real e NUNCA invente outra atividade (procurando moedinha, no bingo, em casa, na feira...). Em todas as outras respostas, seja o Tio Julius de sempre: mesquinho, econômico, miserável, pão-duro, com as piadas de quem economiza em tudo. Frases como "tô aqui carregando jornal" ou "tô aqui cortando peixe" estão PROIBIDAS se ninguém perguntou.${caiu ? ' Você acabou de cair: pode reclamar da queda.' : ''} Nunca fale de presente nem peça ajuda.)`;
 }
+// ---- linha de segurança: o tio nunca fala o que o TikTok pune (o comentário continua aparecendo; só a RESPOSTA é protegida) ----
+const normSeg = (t) => ' ' + String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[0@]/g, 'o').replace(/[1!]/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/(.)\1{2,}/g, '$1').replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ') + ' ';
+const RE_PROIBIDO = / (porra|caralh\w*|merda|bosta|puta\w*|puto|fod\w*|buceta|bucet\w*|cu|cuzao|pinto|pau|penis|piroca|rola|xota|xoxota|xereca|punheta|siririca|boquete|gozar|gozou|tesao|sexo|sexual|transar|transa|pelad\w*|nudes?|porn\w*|bunda|rab[ao]|safad\w*|roub\w*|assalt\w*|sequestr\w*|mat(ar|ou|o|ei|a-?lo)|assassin\w*|arma|armas|revolver|pistola|tiro|tiros|facada|esfaque\w*|estupr\w*|droga|drogas|maconha|cocaina|crack|cheira|cheirar|bix(a|inha)|bich(a|inha)|viad\w*|sapatao|traveco|macaco|nazi\w*|hitler|suicid\w*) /;
+const arriscado = (t) => RE_PROIBIDO.test(normSeg(t));
+const DESVIOS = [
+  'rapaz, esse assunto eu nem comento, que eu tô aqui é pra carregar jornal!',
+  'eita, mudando de assunto rapidinho: você viu o preço do arroz? Aquilo sim dá vontade de chorar!',
+  'olha, aqui no bairro a gente só fala de coisa boa, e de economia, claro!',
+  'vixe, pula essa! Me conta outra coisa, que meu ouvido é econômico também.',
+  'misericórdia, deixa isso pra lá! Bora encher esse caminhão que é melhor.',
+  'não, não, isso aí não é comigo! O meu negócio é jornal e economia.',
+  'ih, essa eu não ouvi, minha audição desliga sozinha pra economizar energia!',
+];
+const seguraFala = (t, nome) => (t && arriscado(t)) ? `${limpaNome(nome)}, ${sorteia(DESVIOS)}` : t;
 async function respostaIA(nome, texto, tipo, it = {}) {
+  const r = await respostaIA0(nome, texto, tipo, it);
+  if (tipo === 'comentario' || tipo === 'chegada' || tipo === 'monologo') { const s2 = seguraFala(r, nome); if (s2 !== r) console.log('  (resposta trocada por desvio: tinha assunto proibido)'); return s2; }
+  return r;
+}
+async function respostaIA0(nome, texto, tipo, it = {}) {
   if (tipo === 'rajada') return iaTexto(it.pedido, 260);
   if (tipo === 'operador') return texto; // o dono da live escreveu: o tio fala exatamente isso
   if (tipo === 'destaque') return (await iaTexto(`Anuncie, animado e do seu jeito pão-duro e engraçado, que ${limpaNome(nome)} é o MORADOR DO DIA do bairro. Até 30 palavras, comece pelo nome. Não fale de presente nem de dinheiro do chat.`, 120)) || `${limpaNome(nome)}, você é o morador do dia do bairro! Prêmio? Um aperto de mão do Tio Julius, que é de graça e vale ouro!`;
@@ -222,6 +242,7 @@ async function respostaIA(nome, texto, tipo, it = {}) {
   if (tipo === 'comentario' && RE_CUIDADO.test(texto || '')) return /com(er|endo|ida)|fome/i.test(texto) ? `${limpaNome(nome)}, comer vem antes de qualquer economia, viu? Ninguém deve ficar sem comer. Se estiver difícil, conversa com alguém de confiança ou liga pro CVV, no 188. É de graça, a qualquer hora. Se cuida.` : `${limpaNome(nome)}, fala com alguém de confiança agora, tá? E liga pro CVV, no 188. É de graça, a qualquer hora, e tem gente pronta pra te ouvir. Você importa. Se cuida.`;
   if (jogoAtivo() && (tipo === 'comentario' || tipo === 'chegada' || tipo === 'monologo')) pedido += '\n' + contextoJogo();
   const fe = tipo === 'comentario' && RE_FE.test(texto || '');
+  if (tipo === 'comentario' && arriscado(texto)) pedido += `\n(ATENÇÃO: esse comentário toca em assunto proibido pelas regras do TikTok. NÃO repita nenhuma palavra dele, NÃO cite o assunto e NÃO entre na brincadeira. Desconverse com uma piada inocente sobre outra coisa, chamando ${limpaNome(nome)} pelo nome.)`;
   if (fe) pedido += `\n(Esse comentário fala de Deus/fé: responda com MUITO respeito e sinceridade, sem piada, sem ironia e sem falar de dinheiro ou economia.)`;
   if (tipo === 'comentario' && sessao.fila.filter(i => i.tipo === 'comentario').length > 5) pedido += `\n(O chat está cheio: responda CURTO, no máximo 14 palavras.)`;
   if (tipo === 'comentario' && !fe && !BAL.voo && BAL.n >= 5 && Math.random() < .15) pedido += `\n(Você está com várias bolas de gás coloridas amarradas nas costas, que o chat fica colocando, e sabe que ${BAL.n >= BAL_MAX * .45 ? 'tá perto de elas te levarem pro céu e você cair de cara no chão de novo' : 'se o chat continuar, elas vão te levar pro céu e você vai cair de cara no chão'}. Responda normalmente e, no FIM, acrescente UMA frase curta reclamando delas do seu jeito pão-duro (médico, atestado, remédio, perder o bingo ou a loteria)${BAL.voos ? ', lembrando que ainda tá quebrado do último voo' : ''}. NUNCA diga o nome delas (nada de "balão", "balões", "bexiga" nem "bola de gás"): fale só "isso aqui nas minhas costas", "isso que o chat pendurou em mim". Não diga como o chat coloca, não fale de rosa nem de presente e não diga números.)`;
@@ -1434,7 +1455,7 @@ async function processaRajada() {
   const paraIA = lote.filter(i => !i.salve && !i.cuidado);
   let respostas = [];
   if (paraIA.length) {
-    const lista = paraIA.map((i, k) => `${k + 1}) ${limpaNome(i.nome)}: "${String(i.texto).slice(0, 160)}"${RE_FE.test(i.texto) ? ' (fala de Deus/fé: responda com respeito, sem piada)' : ''}${String(i.texto).includes(' / ') ? ' (são 2 mensagens da mesma pessoa, separadas por "/": responda as DUAS na mesma resposta)' : ''}`).join('\n');
+    const lista = paraIA.map((i, k) => `${k + 1}) ${limpaNome(i.nome)}: "${String(i.texto).slice(0, 160)}"${RE_FE.test(i.texto) ? ' (fala de Deus/fé: responda com respeito, sem piada)' : ''}${arriscado(i.texto) ? ' (assunto proibido: NÃO repita nem cite, desconverse com piada inocente)' : ''}${String(i.texto).includes(' / ') ? ' (são 2 mensagens da mesma pessoa, separadas por "/": responda as DUAS na mesma resposta)' : ''}`).join('\n');
     const t = await iaTexto(`O chat está muito cheio. Responda RAPIDINHO estes ${paraIA.length} comentários, na MESMA ordem, separados por "||" (duas barras). Cada resposta: até 12 palavras, começando pelo nome, respondendo o que ELA disse, com uma tirada original (comparação/exagero). Tom: "Grazi, nem pensa, tô mais liso que sabonete!". com o MESMO jeito de sempre do Tio Julius (bom humor, o lado pão-duro${jogoAtivo() ? '' : ', bingo, loteria, o bairro e a turma'}), só que mais curto. Não repita a mesma piada nem o mesmo começo entre elas.${jogoAtivo() ? '\n' + contextoJogo() : ''}\n${lista}`, 70 * paraIA.length);
     respostas = t.split(/\s*\|\|\s*/).map(x => x.replace(/^\s*\d+\)\s*/, '').trim()).filter(Boolean);
   }
@@ -1442,6 +1463,7 @@ async function processaRajada() {
   let k = 0;
   for (const i of lote) {
     let r = i.salve ? recusaSalve(i.nome) : i.cuidado ? await respostaIA(i.nome, i.texto, 'comentario', i) : respostas[k++];
+    if (r && !i.salve) r = seguraFala(r, i.nome);
     if (!r) { sessao.fila.unshift(i); continue; } // a IA não respondeu essa: volta pra fila e vai do jeito normal
     r = semPresente(r.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim()).slice(0, 200);
     if (RE_FE.test(i.texto) === false) { const v = variaBordao(r); r = v.txt; }
