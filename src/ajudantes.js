@@ -147,7 +147,7 @@ export function criaAjudantes(A) {
   function tapinha() { return lista.find(h => h.estado === 'tapinha') || null; }
   function vindo() { return lista.find(h => h.estado === 'vaiTio') || null; }
   let focoH = null;
-  function focoOk(h, a) { return (h.estado === 'entra' && (a - h.nasceu < 2300 || h.comTio)) || h.estado === 'vaiTio' || h.estado === 'tapinha' || h.estado === 'danca' || h.estado === 'tchau'; }
+  function focoOk(h, a) { return (h.estado === 'entra' && (a - h.nasceu < 2300 || h.comTio)) || h.estado === 'vaiTio' || h.estado === 'tapinha' || (h.estado === 'danca' && h.t <= h.durDanca) || h.estado === 'tchau'; } // esperando o agradecimento: a câmera volta pro tio
   function foco() { const a = performance.now(); if (focoH && lista.includes(focoH) && focoOk(focoH, a)) return focoH; focoH = lista.find(h => focoOk(h, a)) || null; return focoH;
     return lista.find(h => (h.foco && a - h.nasceu < 2300 && h.estado === 'entra') || (h.foco && (h.estado === 'vaiTio' || h.estado === 'tapinha')) || (h.focoSai && h.estado === 'tchau')) || null; }
   function update(dt) {
@@ -206,7 +206,7 @@ export function criaAjudantes(A) {
         if (h.t > .8) comecaDanca(h);
       } else if (h.estado === 'danca') { // jogou no caminhão: dancinha virado pra câmera, e vai embora
         const c = window.__cam; if (c) vira(h, Math.atan2(c.position.x - h.pos.x, c.position.z - h.pos.z), dt);
-        if (h.t > h.durDanca && (foiAgradecido(h) || h.t > h.durDanca + 20)) { // acabou a dancinha (e o tio já agradeceu): tchauzinho pra câmera
+        if (h.t > h.durDanca && (foiAgradecido(h) || h.t > h.durDanca + 12)) { // acabou a dancinha (e o tio já agradeceu): tchauzinho pra câmera
           if (h.dAct) h.dAct.fadeOut(.3); h.andar.reset().fadeIn(.3).play(); h.andar.timeScale = 0; h.estado = 'tchau'; h.t = 0; h.durTchau = fila.length + lista.length > 3 ? 1.0 : 2.1;
           const a = performance.now(); if (a - ultimoFocoSai > 5000) { h.focoSai = true; ultimoFocoSai = a; }
         }
@@ -292,5 +292,5 @@ export function criaAjudantes(A) {
     for (const v of voos) { (v.R.tira || ((o) => scene.remove(o)))(v.o); v.R.libera(v.n); }
     lista.length = 0; fila.length = 0; voos.length = 0;
   }
-  return { foco, tapinha, vindo, montaCarrinho, update, chegam, chegaCarrinho, limpa, agradeceu, quantos: () => lista.length + fila.length, dbg: () => ({ fila: fila.length, l: lista.map(h => [h.estado, +h.pos.x.toFixed(1), +h.pos.z.toFixed(1), h.dNome || '']), clips: lista[0] && lista[0].acts ? Object.keys(lista[0].acts) : [] }) };
+  return { foco, tapinha, vindo, montaCarrinho, update, chegam, chegaCarrinho, limpa, agradeceu, quantos: () => lista.length + fila.length, dbg: () => ({ fila: fila.length, l: lista.map(h => [h.estado, +h.pos.x.toFixed(1), +h.pos.z.toFixed(1), h.dNome || '']), clips: lista[0] && lista[0].acts ? Object.keys(lista[0].acts) : [], foco: (foco() || {}).estado || null }) };
 }
