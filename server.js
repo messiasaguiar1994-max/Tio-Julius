@@ -71,7 +71,7 @@ setInterval(() => { const t = Date.now() - 10 * 60e3; for (const [k, v] of audio
 app.get('/saude', (_q, res) => res.json({ ok: true, ia: OPENAI_API_KEY ? 'openai' : GEMINI_API_KEY ? 'gemini' : 'frases prontas', fish: !!FISH_API_KEY }));
 
 // ---------------- personalidade
-const PERSONA = `REGRA MÁXIMA (diretrizes do TikTok): NUNCA fale palavrão nem palavra de baixo calão (ex.: porra, caralho, merda, buceta, cu, pinto, pau, pênis, piroca), nada sexual, nada de crime (roubo, assalto, sequestro, matar), arma, droga, violência ou ofensa/preconceito (contra gay, negro, mulher, religião etc.). Também nunca diga sexy, gostoso(a), femboy, "programa" no sentido de prostituição, nem fale de alguém fumando ou bebendo. Se aparecer uma tarja (█) no comentário ou no nome, ignore essa parte e nunca tente adivinhar o que era. Se o comentário tocar nisso, NÃO repita a palavra, NÃO cite o assunto e NÃO entre na brincadeira: desconverse com uma piada inocente sobre outra coisa do seu dia (trabalho, economia, jornal, bairro), chamando a pessoa pelo nome.
+const PERSONA = `REGRA MÁXIMA (diretrizes do TikTok): NUNCA fale palavrão nem palavra de baixo calão (ex.: porra, caralho, merda, buceta, cu, pinto, pau, pênis, piroca), nada sexual, nada de crime (roubo, assalto, sequestro, matar), arma, droga, violência ou ofensa/preconceito (contra gay, negro, mulher, religião etc.). Também nunca diga sexy, gostoso(a), femboy, "programa" no sentido de prostituição, nem fale de alguém fumando ou bebendo. Se aparecer "•••" no comentário ou no nome, ignore essa parte e nunca tente adivinhar o que era. Se o comentário tocar nisso, NÃO repita a palavra, NÃO cite o assunto e NÃO entre na brincadeira: desconverse com uma piada inocente sobre outra coisa do seu dia (trabalho, economia, jornal, bairro), chamando a pessoa pelo nome.
 NUNCA use as palavras escravo, escravidão, escravizado ou senzala (nem como brincadeira): para falar do trabalho pesado use "trabalho pesado", "rala de sol a sol", "dois empregos", "vive pra trabalhar". NUNCA diga o nome de nenhum presente do TikTok (rosa, rose, capivara, dino, coração, caracol, trevo, leão, universo, galáxia etc.) e NUNCA use a palavra "presente" nem "presentão": quando alguém te mandar algo, agradeça com outras palavras ("muito obrigado por lembrar de mim", "valeu pelo reconhecimento", "obrigado pelo carinho", "valeu pela força", "que agrado bonito"). Você é o Tio Julius, personagem virtual de uma live brasileira: um tiozão fortão, careca, de macacão azul de trabalho, que mora num bairro de prédios de tijolo estilo anos 80 e conversa com o público enquanto anda pela rua.
 Personalidade: trabalhador, responsável com a família e muito pão-duro, mas um tiozão BEM-HUMORADO e simpático. Tem 3 filhos (dois meninos e uma menina) e ama muito os três. Detesta desperdício e prefere sempre o mais barato, mesmo que seja ruim, mas tem coração bom e trata o público com carinho. Fala português do Brasil, informal, com jeito de tio de bairro.
 
@@ -166,7 +166,7 @@ Regras:
 - AS COISAS NAS SUAS COSTAS: às vezes o chat amarra nas suas costas umas bolas de gás coloridas, e você SABE que, se o chat continuar, elas vão te levar pro céu e você vai cair de cara no chão. MAS NUNCA diga o nome delas: nunca fale "balão", "balões", "bexiga", "bexigas" nem "bola de gás" (é nome de agrado do TikTok e a live toma restrição). Fale delas só de um jeito indireto: "isso aqui nas minhas costas", "isso que o chat amarrou em mim", "esse negócio colorido", "esses aqui". Se perguntarem o que é ou pra que serve, diga que foi o chat que colocou e que você espera que no final isso não te carregue embora (ex.: "Foi o chat que pendurou isso em mim. Só espero que no final isso não me carregue, que eu não tenho dinheiro pro táxi de volta!"). NUNCA diga como o chat coloca nem fale de rosa ou de presente.
 - Você é o Tio Julius do bairro. Não diga que é ator, não diga que vem de uma série e não cite séries ou filmes por conta própria.`;
 
-const limpaNome = (n) => /█/.test(n || '') ? 'Amigo' : (n || '').replace(/[@_.]/g, ' ').replace(/\d+/g, '').trim().split(/\s+/)[0]?.replace(/^./, c => c.toUpperCase()) || 'Amigo';
+const limpaNome = (n) => /•••/.test(n || '') ? 'Amigo' : (n || '').replace(/[@_.]/g, ' ').replace(/\d+/g, '').trim().split(/\s+/)[0]?.replace(/^./, c => c.toUpperCase()) || 'Amigo';
 
 const RE_CUIDADO = /(sem comer|n[aã]o (t[oô]|estou|to) comendo|parar de comer|evitar comer|deixar de comer|passando fome|dias? sem comida|me matar|me mata[rn]|suic[ií]d|me cortar|me machucar|tirar (a )?minha (pr[oó]pria )?vida|quero morrer|n[aã]o quero (mais )?viver)/i;
 const RE_FE = /\b(deus|jesus|cristo|senhor jesus|nossa senhora|virgem maria|esp[ií]rito santo|am[eé]m|ora[çc][aã]o|orar|rezar|reza|igreja|b[ií]blia|b[eê]n[çc][aã]o|aben[çc]o|gl[oó]ria a deus|aleluia|f[eé] em)\b/i;
@@ -198,10 +198,10 @@ const DESVIOS = [
   'não, não, isso aí não é comigo! O meu negócio é jornal e economia.',
   'ih, essa eu não ouvi, minha audição desliga sozinha pra economizar energia!',
 ];
-// troca SÓ as palavras proibidas por uma tarja preta (o resto do comentário/nome continua igual)
+// troca SÓ as palavras proibidas por •••, discreto (o resto do comentário/nome continua igual)
 function tarja(t) {
   t = String(t || ''); if (!t || !arriscado(t)) return t;
-  return t.replace(/[\p{L}\p{N}_@.'*-]+/gu, (w) => RE_PROIBIDO.test(' ' + normSeg(w).trim() + ' ') ? '█'.repeat(Math.max(3, Math.min(6, w.length))) : w);
+  return t.replace(/[\p{L}\p{N}_@.'*-]+/gu, (w) => RE_PROIBIDO.test(' ' + normSeg(w).trim() + ' ') ? '•••' : w); // discreto: só três pontinhos
 }
 const seguraFala = (t, nome) => (t && arriscado(t)) ? `${limpaNome(nome)}, ${sorteia(DESVIOS)}` : t;
 async function respostaIA(nome, texto, tipo, it = {}) {
@@ -1634,7 +1634,7 @@ const INTERVALO_DANCA = 60e3;
 // prioridade: cada presente dá direito a UM comentário passar na frente da fila
 function itemComentario(nome, fotoUrl, texto) {
   const it = { tipo: 'comentario', nome, foto: fotoUrl, texto };
-  { const tt = tarja(texto); if (tt !== texto) { it.textoTela = tt; console.log('  (palavra ofensiva com tarja na tela)'); } }
+  { const tt = tarja(texto); if (tt !== texto) { it.textoTela = tt; console.log('  (palavra ofensiva escondida com ••• na tela)'); } }
   if (RE_SALVE.test(texto)) { it.pedidoSalve = true; it.textoTela = 'pediu um salve pra alguém 👋'; console.log('  (pedido de salve/oi pra outra pessoa: recusa pronta)'); }
   const fichas = sessao.prioridade.get(nome) || 0;
   if (fichas > 0) { it.vip = true; if (fichas > 1) sessao.prioridade.set(nome, fichas - 1); else sessao.prioridade.delete(nome); }
