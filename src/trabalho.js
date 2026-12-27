@@ -9,11 +9,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { criaPresentes, tipoDoPresente } from './presentes.js'; // presentes do jogo: café turbo, pássaro, ventania, carrinho, empilhadeira, festa
 import { criaAjudantes } from './ajudantes.js';
 import { criaRotulos } from './rotulos.js';
-import { criaMalvo } from './malvo.js';
+import { criaMalvo, passoDe } from './malvo.js';
 
 // animações da biblioteca (Mixamo) que o tio usa no trabalho
 const ANIMS = ['correndo', 'correndo_com_caixa', 'carregando_caixa', 'parado', 'pegando_objeto', 'arremessando', 'pulo', 'tropecando', 'comemorando',
-  'pose_sentado_homem', 'caindo_de_cara', 'levantando_do_chao', 'sentado_vitoria', 'sentado_parado', 'sentado_conversando', 'sentado_conversando_2'];
+  'pose_sentado_homem', 'caindo_de_cara', 'levantando_do_chao', 'sentado_vitoria', 'sentado_parado', 'sentado_conversando', 'sentado_conversando_2',
+  'trotando_frente', 'trotando_de_costas', 'trotando_de_lado_direita', 'trotando_de_lado_esquerda'];
 const UMA_VEZ = new Set(['pegando_objeto', 'arremessando', 'pulo', 'tropecando', 'comemorando', 'caindo_de_cara', 'levantando_do_chao', 'sentado_vitoria']);
 
 export function criaTrabalho(C) {
@@ -24,19 +25,25 @@ export function criaTrabalho(C) {
   // o caminhão fica lá no fundo, de traseira aberta pra câmera (dá pra ver a carga crescendo);
   // a banca com os pacotes fica perto da câmera: o tio pega de frente pra gente e leva pro fundo
   const AX0 = RUA - 9.0, AX1 = RUA + 8.5;       // a rua inteira: calçada da banca, o asfalto e a calçada do outro lado
+  // BASQUETE: as bolas saem do baú do caminhão (lá no fundo) e o tio e o Malvo arremessam num cesto
+  // transparente enorme (perto da câmera). Eles andam sempre de frente pra câmera.
   const CAMINHAO = new THREE.Vector3(RUA + 3.6, 0, nodePos(2) - 37.5); // centro do caminhão (frente pro fundo)
-  const BOCA = new THREE.Vector3(CAMINHAO.x, 0, CAMINHAO.z + 3.0);     // traseira aberta do baú
-  const ENTREGA = new THREE.Vector3(CAMINHAO.x + .3, .05, BOCA.z + 1.6); // atrás do caminhão, de frente pro baú aberto
-  const PILHA = new THREE.Vector3(RUA + 9.35, .16, nodePos(2) - 21.0); // pallet com os pacotes, encostado no prédio
-  const PEGA = new THREE.Vector3(AX1 - .05, .16, PILHA.z);             // onde o tio fica pra pegar (de lado, a pilha não tampa ele)
-  const AZ0 = CAMINHAO.z - 6.5, AZ1 = PEGA.z + 8;                      // o quarteirão todo, de esquina a esquina
+  const TRASEIRA = new THREE.Vector3(CAMINHAO.x, 0, CAMINHAO.z + 3.0); // traseira aberta do baú (cheio de bolas)
+  const CESTO_R = 1.25, CESTO_H = 2.3;
+  const CESTO = new THREE.Vector3(RUA + 6.4, .16, TRASEIRA.z + 7.6);  // o cesto transparente gigante, na calçada
+  const BOCA = CESTO;                                                   // pra onde as bolas vão
+  const ENTREGA = new THREE.Vector3(CESTO.x - CESTO_R - .6, .05, CESTO.z + .2); // do lado do cesto, de onde arremessa
+  const PILHA = new THREE.Vector3(TRASEIRA.x, 1.0, TRASEIRA.z - .55);  // as bolas lá dentro do baú
+  const PEGA = new THREE.Vector3(TRASEIRA.x - .25, .02, TRASEIRA.z + .95); // onde o tio fica pra pegar a bola no baú
+  const POSTE = new THREE.Vector3(RUA + 4.35, 0, CESTO.z + 5.4);       // o poste verde da ventania
+  const AZ0 = CAMINHAO.z - 6.5, AZ1 = CESTO.z + 9;                      // o quarteirão todo
   // o caminhão é sólido: o tio não atravessa ele
-  const CX0 = CAMINHAO.x - 1.55, CX1 = CAMINHAO.x + 1.55, CZ0 = CAMINHAO.z - 4.3, CZ1 = BOCA.z + .35;
+  const CX0 = CAMINHAO.x - 1.55, CX1 = CAMINHAO.x + 1.55, CZ0 = CAMINHAO.z - 4.3, CZ1 = TRASEIRA.z + .35;
   // objetos sólidos da calçada: o tio esbarra e contorna (não atravessa)
   let SOLIDOS = null;
   function solidos() {
     if (SOLIDOS) return SOLIDOS;
-    SOLIDOS = [{ x: RUA + 4.35, z: PILHA.z - 6.5, r: .5 }]; // o poste verde da ventania
+    SOLIDOS = [{ x: POSTE.x, z: POSTE.z, r: .5 }, { x: CESTO.x, z: CESTO.z, r: CESTO_R + .3 }]; // o poste verde da ventania e o cesto
     if (nodePos) for (let j = 0; j <= 4; j++) { const Z = nodePos(j);
       SOLIDOS.push({ x: RUA + 4.3, z: Z + 11.2, r: .5 }, { x: RUA - 4.3, z: Z - 11.2, r: .5 }, // postes de luz
         { x: RUA + 4.3, z: Z + 4.3, r: .45 }, { x: RUA - 4.3, z: Z - 4.3, r: .45 }, // semáforos
@@ -125,11 +132,21 @@ export function criaTrabalho(C) {
   const lado = new THREE.MeshStandardMaterial({ map: texPacote(false), roughness: .85 });
   const topo = new THREE.MeshStandardMaterial({ map: texPacote(true), roughness: .8 });
   const matPac = [lado, lado, topo, lado, lado, lado];
-  const novoPacote = () => { const m = new THREE.Mesh(geoPac, matPac); m.castShadow = false; scene.add(m); return m; };
+  // ---------------- bola de basquete (laranja, com as costuras pretas)
+  const texBola = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
+    const gr = x.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#f08a2c'); gr.addColorStop(.5, '#e2701a'); gr.addColorStop(1, '#c95f12'); x.fillStyle = gr; x.fillRect(0, 0, 256, 128);
+    for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(${Math.random() < .5 ? '90,40,0' : '255,190,120'},.18)`; x.fillRect(Math.random() * 256, Math.random() * 128, 1.5, 1.5); }
+    x.strokeStyle = '#1b1006'; x.lineWidth = 3.2; x.beginPath(); x.moveTo(0, 64); x.lineTo(256, 64); x.stroke();
+    for (const u of [64, 192]) { x.beginPath(); x.moveTo(u, 0); x.lineTo(u, 128); x.stroke(); }
+    for (const u of [0, 128]) { x.beginPath(); x.ellipse(u + 64, 64, 34, 64, 0, -Math.PI / 2, Math.PI / 2); x.stroke(); x.beginPath(); x.ellipse(u + 64, 64, 34, 64, 0, Math.PI / 2, Math.PI * 1.5); x.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
+  const RB = .15, geoBola = new THREE.SphereGeometry(RB, 18, 12);
+  const matBola = new THREE.MeshStandardMaterial({ map: texBola, roughness: .62, metalness: 0 });
+  const novoPacote = () => { const m = new THREE.Mesh(geoBola, matBola); m.castShadow = false; scene.add(m); return m; }; // (o nome ficou "pacote", mas agora é uma bola)
   const tiraPacote = (m) => { if (m && m.parent) m.parent.remove(m); };
 
   // ---------------- pallet com a pilha de pacotes
-  const pallet = new THREE.Group(); pallet.position.copy(PILHA); scene.add(pallet);
+  const pallet = new THREE.Group(); pallet.position.copy(PILHA); pallet.visible = false; scene.add(pallet); // (a banca de jornal saiu: as bolas ficam no baú)
   { const mad = new THREE.MeshStandardMaterial({ color: 0x8a6237, roughness: .9 });
     for (const z of [-.42, 0, .42]) { const t = new THREE.Mesh(new THREE.BoxGeometry(1.2, .05, .22), mad); t.position.set(0, .13, z); pallet.add(t); }
     for (const x of [-.5, 0, .5]) { const b = new THREE.Mesh(new THREE.BoxGeometry(.14, .11, 1.06), mad); b.position.set(x, .055, 0); pallet.add(b); }
@@ -140,15 +157,36 @@ export function criaTrabalho(C) {
     const placa = new THREE.Mesh(new THREE.PlaneGeometry(.9, .34), new THREE.MeshStandardMaterial({ map: tx, roughness: .6 })); placa.position.set(0, 1.75, -.66); pallet.add(placa);
     for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.05, 1.6, .05), mad); p.position.set(s * .4, .9, -.66); pallet.add(p); } }
   const MAX_PILHA = 16;
-  const pilha = new THREE.InstancedMesh(geoPac, matPac, MAX_PILHA); pilha.position.copy(PILHA); scene.add(pilha);
+  const pilha = new THREE.InstancedMesh(geoPac, matPac, MAX_PILHA); pilha.position.copy(PILHA); pilha.count = 0; pilha.visible = false; scene.add(pilha);
   const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _qq = new THREE.Quaternion(), _e = new THREE.Euler();
   function slotPilha(i) { const camada = Math.floor(i / 4), k = i % 4; return _p.set((k % 2 ? .27 : -.27), .29 + camada * .27, (k < 2 ? -.2 : .2)); }
   const restam = () => Math.max(0, J.meta - J.feitos - (J.carregando ? PACOTE : 0) - J.chao.length * PACOTE - J.voando);
+  // bolas que ainda estão no baú do caminhão (vão diminuindo)
+  const MAX_BAU = 72;
+  function slotBau(i) { const camada = Math.floor(i / 24), r = i % 24, fila = Math.floor(r / 6), col = r % 6; return _p.set(-.82 + col * .33 + (camada % 2) * .12, .78 + RB + camada * .27, .95 - fila * .42 - (camada % 2) * .1); }
   function desenhaPilha() {
-    const n = Math.min(MAX_PILHA, Math.ceil(restam() / PACOTE));
-    for (let i = 0; i < n; i++) { _e.set(0, ((i * 37) % 7 - 3) * .03, 0); _qq.setFromEuler(_e); _m.compose(slotPilha(i), _qq, _s); pilha.setMatrixAt(i, _m); }
-    pilha.count = n; pilha.instanceMatrix.needsUpdate = true;
+    if (!carga) return; const n = Math.min(MAX_BAU, Math.ceil(restam() / Math.max(1, J.meta) * MAX_BAU));
+    for (let i = 0; i < n; i++) { _e.set((i * 1.7) % 3, (i * 2.3) % 3, 0); _qq.setFromEuler(_e); _m.compose(slotBau(i), _qq, _s); carga.setMatrixAt(i, _m); }
+    carga.count = n; carga.instanceMatrix.needsUpdate = true;
   }
+  // ---------------- o cesto transparente gigante (vai enchendo de bola)
+  const cesto = new THREE.Group(); cesto.position.copy(CESTO); scene.add(cesto);
+  { const vidro = new THREE.Mesh(new THREE.CylinderGeometry(CESTO_R, CESTO_R * .94, CESTO_H, 40, 1, true), new THREE.MeshStandardMaterial({ color: 0xd7f0ff, transparent: true, opacity: .26, roughness: .08, metalness: .1, side: THREE.DoubleSide, depthWrite: false }));
+    vidro.position.y = CESTO_H / 2; vidro.renderOrder = 3; cesto.add(vidro);
+    const aro = new THREE.Mesh(new THREE.TorusGeometry(CESTO_R + .02, .055, 10, 48), new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: .4, metalness: .3 })); aro.rotation.x = Math.PI / 2; aro.position.y = CESTO_H; cesto.add(aro);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(CESTO_R * .98, CESTO_R * 1.02, .12, 40), new THREE.MeshStandardMaterial({ color: 0xb8c2cc, roughness: .5, metalness: .3 })); base.position.y = .06; cesto.add(base);
+    // rede branca pendurada no aro (só o desenho, por fora)
+    const rc = document.createElement('canvas'); rc.width = 256; rc.height = 64; const rx = rc.getContext('2d'); rx.strokeStyle = 'rgba(255,255,255,.95)'; rx.lineWidth = 3;
+    for (let i = -64; i < 320; i += 21) { rx.beginPath(); rx.moveTo(i, 0); rx.lineTo(i + 32, 64); rx.stroke(); rx.beginPath(); rx.moveTo(i + 32, 0); rx.lineTo(i, 64); rx.stroke(); }
+    const rt = new THREE.CanvasTexture(rc); rt.wrapS = THREE.RepeatWrapping; rt.repeat.set(4, 1);
+    const rede = new THREE.Mesh(new THREE.CylinderGeometry(CESTO_R + .03, CESTO_R * .9, .55, 40, 1, true), new THREE.MeshBasicMaterial({ map: rt, transparent: true, side: THREE.DoubleSide, depthWrite: false })); rede.position.y = CESTO_H - .3; rede.renderOrder = 4; cesto.add(rede);
+    // placa com a meta na frente do cesto
+  }
+  const SLOTS_CESTO = (() => { const L = [], r = CESTO_R - RB - .04; for (let c = 0; c < 9; c++) { const y = .12 + RB + c * RB * 1.72, cam = []; const d = RB * 2.05;
+      for (let x = -r; x <= r; x += d) for (let z = -r; z <= r; z += d * .87) { const xx = x + (Math.round(z / (d * .87)) % 2 ? d / 2 : 0) + (c % 2) * d * .3; if (Math.hypot(xx, z) <= r) cam.push([xx, y, z]); }
+      cam.sort(() => Math.random() - .5); L.push(...cam); } return L; })();
+  const MAX_CESTO = Math.min(520, SLOTS_CESTO.length);
+  const noCesto = new THREE.InstancedMesh(geoBola, matBola, MAX_CESTO); noCesto.count = 0; noCesto.frustumCulled = false; cesto.add(noCesto);
 
   // ---------------- caminhão do jornal, com o baú aberto atrás
   let caminhao = null, carga = null;
@@ -164,16 +202,18 @@ export function criaTrabalho(C) {
       dob.rotation.y = s * 1.95; portas.push(dob);
     }
     g.userData.portas = portas;
-    carga = new THREE.InstancedMesh(geoPac, matPac, 64); carga.count = 0; g.add(carga);
-    g.position.copy(CAMINHAO); g.rotation.y = Math.PI; scene.add(g); caminhao = g; desenhaCarga();
+    carga = new THREE.InstancedMesh(geoBola, matBola, MAX_BAU); carga.count = 0; g.add(carga); // as bolas lá dentro do baú
+    g.position.copy(CAMINHAO); g.rotation.y = Math.PI; scene.add(g); caminhao = g; desenhaCarga(); desenhaPilha();
   }
   function slotCarga(i) { const camada = Math.floor(i / 16), r = i % 16, fila = Math.floor(r / 4), col = r % 4; return _p.set(-.8 + col * .53, .78 + camada * .27, .95 - fila * .52); } // do fundo do baú pra porta
+  // as bolas que já entraram no cesto (vai enchendo até a boca)
   function desenhaCarga() {
-    if (!carga) return; const n = Math.min(64, Math.round(J.feitos / J.meta * 64));
-    for (let i = 0; i < n; i++) { _e.set(0, ((i * 53) % 5 - 2) * .05, 0); _qq.setFromEuler(_e); _m.compose(slotCarga(i), _qq, _s); carga.setMatrixAt(i, _m); }
-    carga.count = n; carga.instanceMatrix.needsUpdate = true;
+    const n = Math.min(MAX_CESTO, Math.round(J.feitos / Math.max(1, J.meta) * MAX_CESTO));
+    for (let i = 0; i < n; i++) { const [x, y, z] = SLOTS_CESTO[i]; _e.set(i * .7, i * 1.3, 0); _qq.setFromEuler(_e); _m.compose(_p.set(x, y, z), _qq, _s); noCesto.setMatrixAt(i, _m); }
+    noCesto.count = n; noCesto.instanceMatrix.needsUpdate = true;
+    if (caminhao) desenhaPilha();
   }
-  const bocaMundo = (out) => out.set(CAMINHAO.x, 1.55, BOCA.z - .7);
+  const bocaMundo = (out) => out.set(CESTO.x, CESTO.y + CESTO_H + .25, CESTO.z); // a boca do cesto (as bolas caem lá dentro)
 
   // ---------------- sons (feitos aqui mesmo, sem arquivo)
   function ruido(dur, f0, f1, vol, q = 1) {
@@ -195,7 +235,7 @@ export function criaTrabalho(C) {
 
   // ---------------- tela: placar, avisos e "+1"
   const placa = document.getElementById('placa'), banner = document.getElementById('jogo-banner'), pops = document.getElementById('jogo-pops');
-  function placar() { document.body.classList.toggle('fase-moto', J.fase === 'moto'); if (placa) placa.innerHTML = J.fase === 'moto' ? `🐟 PEIXES <b>${J.entregas}/${J.metaE}</b>` : `📰 CAMINHÃO <b>${J.feitos}/${J.meta}</b>`; }
+  function placar() { document.body.classList.toggle('fase-moto', J.fase === 'moto'); if (placa) placa.innerHTML = J.fase === 'moto' ? `🐟 PEIXES <b>${J.entregas}/${J.metaE}</b>` : `🏀 CESTA <b>${J.feitos}/${J.meta}</b>`; }
   // tela preta rapidinha pra trocar de fase
   const fade = document.getElementById('jogo-fade');
   function escurece(fn) { if (!fade) return fn(); fade.classList.add('mostra'); setTimeout(() => { try { fn(); } finally { setTimeout(() => fade.classList.remove('mostra'), 250); } }, 550); }
@@ -206,7 +246,7 @@ export function criaTrabalho(C) {
   function ajuda() {
     aviso(J.fase === 'moto'
       ? '🐟 COMANDOS<small>ESPAÇO dá uma facada (3 facadas = peixe no balde)<br>P piloto automático<br>0 zera o placar</small>'
-      : '📰 COMANDOS<small>W A S D anda · SHIFT corre · ESPAÇO pega na banca / joga no caminhão / pula<br>P piloto automático · 0 zera o placar</small>', 6000);
+      : '🏀 COMANDOS<small>W A S D anda · SHIFT corre · ESPAÇO pega a bola no caminhão / arremessa no cesto / pula<br>P piloto automático · 0 zera o placar</small>', 6000);
   }
   function aviso(txt, ms = 4500) { if (!banner) return; banner.innerHTML = txt; banner.classList.add('mostra'); clearTimeout(aviso.t); aviso.t = setTimeout(() => banner.classList.remove('mostra'), ms); }
 
@@ -241,7 +281,7 @@ export function criaTrabalho(C) {
     if (J.carregando) { tiraPacote(J.carregando); J.carregando = null; } for (const c of J.chao) tiraPacote(c); J.chao = [];
     guarda(); desenhaCarga(); desenhaPilha(); placar();
     if (J.fase !== 'jornal') irPara('jornal');
-    aviso('🔄 PLACAR ZERADO<small>dia 1 · caminhão e balde vazios</small>', 3000);
+    aviso('🔄 PLACAR ZERADO<small>dia 1 · cesta vazia</small>', 3000);
   }
   // segurança: se o controle remoto cair com uma tecla apertada, ela solta sozinha
   setInterval(() => { if (remoto.t && performance.now() - remoto.t > 4000 && (remoto.w || remoto.a || remoto.s || remoto.d)) remoto.w = remoto.a = remoto.s = remoto.d = 0; }, 1000);
@@ -260,7 +300,7 @@ export function criaTrabalho(C) {
     a.timeScale = ts;
   }
   const perto = (p, r) => Math.hypot(tio.pos.x - p.x, tio.pos.z - p.z) < r;
-  const pertoPilha = () => tio.pos.x > PEGA.x - 1.6 && Math.abs(tio.pos.z - PEGA.z) < 1.5;
+  const pertoPilha = () => Math.hypot(tio.pos.x - PEGA.x, tio.pos.z - PEGA.z) < 1.3;
   const pertoCaminhao = () => perto(ENTREGA, 1.9);
   function acaoBotao() {
     if (J.estado !== 'livre' || J.fim) return;
@@ -274,7 +314,9 @@ export function criaTrabalho(C) {
     soltar(); // longe do caminhão: põe o pacote no chão
   }
   function viraPara(p) { tio.yawAlvo = Math.atan2(p.x - tio.pos.x, p.z - tio.pos.z); }
+  const yawCamera = () => { const c = window.__cam; return c ? Math.atan2(c.position.x - tio.pos.x, c.position.z - tio.pos.z) : 0; };
   function pegar(doChao) {
+    tio.__pegarId = (tio.__pegarId || 0) + 1;
     J.estado = 'pegar'; J.t = 0; J.doChao = doChao; viraPara(doChao ? doChao.position : PILHA);
     anim('pegando_objeto', .15, J.cafe && J.cafe.fase === 'turbo' ? 2.3 : 1.6);
   }
@@ -311,7 +353,7 @@ export function criaTrabalho(C) {
     J.feitos--; desenhaCarga(); placar(); guarda();
     const o = novoPacote(); const de = bocaMundo(new THREE.Vector3()), para = PILHA.clone().add(_a.set(0, .6, 0));
     J.voos.push({ obj: o, de, para, t: 0, dur: 1.2, h: 3, gira: true, fim: (ob) => { tiraPacote(ob); desenhaPilha(); } });
-    pop('📰 −1 ' + (quem || ''), '#fca5a5');
+    pop('🏀 −1 ' + (quem || ''), '#fca5a5');
   }
 
   // ---------------- fim do dia: o caminhão vai embora e chega outro
@@ -351,7 +393,7 @@ export function criaTrabalho(C) {
       const k = Math.min(1, Math.max(0, t - 8.2) / 1.2); portas.forEach((p, i) => { p.rotation.y = (i ? 1 : -1) * 1.95 * (1 - k); });
       const T0 = 9.5; // espera a festa
       if (t > T0) { const tt = t - T0; caminhao.position.z = z0 - 2.4 * tt * tt; for (const r of caminhao.userData.rodas) r.rotation.x += dt * tt * 6; }
-      if (t > T0 + 5.5) { escurece(() => { J.festaCam = null; window.__festaAte = 0; tio.pos.set((AX0 + AX1) / 2, .16, PEGA.z - 2); tio.yaw = 0; tio.yawAlvo = 0; J.estado = 'livre'; J.top = {}; novoDia(); }); return false; }
+      if (t > T0 + 5.5) { escurece(() => { J.festaCam = null; window.__festaAte = 0; tio.pos.set(TRASEIRA.x + .6, .02, TRASEIRA.z + 4); tio.yaw = 0; tio.yawAlvo = 0; J.estado = 'livre'; J.top = {}; novoDia(); }); return false; }
     });
   }
   // depois de carregar o caminhão: hora das entregas na mobilete
@@ -369,7 +411,7 @@ export function criaTrabalho(C) {
     J.fim = true; guarda();
     anim('sentado_vitoria', .2, 1); somFanfarra();
     aviso(`🎉 DIA ${J.nivel} CONCLUÍDO!<small>${J.metaE} peixes no balde</small>`, 5500);
-    setTimeout(() => escurece(() => { moto.sai(); J.fase = 'jornal'; tio.pos.set((AX0 + AX1) / 2, .16, PEGA.z - 2); tio.yaw = 0; tio.yawAlvo = 0; J.estado = 'livre'; novoDia(); }), 4500);
+    setTimeout(() => escurece(() => { moto.sai(); J.fase = 'jornal'; tio.pos.set(TRASEIRA.x + .6, .02, TRASEIRA.z + 4); tio.yaw = 0; tio.yawAlvo = 0; J.estado = 'livre'; novoDia(); }), 4500);
   }
   // escolher a fase pela página de controle
   function irPara(fase) {
@@ -377,7 +419,7 @@ export function criaTrabalho(C) {
     escurece(() => {
       J.fim = false; J.estado = 'livre';
       if (fase === 'moto') { if (J.carregando) { tiraPacote(J.carregando); J.carregando = null; } for (const c of J.chao) tiraPacote(c); J.chao = []; J.fase = 'moto'; J.metaE = metaEDo(J.nivel); if (J.entregas >= J.metaE) J.entregas = 0; moto.entra(); }
-      else { moto.sai(); J.fase = 'jornal'; caminhao.position.copy(CAMINHAO); caminhao.userData.portas.forEach((p, i) => { p.rotation.y = (i ? 1 : -1) * 1.95; }); tio.pos.set((AX0 + AX1) / 2, .16, PEGA.z - 2); tio.yaw = 0; tio.yawAlvo = 0; desenhaPilha(); desenhaCarga(); }
+      else { moto.sai(); J.fase = 'jornal'; caminhao.position.copy(CAMINHAO); caminhao.userData.portas.forEach((p, i) => { p.rotation.y = (i ? 1 : -1) * 1.95; }); tio.pos.set(TRASEIRA.x + .6, .02, TRASEIRA.z + 4); tio.yaw = 0; tio.yawAlvo = 0; desenhaPilha(); desenhaCarga(); }
       guarda(); placar();
     });
   }
@@ -394,7 +436,7 @@ export function criaTrabalho(C) {
       t += dt; const k = Math.min(1, t / 6), e = 1 - Math.pow(1 - k, 3);
       if (k < .95 && (bip -= dt) <= 0) { bip = .55; somBip(); }
       caminhao.position.z = zIni + (CAMINHAO.z - zIni) * e; for (const r of caminhao.userData.rodas) r.rotation.x -= dt * (1 - e) * 10;
-      if (k >= 1) { aviso(`📰 DIA ${J.nivel}<small>${J.meta} jornais pra carregar</small>`, 3500); return false; }
+      if (k >= 1) { aviso(`🏀 DIA ${J.nivel}<small>${J.meta} pontos pra encher a cesta</small>`, 3500); return false; }
     });
   }
 
@@ -521,19 +563,21 @@ export function criaTrabalho(C) {
     if (pedeAcao) { pedeAcao = false; acaoBotao(); }
     const k = Math.hypot(ix, iz);
     const livre = J.estado === 'livre' || J.estado === 'pular';
+    tio.__andando = livre && k > .01 && !J.fim;
     if (livre && k > .01 && !J.fim) {
       ix /= k; iz /= k;
       // anda normal; segurando SHIFT, corre (o piloto automático corre)
       const corre = turbo || tecla.shift || remoto.shift || (J.piloto && !manual);
-      const vel = (J.carregando ? (corre ? 2.7 : 1.7) : (corre ? 3.6 : 1.9)) * (agora < J.boost ? 1.3 : 1) * (turbo ? 3.2 : 1);
+      // velocidade parecida com a do Malvo (os dois andam juntos e o chat vê os dois)
+      const vel = (J.carregando ? 2.0 : 2.2) * (corre ? 1.15 : 1) * (agora < J.boost ? 1.3 : 1) * (turbo ? 2.6 : 1);
       tio.pos.x = clampX(tio.pos.x + ix * vel * dt); tio.pos.z = clampZ(tio.pos.z + iz * vel * dt); tiraDoCaminhao(tio.pos); tiraDosObjetos(tio.pos, ix, iz); tio.pos.y = Math.abs(tio.pos.x - RUA) < 3.65 ? .02 : .16; // no asfalto ou na calçada (o meio-fio começa antes dos 4 m)
-      tio.yawAlvo = Math.atan2(ix, iz);
+      // sempre de frente pra câmera: vai pra trás de costas, pros lados de lado
+      const yc = yawCamera(); tio.yawAlvo = yc;
       if (J.estado === 'livre') {
-        if (J.carregando) anim('correndo_com_caixa', .2, Math.min(2.6, vel / 2.7));
-        else if (corre) anim('correndo', .2, Math.min(2.6, vel / 2.9));
-        else anim('andar', .25, vel / (tio.passo || 1.5));
+        const fx = Math.sin(yc), fz = Math.cos(yc), p = passoDe(ix * fx + iz * fz, -ix * fz + iz * fx, !!J.carregando);
+        anim(tio.acts[p.nome] ? p.nome : (J.carregando ? 'correndo_com_caixa' : 'correndo'), .2, Math.min(2.4, vel / p.v));
       }
-    } else if (J.estado === 'livre') anim(J.carregando ? 'carregando_caixa' : 'parado', .25, 1);
+    } else if (J.estado === 'livre') { anim(J.carregando ? 'carregando_caixa' : 'parado', .25, 1); if (!J.fim) tio.yawAlvo = yawCamera(); }
     if (tio.yawAlvo != null) { let d = tio.yawAlvo - tio.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); tio.yaw += d * Math.min(1, dt * 12); }
     // estados com tempo
     if (J.estado === 'pegar') {
@@ -546,7 +590,7 @@ export function criaTrabalho(C) {
     } else if (J.estado === 'jogar') {
       if (J.t > .62 && J.carregando) {
         const c = J.carregando; J.carregando = null; somJogar(); J.voando += PACOTE;
-        J.voos.push({ obj: c, de: c.position.clone(), para: bocaMundo(new THREE.Vector3()).add(_a.set((Math.random() - .5) * .6, 0, -.4)), t: 0, dur: .6, h: 1.2, gira: true, fim: (o) => { tiraPacote(o); J.voando -= PACOTE; chegouNoCaminhao(PACOTE); pop('📰 +' + PACOTE, '#fde68a'); } });
+        J.voos.push({ obj: c, de: c.position.clone(), para: bocaMundo(new THREE.Vector3()).add(_a.set((Math.random() - .5) * .6, 0, -.4)), t: 0, dur: .6, h: 1.2, gira: true, fim: (o) => { tiraPacote(o); J.voando -= PACOTE; chegouNoCaminhao(PACOTE); pop('🏀 +' + PACOTE, '#fde68a'); } });
         pres.pacoteEntregue();
       }
       if (J.t > 1.15) J.estado = 'livre';
@@ -556,9 +600,9 @@ export function criaTrabalho(C) {
   }
 
   // ---------------- ajudantes (cada rosa traz um)
-  const ajud = criaAjudantes({ tio: () => tio, folga: () => !!(J.pausa && J.pausa.tipo === 'folga'), vaiTerFolga: () => !!((J.reacaoAjud && J.reacaoAjud.tipo === 'folga') || (J.pausa && J.pausa.tipo === 'folga')), rotaPeixe: () => moto && moto.rotaAjudante, seguraCutelo: (...a) => moto && moto.seguraCutelo && moto.seguraCutelo(...a), somTac: () => moto && moto.somTac && moto.somTac(), rotulos, scene, turma: () => (C.turma && C.turma()), clonaPessoa: C.clonaPessoa, ossosBraco: C.ossosBraco, ikBraco: C.ikBraco, passo: () => tio.passo || 1.5, J, RUA, PILHA, ENTREGA, CAMINHAO, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, somJogar, restam, PACOTE });
+  const ajud = criaAjudantes({ tio: () => tio, folga: () => !!(J.pausa && J.pausa.tipo === 'folga'), vaiTerFolga: () => !!((J.reacaoAjud && J.reacaoAjud.tipo === 'folga') || (J.pausa && J.pausa.tipo === 'folga')), rotaPeixe: () => moto && moto.rotaAjudante, seguraCutelo: (...a) => moto && moto.seguraCutelo && moto.seguraCutelo(...a), somTac: () => moto && moto.somTac && moto.somTac(), rotulos, scene, turma: () => (C.turma && C.turma()), clonaPessoa: C.clonaPessoa, ossosBraco: C.ossosBraco, ikBraco: C.ikBraco, passo: () => tio.passo || 1.5, J, RUA, PILHA, ENTREGA, CAMINHAO, TRASEIRA, CESTO, CESTO_R, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, somJogar, restam, PACOTE });
   // ---------------- o Malvo: carrega jornal junto com o tio (trabalho comunitário), devagar e se achando
-  const malvo = criaMalvo({ scene, J, RUA, PILHA, ENTREGA, BOCA, CAMINHAO, tio: () => tio, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, restam, PACOTE, somJogar, ikBraco: C.ikBraco,
+  const malvo = criaMalvo({ scene, J, RUA, PILHA, PEGA, ENTREGA, BOCA, CAMINHAO, TRASEIRA, CESTO, CESTO_R, AX0, AX1, AZ0, AZ1, tio: () => tio, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, restam, PACOTE, somJogar, ikBraco: C.ikBraco,
     emCena: () => !!(pres && pres.temCena()) || !!J.festaCam || !!window.__cenaAtual, colide: (p, mx, mz) => { tiraDosObjetos(p, mx, mz); tiraDoCaminhao(p); p.x = Math.max(AX0 + .3, Math.min(RUA + 9.6, p.x)); }, chaoY, relata });
   // ---------------- todo quadro (depois do esqueleto andar): pacote na mão, voos, caminhão
   const ossos = {};
@@ -567,6 +611,7 @@ export function criaTrabalho(C) {
   const _w = new THREE.Vector3(), _wo = new THREE.Vector3(), _wf = new THREE.Vector3();
   C.anima((dt) => {
     try { ajud.update(dt); } catch (e) { relata('ajudantes: ' + e.message); }
+    tio.__estadoJ = J.estado; tio.__carregando = !!J.carregando;
     try { malvo.update(dt); } catch (e) { relata('Malvo: ' + e.message); }
     // tchau (pelo painel): braço direito levantado, abanando
     if (J.fase === 'jornal' && J.tchauAte > performance.now() && !J.carregando && osT.RightArm && C.ikBraco) {
@@ -629,7 +674,7 @@ export function criaTrabalho(C) {
       // rosa (e qualquer outro presente): um ajudante por diamante, com o nome e a foto de quem mandou
       const usado = ajud.chegam(f, m * q); if (usado <= 0) return; pres.soma(f.nome, f.foto, usado); acenaAjudante();
       const nAj = Math.ceil(usado / PACOTE);
-      somPlim(); pop('🙋 ' + (f.nome || '').slice(0, 16) + (nAj > 1 ? ' trouxe ' + nAj + ' ajudantes' : ' trouxe um ajudante') + ' +' + usado + ' 📰', '#fda4af');
+      somPlim(); pop('🙋 ' + (f.nome || '').slice(0, 16) + (nAj > 1 ? ' trouxe ' + nAj + ' ajudantes' : ' trouxe um ajudante') + ' +' + usado + ' 🏀', '#fda4af');
     }, 250);
   }
   function torcida(d) {
@@ -647,7 +692,7 @@ export function criaTrabalho(C) {
   });
   addEventListener('mouseup', () => { arrastando = null; });
   addEventListener('wheel', (e) => { if (!(e.target && e.target.tagName === 'CANVAS')) return; camUser.dist = Math.max(2.6, Math.min(11, camUser.dist * (1 + Math.sign(e.deltaY) * .08))); camUser.ate = performance.now() + 10000; }, { passive: true });
-  let camAlvoAnt = null, camAng = Math.atan2(-.4, .92), camLadoZ = 1, camT = performance.now(), cabecaYaw = 0;
+  let camAlvoAnt = null, camAng = -.12, camLadoZ = 1, camT = performance.now(), cabecaYaw = 0;
   function camera(cp, cl) {
     if (J.fase === 'moto' && moto && moto.M.ativo) return moto.camera(cp, cl);
     if (pres.camera(cp, cl)) return [cp, cl]; // câmera da cena do presente
@@ -656,29 +701,26 @@ export function criaTrabalho(C) {
       cp.set(cx, tio.pos.y + 3.6, tio.pos.z + 5.6); cl.set(cx - .3, 1.05, tio.pos.z - 2.6); return [cp, cl];
     }
     if (J.festaCam) { cp.copy(J.festaCam.cp); cl.copy(J.festaCam.cl); return [cp, cl]; } // caminhão cheio: câmera parada mostrando o tio e a turma
-    const mf = malvo.foco() || (window.__verMalvo && malvo.pronto() ? malvo.M : null); // o Malvo está falando: a câmera vai pra frente dele (__verMalvo: só pra teste)
+    const mf = window.__verMalvo && malvo.pronto() ? malvo.M : null; // só pra teste: câmera só no Malvo (falando, a câmera mostra os dois juntos)
     if (mf) { const fx = Math.sin(mf.yaw), fz2 = Math.cos(mf.yaw); cp.set(Math.max(RUA - 3, mf.pos.x + fx * 3.4), mf.pos.y + 1.75, mf.pos.z + fz2 * 3.4); cl.set(mf.pos.x, mf.pos.y + 1.6, mf.pos.z); return [cp, cl]; }
     const fh = !J.fim && ajud.foco && ajud.foco();
     if (fh && (fh.estado === 'vaiTio' || fh.estado === 'tapinha' || fh.comTio)) { // os dois no quadro: câmera de lado, pelo lado da rua
       const mx = (fh.pos.x + tio.pos.x) / 2, mz = (fh.pos.z + tio.pos.z) / 2; let px = -(fh.pos.z - tio.pos.z), pz = fh.pos.x - tio.pos.x; const pl = Math.hypot(px, pz) || 1; px /= pl; pz /= pl; if (px > 0) { px = -px; pz = -pz; }
       cp.set(Math.max(RUA - 3, mx + px * 4.3), 1.85, mz + pz * 4.3); cl.set(mx, 1.15, mz); return [cp, cl]; }
     if (fh) { const fx = Math.sin(fh.yaw), fz2 = Math.cos(fh.yaw); cp.set(fh.pos.x + fx * 3.6, fh.pos.y + 1.75, fh.pos.z + fz2 * 3.6); cl.set(fh.pos.x, fh.pos.y + 1.7, fh.pos.z); return [cp, cl]; } // quem mandou rosa se vê chegando
-    // câmera SEMPRE NA FRENTE do tio (na diagonal, do lado da rua): o público vê o rosto dele quase o tempo todo.
-    // Quando ele vira pra voltar, a câmera dá a volta devagar pelo lado da rua (nunca entra nos prédios nem no caminhão).
+    // câmera SEMPRE NA FRENTE dos dois (o tio e o Malvo andam virados pra ela): o chat vê o rosto dos dois o tempo todo.
+    // Ela fica do lado do cesto, olhando pro caminhão, e acompanha os dois indo e voltando.
     const agora = performance.now(), dt = Math.min(.1, (agora - camT) / 1000); camT = agora;
-    const controlando = agora < (J.manualAte || 0); // você está mexendo no tio: a câmera fica parada no ângulo (senão as teclas mudariam de direção)
-    const fz = Math.cos(tio.yaw); if (!J.pausa && !controlando && Math.abs(fz) > .4) camLadoZ = Math.sign(fz);
-    let alvo = Math.atan2(-.4, .92 * camLadoZ); // na frente dele, um pouco pro lado da rua
-    if (tio.pos.z < BOCA.z + 7) alvo = -Math.PI / 2; // chegando no caminhão: de lado, pela rua (a câmera nunca entra na carroceria)
-    if (controlando && camAlvoAnt !== null) alvo = camAlvoAnt; camAlvoAnt = alvo;
-    // câmera no mouse (clicar e arrastar / rodinha): fica onde você deixou enquanto joga; parado ~10 s, volta pra frente do tio
-    if (controlando && camUser.ate > agora) camUser.ate = Math.max(camUser.ate, agora + 10000);
-    const mouse = agora < camUser.ate;
-    if (!mouse) { let d = alvo - camAng; d = Math.atan2(Math.sin(d), Math.cos(d)); camAng += d * Math.min(1, dt * 2.8); camUser.pitch += (.2 - camUser.pitch) * Math.min(1, dt * 2); camUser.dist += (5.4 - camUser.dist) * Math.min(1, dt * 2); }
-    else camAlvoAnt = null;
+    let mx = tio.pos.x, mz = tio.pos.z;
+    const mv = malvo.pronto() && J.fase === 'jornal' ? malvo.M.pos : null;
+    if (mv && Math.hypot(mv.x - tio.pos.x, mv.z - tio.pos.z) < 5) { mx = (mx + mv.x) / 2; mz = (mz + mv.z) / 2; }
+    const mouse = agora < camUser.ate; // câmera no mouse (clicar e arrastar / rodinha): fica onde você deixou por ~10 s
+    if (!mouse) { let d = -.12 - camAng; d = Math.atan2(Math.sin(d), Math.cos(d)); camAng += d * Math.min(1, dt * 2.5); camUser.pitch += (.27 - camUser.pitch) * Math.min(1, dt * 2); camUser.dist += (6.6 - camUser.dist) * Math.min(1, dt * 2); }
     const D = camUser.dist, hz = Math.cos(camUser.pitch) * D, ox = Math.sin(camAng) * hz, oz = Math.cos(camAng) * hz;
-    cp.set(mouse ? Math.max(RUA - 8.8, Math.min(RUA + 9.4, tio.pos.x + ox)) : Math.max(RUA - 3.2, tio.pos.x + ox), Math.max(.4, tio.pos.y + 1.25 + Math.sin(camUser.pitch) * D), tio.pos.z + oz);
-    cl.set(tio.pos.x - ox * .08, tio.pos.y + 1.25, tio.pos.z - oz * .08);
+    cp.set(Math.max(RUA - 3.2, Math.min(RUA + 9.2, mx + ox)), Math.max(.6, tio.pos.y + 1.2 + Math.sin(camUser.pitch) * D), mz + oz);
+    cl.set(mx - ox * .05, tio.pos.y + 1.05, mz - oz * .1);
+    // nunca dentro do cesto
+    { const dx = cp.x - CESTO.x, dz = cp.z - CESTO.z, d = Math.hypot(dx, dz), r = CESTO_R + .9; if (d < r) { const k = d > 1e-3 ? r / d : 1; cp.x = CESTO.x + dx * k; cp.z = CESTO.z + (d > 1e-3 ? dz * k : r); } }
     // trava: se a câmera fosse ficar dentro do caminhão (ou rente a ele), sai pelo lado da rua
     if (caminhao && caminhao.visible && cp.x > CX0 - .8 && cp.x < CX1 + .8 && cp.z > CZ0 - .8 && cp.z < CZ1 + 1.2) cp.x = CX0 - .8;
     return [cp, cl];
@@ -690,10 +732,10 @@ export function criaTrabalho(C) {
   // ---------------- começa
   montaCaminhao(); desenhaPilha(); placar();
   moto = null;
-  const pres = criaPresentes({ nodePos, C, J, scene, tio, anim, pop, aviso, ruido, ctxSom, saida, somJogar, somPlim, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, restam, PACOTE, RUA, PILHA, PEGA, ENTREGA, BOCA, CAMINHAO, rotulos,
+  const pres = criaPresentes({ nodePos, C, J, scene, tio, anim, pop, aviso, ruido, ctxSom, saida, somJogar, somPlim, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, restam, PACOTE, RUA, PILHA, PEGA, ENTREGA, BOCA, CAMINHAO, POSTE, TRASEIRA, CESTO, rotulos,
     criaAve: C.criaAve, mostraCena: C.cenaComecou, cenaAcabou: C.cenaAcabou, agradecimentoFim: C.agradecimentoFim, texturaJornal, grito: (t) => C.grito && C.grito(t), gritoForte: C.gritoForte, efeito: C.efeito, tiraJornais: (n) => { const t = Math.min(J.feitos, n); if (t > 0) { J.feitos -= t; desenhaCarga(); placar(); guarda(); } return t; }, AZ0, AZ1, AX1, montaCarrinho: (n) => ajud.montaCarrinho(n), turma: () => (C.turma && C.turma()), clonaPessoa: C.clonaPessoa, ossosBraco: C.ossosBraco, ikBraco: C.ikBraco, desenhaPilha });
-  tio.pos.set((AX0 + AX1) / 2, .16, PEGA.z - 2); tio.yaw = 0; tio.yawAlvo = 0;
-  setTimeout(() => aviso(`📰 DIA ${J.nivel}<small>carregar o caminhão do jornal</small>`, 4000), 1500);
+  tio.pos.set(TRASEIRA.x + .6, .02, TRASEIRA.z + 4); tio.yaw = 0; tio.yawAlvo = 0;
+  setTimeout(() => aviso(`🏀 DIA ${J.nivel}<small>encher a cesta gigante</small>`, 4000), 1500);
   if (qs.get('piloto') === '1') setTimeout(() => piloto(true), 2500);
   const api = { depoisRender: (r) => { if (moto) moto.pip(r); }, mover, camera, presente, torcida, controleRemoto, piloto, naArea, ruaLivre, estado: J, RUA, AZ0, AZ1, AX0, AX1,
     irPara, moto: () => moto, festa: () => comecaFesta(true), agradecimentoFim: (id) => pres.agradecimentoFim(id), aguardandoAgradecimento: () => pres.aguardandoAgradecimento(), tchau: () => { J.tchauAte = performance.now() + 3600; }, pausa: (t) => comecaPausa(t), ajudantes: () => ajud.quantos(), agradeceuAjudante: (nomes) => ajud.agradeceu(nomes), ajudDbg: () => ajud.dbg(), malvo: () => malvo, malvoDbg: () => malvo.dbg(), solido: (x, z, r) => { solidos().push({ x, z, r }); },

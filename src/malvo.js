@@ -10,9 +10,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const ANDAR = 'andando', PARADO = 'parado', PEGA = 'pegando_objeto', JOGA = 'arremessando';
+// andar sempre de frente pra câmera: o passo certo pra cada direção (v = metros por segundo da animação)
+export const PASSOS = { frente: { nome: 'trotando_frente', v: 2.6 }, caixa: { nome: 'correndo_com_caixa', v: 2.9 }, costas: { nome: 'trotando_de_costas', v: 2.35 }, dir: { nome: 'trotando_de_lado_direita', v: 2.4 }, esq: { nome: 'trotando_de_lado_esquerda', v: 3.0 } };
+// fr = quanto o movimento vai pra frente (pra câmera), la = quanto vai pra direita do boneco
+export function passoDe(fr, la, carregando) { if (Math.abs(fr) >= Math.abs(la) * .8) return fr >= 0 ? (carregando ? PASSOS.caixa : PASSOS.frente) : PASSOS.costas; return la > 0 ? PASSOS.dir : PASSOS.esq; }
 const FOLGA = ['entediado', 'se_achando', 'trocando_peso_de_perna', 'olhando_em_volta', 'sim_sarcastico'];
 const FALA = ['conversando', 'apontando', 'provocando', 'nao_irritado', 'se_achando'];
-const TODAS = [...new Set([ANDAR, PARADO, PEGA, JOGA, ...FOLGA, ...FALA])];
+const TODAS = [...new Set([ANDAR, PARADO, PEGA, JOGA, ...FOLGA, ...FALA, ...Object.values(PASSOS).map(p => p.nome)])];
 const UMA_VEZ = new Set([PEGA, JOGA]);
 const ALTURA = 1.8;          // um pouco mais alto que o tio (1,78)
 const VEL = 1.05;            // anda devagar, sem pressa nenhuma (o tio corre)
@@ -23,7 +27,7 @@ export function criaMalvo(A) {
   //      restam, PACOTE, somJogar, ikBraco, emCena:()=>bool, colide:(p,mx,mz)=>void, chaoY:(x)=>y, relata }
   const { scene, J, RUA, PILHA, ENTREGA } = A;
   const M = {
-    pronto: false, pos: new THREE.Vector3(RUA + 8.6, .16, PILHA.z - 7), yaw: -Math.PI / 2, estado: 'folga', t: 0, dur: 4,
+    pronto: false, pos: new THREE.Vector3(RUA + 6.2, .16, (A.TRASEIRA ? A.TRASEIRA.z : PILHA.z) + 4), yaw: 0, estado: 'segue', t: 0, dur: 4, lado: 1,
     acts: {}, atual: '', obj: null, n: 0, braco: 0, falando: false, falaClip: '', vel: 1.4, voos: [], viagens: 0,
   };
   // onde ele pega (do lado da pilha que dá pra câmera, longe de onde o tio pega) e onde joga (ao lado do tio)
@@ -132,48 +136,68 @@ export function criaMalvo(A) {
     if (onde) alvoFolga = cantoFolga();
   }
 
+  // anda de frente pra câmera (pra trás de costas, pros lados de lado), na direção do alvo
+  function segue(alvo, dt, vmax) {
+    const dx = alvo.x - M.pos.x, dz = alvo.z - M.pos.z, d = Math.hypot(dx, dz);
+    praCamera(dt);
+    if (d < .12) return true;
+    const v = Math.min(vmax, Math.max(.9, d * 2.6)), p = Math.min(d, v * dt), mx = dx / d * p, mz = dz / d * p;
+    M.pos.x += mx; M.pos.z += mz; if (A.colide) A.colide(M.pos, mx, mz);
+    const fx = Math.sin(M.yaw), fz = Math.cos(M.yaw), ps = passoDe((dx * fx + dz * fz) / d, (-dx * fz + dz * fx) / d, !!M.obj);
+    toca(M.acts[ps.nome] ? ps.nome : ANDAR, .22, Math.min(2.2, v / ps.v));
+    return false;
+  }
+  // o lugar dele: do lado do tio (do lado que tiver espaço), quase na mesma linha
+  const _alvo = new THREE.Vector3();
+  function lugarDoLado(t) {
+    const livre = (x, z) => { if (x < A.RUA - 3.4 || x > A.RUA + 9.4) return false; if (A.CESTO && Math.hypot(x - A.CESTO.x, z - A.CESTO.z) < (A.CESTO_R || 1.2) + .55) return false; return true; };
+    for (const s of [M.lado, -M.lado]) { const x = t.pos.x + s * 1.35, z = t.pos.z + .15; if (livre(x, z)) { M.lado = s; return _alvo.set(x, 0, z); } }
+    return _alvo.set(t.pos.x + M.lado * 1.35, 0, t.pos.z + .15);
+  }
   function update(dt) {
     if (!M.pronto) return;
     const agora = performance.now();
     const ativo = J.fase === 'jornal';
     g.visible = placa.visible = ativo; if (!ativo) { largaPacote(); return; }
     M.t += dt;
+    const t = A.tio && A.tio();
     const cena = !!(A.emCena && A.emCena()) || (window.__festaAte || 0) > agora;
-    if (M.falando) { // falando com o chat: para onde está, vira pra câmera e gesticula
-      if (M.obj && M.estado !== 'leva') largaPacote();
-      praCamera(dt); toca(M.falaClip || 'conversando', .3, 1);
+    if (M.falando) { // falando com o chat: continua do lado do tio; quando para, gesticula virado pra câmera
+      const parou = t && !cena ? segue(lugarDoLado(t), dt, 2.9) : (praCamera(dt), true);
+      if (parou) toca(M.obj ? PARADO : (M.falaClip || 'conversando'), .3, 1);
     } else if (cena) { // cena de presente / festa: só fica olhando
       largaPacote(); if (M.estado !== 'olha') { M.estado = 'olha'; M.t = 0; M.clipOlha = Math.random() < .5 ? 'olhando_em_volta' : PARADO; }
-      const t = A.tio && A.tio(); if (t) vira(Math.atan2(t.pos.x - M.pos.x, t.pos.z - M.pos.z), dt, 3);
+      if (t) vira(Math.atan2(t.pos.x - M.pos.x, t.pos.z - M.pos.z), dt, 3);
       toca(M.acts[M.clipOlha] ? M.clipOlha : PARADO, .4, 1);
-    } else {
-      if (M.estado === 'olha') comecaFolga(false);
-      if (M.estado === 'folga') {
-        praCamera(dt); toca(M.clipFolga || PARADO, .4, 1);
-        if (M.t > M.dur && !J.fim && A.restam() >= A.PACOTE) { M.estado = 'vaiPilha'; M.t = 0; }
-      } else if (M.estado === 'vaiFolga') {
-        if (anda(alvoFolga, dt)) { M.estado = 'folga'; M.t = 0; }
-      } else if (M.estado === 'vaiPilha') {
-        if (anda(PEGA_M, dt)) { M.estado = 'pega'; M.t = 0; toca(PEGA, .15, 1.35); }
-      } else if (M.estado === 'pega') {
-        vira(Math.atan2(PILHA.x - M.pos.x, PILHA.z - M.pos.z), dt);
-        if (M.t > .85 && !M.obj) {
-          if (A.restam() < A.PACOTE || J.fim) { comecaFolga(true); }
-          else { M.obj = A.novoPacote(); M.n = A.PACOTE; J.voando += M.n; M.obj0 = new THREE.Vector3(PILHA.x - .2, PILHA.y + .9, PILHA.z + .2); }
-        }
-        if (M.t > 1.7 && M.obj) { M.estado = 'leva'; M.t = 0; }
-      } else if (M.estado === 'leva') {
-        if (anda(JOGA_M, dt, VEL * .9)) { M.estado = 'joga'; M.t = 0; toca(JOGA, .15, 1.25); }
-      } else if (M.estado === 'joga') {
-        vira(Math.atan2(A.BOCA.x - M.pos.x, A.BOCA.z - M.pos.z), dt);
-        if (M.t > .55 && M.obj) {
-          const o = M.obj, n = M.n; M.obj = null; M.n = 0; if (A.somJogar) A.somJogar();
-          M.voos.push({ o, de: o.position.clone(), para: A.bocaMundo(new THREE.Vector3()).add(_c.set((Math.random() - .5) * .6, 0, -.4)), t: 0, n });
-          M.viagens++;
-        }
-        if (M.t > 1.35) { if (Math.random() < .55) comecaFolga(true); else { M.estado = 'vaiPilha'; M.t = 0; } }
+    } else if (M.estado === 'pega') { // pega a bola no baú, junto com o tio
+      vira(Math.atan2(PILHA.x - M.pos.x, PILHA.z - M.pos.z), dt, 9);
+      if (M.t > .6 && !M.obj) { if (A.restam() >= A.PACOTE && !J.fim) { M.obj = A.novoPacote(); M.n = A.PACOTE; J.voando += M.n; M.obj0 = PILHA.clone().add(_c.set((Math.random() - .5) * .6, .15, .3)); } else M.t = 9; }
+      if (M.t > 1.15) { M.estado = 'segue'; M.t = 0; }
+    } else if (M.estado === 'joga') { // arremessa no cesto, junto com o tio
+      vira(Math.atan2(A.BOCA.x - M.pos.x, A.BOCA.z - M.pos.z), dt, 9);
+      if (M.t > .55 && M.obj) {
+        const o = M.obj, n = M.n; M.obj = null; M.n = 0; if (A.somJogar) A.somJogar();
+        M.voos.push({ o, de: o.position.clone(), para: A.bocaMundo(new THREE.Vector3()).add(_c.set((Math.random() - .5) * .6, 0, (Math.random() - .5) * .6)), t: 0, n });
+        M.viagens++;
+      }
+      if (M.t > 1.2) { M.estado = 'segue'; M.t = 0; }
+    } else if (t) { // anda do lado do tio, no mesmo ritmo
+      M.estado = 'segue';
+      const parado = segue(lugarDoLado(t), dt, 2.9);
+      // o tio foi pegar bola no baú: ele pega também (às vezes faz corpo mole e só olha)
+      if (t.__estadoJ === 'pegar' && !M.obj && M.pegouNa !== t.__pegarId && Math.hypot(M.pos.x - A.PEGA.x, M.pos.z - A.PEGA.z) < 2.8) {
+        M.pegouNa = t.__pegarId;
+        if (Math.random() < .8) { M.estado = 'pega'; M.t = 0; toca(PEGA, .12, 1.6); }
+        else { M.estado = 'folgaCurta'; M.t = 0; toca('sim_sarcastico', .2, 1); }
+      }
+      // o tio arremessou: ele arremessa também (se estiver com bola e perto do cesto)
+      else if (M.obj && (t.__estadoJ === 'jogar' || (parado && Math.hypot(M.pos.x - A.BOCA.x, M.pos.z - A.BOCA.z) < A.CESTO_R + 2.2 && !t.__carregando)) && Math.hypot(M.pos.x - A.BOCA.x, M.pos.z - A.BOCA.z) < A.CESTO_R + 3.2) { M.estado = 'joga'; M.t = 0; toca(JOGA, .12, 1.4); }
+      else if (parado) { // parado do lado do tio: faz pose, se achando
+        if (!M.clipFolga || M.t > M.dur) { M.clipFolga = FOLGA.filter(n => M.acts[n])[Math.floor(Math.random() * FOLGA.length)] || PARADO; M.dur = 5 + Math.random() * 6; M.t = 0; }
+        toca(M.obj ? PARADO : (t.__andando ? PARADO : M.clipFolga), .35, 1);
       }
     }
+    if (M.estado === 'folgaCurta') { praCamera(dt); if (M.t > 1.6) M.estado = 'segue'; }
     desviaTio();
     M.pos.y = A.chaoY ? A.chaoY(M.pos.x) : .16;
     g.position.copy(M.pos); g.rotation.y = M.yaw;
@@ -182,11 +206,11 @@ export function criaMalvo(A) {
     if (cabeca) { (cabBase = cabBase || new THREE.Quaternion()).copy(cabeca.quaternion); if (M.falando) { cabeca.rotateX(Math.sin(agora / 150) * .06); cabeca.rotateY(Math.sin(agora / 380) * .08); } }
     g.updateMatrixWorld(true);
     // braços seguram o pacote (andando com ele) — na hora de pegar e de jogar, quem manda é a animação
-    const segura = !!M.obj && (M.estado === 'leva' || (M.estado === 'pega' && M.t > .85) || (M.estado === 'joga' && M.t < .5) || M.falando);
+    const segura = !!M.obj && (M.estado === 'segue' || M.estado === 'folgaCurta' || (M.estado === 'pega' && M.t > .6) || (M.estado === 'joga' && M.t < .5) || M.falando || M.estado === 'olha');
     M.braco = Math.max(0, Math.min(1, M.braco + (segura ? dt * 6 : -dt * 4)));
     if (M.obj) {
       const alvo = frente(new THREE.Vector3());
-      if (M.estado === 'pega') { const k = Math.min(1, (M.t - .85) / .5); M.obj.position.lerpVectors(M.obj0, alvo, k); M.obj.position.y += Math.sin(k * Math.PI) * .25; }
+      if (M.estado === 'pega') { const k = Math.min(1, (M.t - .6) / .45); M.obj.position.lerpVectors(M.obj0, alvo, k); M.obj.position.y += Math.sin(k * Math.PI) * .25; }
       else M.obj.position.copy(alvo);
       M.obj.rotation.set(0, M.yaw, 0);
     }
@@ -204,7 +228,7 @@ export function criaMalvo(A) {
   function falando(on) {
     if (on && !M.falando) { const ops = FALA.filter(n => M.acts[n] && n !== M.falaClip); M.falaClip = ops[Math.floor(Math.random() * ops.length)] || 'conversando'; }
     M.falando = !!on;
-    if (!on && M.estado !== 'leva') comecaFolga(false); // terminou de falar: fica mais um pouco ali, se achando
+    if (!on) { M.estado = 'segue'; M.t = 0; } // terminou de falar: volta pro lado do tio
   }
   return {
     update, falando, M,

@@ -159,7 +159,7 @@ export function criaPresentes(P) {
     const n = Math.max(1, Math.min(25, pacotes));
     soma(f.nome, f.foto, n * PACOTE);
     // café chegando no meio do turbo: só aumenta o turbo
-    if (J.cafe && J.cafe.fase === 'turbo') { J.cafe.falta += n; P.pop('☕ +' + n + ' pacotes no turbo', '#fde68a'); if (cena && cena.tipo === 'cafe') { (cena.mais = cena.mais || []).push(f); if (P.mostraCena) try { P.mostraCena(f); } catch { } } return; }
+    if (J.cafe && J.cafe.fase === 'turbo') { J.cafe.falta += n; P.pop('☕ +' + n + ' bolas no turbo', '#fde68a'); if (cena && cena.tipo === 'cafe') { (cena.mais = cena.mais || []).push(f); if (P.mostraCena) try { P.mostraCena(f); } catch { } } return; }
     
     poeNaFila({ tipo: 'cafe', agradece: nomeDe(f), presente: f, prendeTio: false,
       inicio() { J.cafe = { fase: 'espera', t: 0, falta: n, quem: [nomeDe(f)], nome: f.nome }; },
@@ -208,7 +208,7 @@ export function criaPresentes(P) {
 
   // =================================================================== VENTANIA (Tiny Dino)
   // o poste da calçada onde ele se segura
-  const POSTE = V(RUA + 4.35, 0, PILHA.z - 6.5);
+  const POSTE = P.POSTE ? P.POSTE.clone() : V(RUA + 4.35, 0, PILHA.z - 6.5);
   { const g = new THREE.Group(); const verde = mat(0x1f3a2c, .5, .4);
     const haste = new THREE.Mesh(new THREE.CylinderGeometry(.06, .09, 3.8, 10), verde); haste.position.y = 1.9; g.add(haste);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(.16, .2, .35, 10), verde); base.position.y = .32; g.add(base);
@@ -256,7 +256,7 @@ export function criaPresentes(P) {
       let t = -i * .18; lista.push(pc);
       tudo.push({ update(dt) { t += dt; if (t < 0) return true; v.x += (RUA - pc.position.x) * .08 * dt; v.y += (Math.sin(t * 2 + i) * 1.3 - .35) * dt; v.z += wz * .3 * dt; pc.position.addScaledVector(v, dt); pc.rotation.x += r.x * dt; pc.rotation.y += r.y * dt; pc.rotation.z += r.z * dt; if (t > 13) { P.tiraPacote(pc); return false; } return true; } });
     }
-    if (tirados > 0) P.pop('🌪️ -' + tirados + ' 📰', '#93c5fd');
+    if (tirados > 0) P.pop('🌪️ -' + tirados + ' 🏀', '#93c5fd');
     return lista;
   }
   function cenaVento(f) {
@@ -341,7 +341,7 @@ export function criaPresentes(P) {
         if (t > 6.1 && !this.g2) { this.g2 = 1; grita('passaros2'); }
         if (t > 8.5 && !this.g3) { this.g3 = 1; grita('passarosBanca'); }
         if (t > 12.8 && !this.g4) { this.g4 = 1; grita('passarosFoge'); }
-        if (t > 10.2 && !roubou) { roubou = true; const tir = P.tiraJornais ? P.tiraJornais(10 * PACOTE) : 0; if (tir > 0) P.pop('🐦 -' + tir + ' 📰', '#93c5fd'); }
+        if (t > 10.2 && !roubou) { roubou = true; const tir = P.tiraJornais ? P.tiraJornais(10 * PACOTE) : 0; if (tir > 0) P.pop('🐦 -' + tir + ' 🏀', '#93c5fd'); }
         if (et === 3 && !this.saiu) { // todo mundo foge junto, cada um com o seu jornal
           this.saiu = 1;
           for (const b of aves) { if (!b.pac) { b.pac = P.novoPacote(); b.pac.scale.setScalar(.55); } b.sai = V(PILHA.x - 14 - Math.random() * 14, 8 + Math.random() * 6, PILHA.z + v.dir * (50 + Math.random() * 25)); b.vs = 5.2 + Math.random() * 1.8; }
@@ -452,7 +452,7 @@ export function criaPresentes(P) {
   function cenaCarrinho(f, pacotes) {
     const n = Math.min(Math.max(1, pacotes) * PACOTE, P.restam()); if (n <= 0) { cenaSemCaminhao(f, 'carrinho'); return; }
     J.voando += n; soma(f.nome, f.foto, n);
-    P.pop('🛒 ' + (f.nome || '').slice(0, 14) + ' +' + n + ' 📰', '#fde68a');
+    P.pop('🛒 ' + (f.nome || '').slice(0, 14) + ' +' + n + ' 🏀', '#fde68a');
     let carro, zPara, pe = null, car = null, est = 'chega', te = 0, carga = [], soltos = 0, v = 0;
     const cargaVis = Math.min(10, Math.max(3, Math.round(n / PACOTE)));
     const X = RUA + .55; // faixa longe do caminhão e das portas abertas dele
@@ -578,7 +578,7 @@ export function criaPresentes(P) {
   function cenaEmpilhadeira(f, pacotes) {
     const n = Math.min(Math.max(1, pacotes) * PACOTE, P.restam()); if (n <= 0) { cenaSemCaminhao(f, 'empilhadeira'); return; }
     J.voando += n; soma(f.nome, f.foto, n);
-    P.pop('🚜 ' + (f.nome || '').slice(0, 14) + ' +' + n + ' 📰', '#fde68a');
+    P.pop('🚜 ' + (f.nome || '').slice(0, 14) + ' +' + n + ' 🏀', '#fde68a');
     let g = null, mot = null, sp = null, est = 'escuta', te = 0, caminho = [], vel = 0, T0, caiu = false, soltos = 0, pacs = [], entregou = false;
     const U = V(CAMINHAO.x + .3, 0, BOCA.z + 2.9);
     poeNaFila({ tipo: 'empilhadeira', agradece: nomeDe(f), presente: f, prendeTio: true,
@@ -758,7 +758,7 @@ export function criaPresentes(P) {
   // quem mandou e acaba no quadro seguinte, disparando o agradecimento na
   // sequência normal), em vez de esperar a garantia de 3 min do servidor.
   function cenaSemCaminhao(f, tipo) {
-    P.pop('🚛 caminhão cheio!', '#fde68a');
+    P.pop('🏀 cesta cheia!', '#fde68a');
     poeNaFila({ tipo, agradece: nomeDe(f), presente: f, prendeTio: false,
       inicio() { musica('silencio'); }, update() { return false; } });
   }

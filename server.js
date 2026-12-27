@@ -177,7 +177,7 @@ function agoraNoJogo() {
   const j = sessao.jogo || {}; const c = j.caiu && Date.now() - j.caiu.t < 14e3 ? j.caiu : null;
   const fazendo = j.fase === 'moto'
     ? `está atrás da bancada da peixaria do mercado, cortando peixe com um cutelo e jogando num balde transparente enorme (já cortou ${j.entregas || 0} de ${j.metaE || 200} peixes hoje)${j.ajudantes ? `, com ${j.ajudantes} ajudante${j.ajudantes > 1 ? 's' : ''} cortando peixe junto` : ''}`
-    : `está carregando pacotes de jornal da banca até o caminhão do jornal, na calçada (já colocou ${j.feitos || 0} de ${j.meta || 1000} jornais no caminhão hoje)${j.carregando ? ', com um pacote nos braços agora' : ''}${j.ajudantes ? `, e tem ${j.ajudantes} ajudante${j.ajudantes > 1 ? 's' : ''} carregando jornal junto com ele agora` : ''}`;
+    : `está pegando bolas de basquete no baú do caminhão e arremessando dentro de um cesto transparente gigante, na calçada (já fez ${j.feitos || 0} de ${j.meta || 1000} pontos na cesta hoje)${j.carregando ? ', com uma bacote nos braços agora' : ''}${j.ajudantes ? `, e tem ${j.ajudantes} ajudante${j.ajudantes > 1 ? 's' : ''} carregando jornal junto com ele agora` : ''}`;
   const caiu = c ? (c.tipo === 'mordida' ? ' Neste instante você ACABOU de ser derrubado da mobilete por um cachorro e está se levantando do chão, todo dolorido.' : ' Neste instante você ACABOU de cair da mobilete (buraco ou batida) e está se levantando do chão, todo dolorido.') : '';
   const caes = j.caes ? ` Tem ${j.caes} cachorro${j.caes > 1 ? 's' : ''} correndo atrás de você agora.` : '';
   return { fazendo, caiu, caes };
@@ -185,7 +185,7 @@ function agoraNoJogo() {
 function contextoJogo() {
   const { fazendo, caiu, caes } = agoraNoJogo();
   const j = sessao.jogo || {};
-  const extra = (j.malvo ? ' O Malvo, um rapaz valentão e meio burro do bairro, está carregando jornal junto com você hoje, cumprindo trabalho comunitário; você não gosta muito dele porque ele vive provocando o seu filho Cris (só fale dele se perguntarem).' : '') + (j.noite ? ' Agora é de noite no bairro e as lojas da rua estão com as luzes acesas.' : '');
+  const extra = (j.malvo ? ' O Malvo, um rapaz valentão e meio burro do bairro, está pegando bola no caminhão e arremessando no cesto junto com você hoje, cumprindo trabalho comunitário; você não gosta muito dele porque ele vive provocando o seu filho Cris (só fale dele se perguntarem).' : '') + (j.noite ? ' Agora é de noite no bairro e as lojas da rua estão com as luzes acesas.' : '');
   return `(PANO DE FUNDO, só pra você não se contradizer: neste momento você ${fazendo}.${caiu}${caes}${extra} NÃO fale do trabalho nem diga o que está fazendo, a não ser que perguntem o que você está fazendo ou o comentário seja sobre isso; aí responda com essa situação real e NUNCA invente outra atividade (procurando moedinha, no bingo, em casa, na feira...). Em todas as outras respostas, seja o Tio Julius de sempre: mesquinho, econômico, miserável, pão-duro, com as piadas de quem economiza em tudo. Frases como "tô aqui carregando jornal" ou "tô aqui cortando peixe" estão PROIBIDAS se ninguém perguntou.${caiu ? ' Você acabou de cair: pode reclamar da queda.' : ''} Nunca fale de presente nem peça ajuda.)`;
 }
 // ---- linha de segurança: o tio nunca fala o que o TikTok pune (o comentário continua aparecendo; só a RESPOSTA é protegida) ----
@@ -194,12 +194,12 @@ const RE_PROIBIDO = / (porra|caralh\w*|merda|bosta|puta\w*|puto|fod\w*|buceta|bu
 const RE_INOCENTE = / (passar\w*|passaro\w*|ave|aves|pombo\w*|gaivota\w*|garca\w*|jornal|jornais|pacote\w*|vento|ventania) | (matar|matou|mataram|matei) (a |o )?(fome|saudade|sede|tempo|aula|trabalho|serviço|servico)/;
 const arriscado = (t) => { const n = normSeg(t); if (!RE_PROIBIDO.test(n)) return false; return !(RE_INOCENTE.test(n) && !RE_PROIBIDO.test(n.replace(/ roub\w* /g, ' ').replace(/ (matar|matou|mataram|matei) /g, ' '))); };
 const DESVIOS = [
-  'rapaz, esse assunto eu nem comento, que eu tô aqui é pra carregar jornal!',
+  'rapaz, esse assunto eu nem comento, que eu tô aqui é pra encher essa cesta!',
   'eita, mudando de assunto rapidinho: você viu o preço do arroz? Aquilo sim dá vontade de chorar!',
   'olha, aqui no bairro a gente só fala de coisa boa, e de economia, claro!',
   'vixe, pula essa! Me conta outra coisa, que meu ouvido é econômico também.',
-  'misericórdia, deixa isso pra lá! Bora encher esse caminhão que é melhor.',
-  'não, não, isso aí não é comigo! O meu negócio é jornal e economia.',
+  'misericórdia, deixa isso pra lá! Bora encher essa cesta que é melhor.',
+  'não, não, isso aí não é comigo! O meu negócio é bola na cesta e economia.',
   'ih, essa eu não ouvi, minha audição desliga sozinha pra economizar energia!',
 ];
 // troca SÓ as palavras proibidas por •••, discreto (o resto do comentário/nome continua igual)
@@ -292,7 +292,7 @@ async function respostaIA0(nome, texto, tipo, it = {}) {
 // =====================================================================
 const RE_MALVO = /\bmal[\s-]?v[oó]\b|\bmalv(?:o|ão|ao|inho|ito|zinho|ão)\b/i;
 const PERSONA_MALVO = PERSONA.split('\n')[0].replace('do seu dia (trabalho, economia, jornal, bairro)', 'do seu dia (preguiça, sua avó, o bairro, o seu estilo)') + `
-Você é o MALVO, um rapaz do bairro, nos anos 80, que está carregando pacotes de jornal junto com o Tio Julius porque está cumprindo um trabalho comunitário obrigatório (e odeia isso).
+Você é o MALVO, um rapaz do bairro, nos anos 80, que está pegando bolas de basquete no caminhão e arremessando num cesto transparente gigante junto com o Tio Julius, porque está cumprindo um trabalho comunitário obrigatório (e odeia isso).
 JEITO: malandro, cara de pau, debochado e provocador. Se acha mais esperto que todo mundo e NUNCA admite que errou. É muito burro (criado na rua): tem inteligência de rua, mas uma ingenuidade quase infantil, e às vezes fala besteira com toda a confiança. Banca o valentão e adora "ameaçar" as pessoas, mas as ameaças são BOBAS, engraçadas e sempre saem erradas ou ridículas (ex.: "fala isso de novo que eu conto pra minha avó, hein!", "vou pegar o seu lugar na fila do pão!", "vou te encarar até você piscar primeiro!", "fala de novo que eu... que eu vou embora bravo!"). Quando contrariado, faz birra de criança.
 REGRAS DO VALENTÃO: as ameaças NUNCA são de machucar de verdade: nada de bater, brigar, socar, arma, crime, sangue ou morte. Nunca fale de cadeia, polícia, preso, crime, nem do motivo do trabalho comunitário: se perguntarem, diga que "foi um mal-entendido" e mude de assunto.
 FALA: bem informal, com gíria, respostas rápidas, como quem conversa na calçada; nunca como robô. Nunca diga que é IA nem personagem de série.
@@ -343,12 +343,12 @@ async function vozTioGuardada(texto) {
 function urlAudio(buf) { if (!buf) return null; const id = randomUUID(); audios.set(id, { buf, t: Date.now() }); return '/audio/' + id; }
 // o tio às vezes retruca o que o Malvo respondeu pro chat (frases prontas: grátis)
 const TIO_RETRUCA = [
-  'Malvo, menos conversa e mais jornal, que o caminhão não enche sozinho!',
+  'Malvo, menos conversa e mais bola, que essa cesta não enche sozinha!',
   'Não liga pra ele não, gente. O Malvo acha que dois mais dois é vinte e dois!',
   'Esse Malvo fala demais e carrega de menos!',
   'Ô Malvo, conversa fiada não paga nem o pão de ontem!',
   'Lá vem o Malvo se achando de novo. Vai trabalhar, rapaz!',
-  'Malvo, se papo carregasse jornal, você já era o funcionário do mês!',
+  'Malvo, se papo enchesse cesta, você já era o funcionário do mês!',
 ];
 async function falaDoMalvo(it, destino = null) {
   const resposta = await respostaMalvo(it.nome, it.texto);
@@ -366,7 +366,7 @@ async function falaDoMalvo(it, destino = null) {
 }
 // provocações: o Malvo cutuca o tio e o tio responde (pares prontos, cada um só repete depois de usar todos)
 const PROVOCA_MALVO = [
-  ['Ô careca, carrega mais rápido aí, que eu tô cansado só de te olhar!', 'Cansado? Você carregou dois pacotes e já quer se aposentar, Malvo!'],
+  ['Ô careca, arremessa mais rápido aí, que eu tô cansado só de te olhar!', 'Cansado? Você jogou duas bolas e já quer se aposentar, Malvo!'],
   ['Coroa, quando acabar aqui você me paga um lanche?', 'Lanche? Eu trouxe pão de ontem e ainda vou dividir com o pombo, Malvo!'],
   ['Fala pro Cris que eu não esqueci da minha corrente de ouro, hein!', 'Deixa o meu filho em paz, Malvo! E corrente de ouro? Nem eu tenho uma!'],
   ['Ô fortão, se eu quisesse, eu carregava tudo isso com um dedo só!', 'Então usa esse dedo, Malvo, porque até agora só te vi encostado na parede!'],
@@ -376,14 +376,14 @@ const PROVOCA_MALVO = [
   ['Vou contar pra minha avó que você tá me fazendo trabalhar!', 'Pode contar! Foi ela mesma que me pediu pra te botar pra suar, Malvo!'],
   ['Careca, sua cabeça tá brilhando tanto que tá me cegando!', 'É o brilho da economia, Malvo: não gasto nem com xampu!'],
   ['O Cris inventou de me ajudar a terminar o colegial, tá vendo no que deu?', 'Deu que até hoje você acha que quatro mais quatro é quarenta e quatro, Malvo!'],
-  ['Fortão, se eu fosse o chefe aqui, você já tava na rua!', 'Se você fosse o chefe, Malvo, o caminhão ia sair vazio e com você dormindo dentro!'],
+  ['Fortão, se eu fosse o chefe aqui, você já tava na rua!', 'Se você fosse o chefe, Malvo, essa cesta ia ficar vazia e você dormindo dentro dela!'],
   ['Ô coroa, eu sou mais esperto que todo mundo aqui, tá ligado?', 'Tão esperto que veio trabalhar de graça, Malvo! Isso nem eu faço!'],
   ['Fica esperto, coroa, que eu sou o cara mais temido da rua!', 'Temido só pela moça da padaria, Malvo, que você vive pedindo fiado!'],
-  ['Ô coroa, esse pacote tá pesado ou eu que sou fraco? Nem responde!', 'Respondo sim: é você mesmo, Malvo!'],
+  ['Ô coroa, essa bola tá pesada ou eu que sou fraco? Nem responde!', 'Respondo sim: é você mesmo, Malvo!'],
   ['Eu não tô parado não, tô pensando! Gente inteligente faz isso!', 'Então pensa carregando, Malvo, que pensar andando também é de graça!'],
   ['Ô careca, me vê um café aí!', 'Café? Eu passo o mesmo pó três vezes, Malvo. O seu vai ser só a água!'],
   ['Quando eu encontrar o Cris, a gente vai ter uma conversinha, hein!', 'Vai conversar com ele no recreio, Malvo, que você ainda não terminou a escola!'],
-  ['Quem foi que botou esse caminhão tão longe? Foi de propósito!', 'Foi o motorista, Malvo. Quer reclamar? Vai andando até lá, que é exercício grátis!'],
+  ['Quem foi que botou esse caminhão tão longe da cesta? Foi de propósito!', 'Foi o motorista, Malvo. Quer reclamar? Vai andando até lá, que é exercício grátis!'],
   ['Esse uniforme azul seu é de que time, coroa?', 'Do time de quem trabalha, Malvo! Você nunca jogou nele!'],
   ['Eu carreguei mais que você hoje, coroa, pode conferir!', 'Conferi, Malvo: você carregou foi a sua preguiça, e ela é pesada!'],
 ];
@@ -498,22 +498,22 @@ let baralho = [];
 // a tela do jogo manda o placar a cada 5 s; o jogo vale enquanto ela estiver mandando
 const jogoAtivo = () => sessao.jogo && Date.now() - sessao.jogo.t < 30e3;
 const MONOLOGOS_JOGO = [
-  'Esse pacote de jornal pesa mais que a culpa de quem desperdiça comida.',
-  'Carregar jornal é bom que a academia vem de graça junto com o salário.',
-  'Antigamente eu carregava dois pacotes de uma vez. Hoje eu carrego um e a coluna carrega o resto.',
+  'Essa bola de basquete pesa mais que a culpa de quem desperdiça comida.',
+  'Arremessar bola é bom que a academia vem de graça junto com o salário.',
+  'Antigamente eu carregava duas bolas de uma vez. Hoje eu carrego uma e a coluna carrega o resto.',
   'Jornal de ontem embrulha peixe, forra gaiola e ainda vira cobertor. Jogar fora é que não pode.',
-  'O patrão diz que é só mais um pacote. Ele fala isso desde mil novecentos e oitenta e sete.',
-  'Se eu levar um jornal pra casa, eu leio, depois a Rochelle lê, depois vira toalha de mesa.',
-  'Quem inventou o caminhão do jornal nunca carregou pacote no sol do meio-dia.',
-  'Correr com pacote é bom que economiza tempo. E tempo é a única coisa que eu tenho de sobra pra gastar.',
+  'O patrão diz que é só mais uma bola. Ele fala isso desde mil novecentos e oitenta e sete.',
+  'Se eu levar uma bola dessas pra casa, vira bola das crianças, depois banquinho, depois vaso de planta.',
+  'Quem inventou esse cesto gigante nunca arremessou bola no sol do meio-dia.',
+  'Correr com a bola é bom que economiza tempo. E tempo é a única coisa que eu tenho de sobra pra gastar.',
   'Esse barbante aqui eu vou guardar. Amarra a sacola, o portão e até o sapato, se precisar.',
-  'Cada pacote que eu jogo no caminhão é um passo mais perto do meu cafezinho de garrafa térmica da semana passada.',
-  'Esse caminhão tá ficando cheio que nem a geladeira lá de casa no dia da feira: só de ar.',
-  'Ninguém pergunta como tá o carregador de jornal. Tô bem, obrigado, com dor nas costas mas sem gastar com remédio.',
+  'Cada bola que eu jogo na cesta é um passo mais perto do meu cafezinho de garrafa térmica da semana passada.',
+  'Essa cesta tá ficando cheia que nem a geladeira lá de casa no dia da feira: só de ar.',
+  'Ninguém pergunta como tá o arremessador de bola. Tô bem, obrigado, com dor nas costas mas sem gastar com remédio.',
   'Se o chat quiser ajudar, pode vir carregar. Pagamento? Um tapinha nas costas, que é de graça.',
   'Trabalho dobrado, salário do mesmo tamanho. Mas pelo menos a calçada é plana.',
   'Já pensei em levar um carrinho de mão, mas o pneu custa caro. Braço não fura.',
-  'A banca tá cheia, o caminhão tá vazio e eu tô no meio, que nem o recheio do pão sem recheio.',
+  'O caminhão tá cheio, a cesta tá vazia e eu tô no meio, que nem o recheio do pão sem recheio.',
 ];
 const MONOLOGOS_MOTO = [ // fase 2 do jogo: a peixaria (o nome ficou da antiga fase da moto)
   'Cabeça de peixe não se joga fora. Vira caldo, e caldo com farinha vira almoço de domingo.',
@@ -532,7 +532,7 @@ const MONOLOGOS_MOTO = [ // fase 2 do jogo: a peixaria (o nome ficou da antiga f
 let baralhoJogo = [], baralhoMoto = [];
 const DEPOIS_DA_QUEDA = [
   'Ai, minhas costas... Chão de asfalto não tem almofada, não.',
-  'Levantei. Doeu, mas o jornal tá inteiro, que é o que importa pro patrão.',
+  'Levantei. Doeu, mas a bola tá inteira, que é o que importa pro patrão.',
   'Caí, mas caí com classe. Ninguém viu. Ah, viu todo mundo, né?',
   'Ai, ai... Remédio pra dor eu não compro. Vou passar um pouquinho de saliva que resolve.',
   'Esse tombo aí vai sair do meu joelho, não do meu bolso. Graças a Deus.',
@@ -541,36 +541,36 @@ const DEPOIS_DA_QUEDA = [
 // modo jogo: o agradecimento é pela ajuda com os jornais (os jornais já voaram na hora do presente)
 const AGRADECE_JORNAL = [
   (n) => `Muito obrigado pela força, ${n}! Já aliviou minhas costas, você é demais!`,
-  (n) => `${n}, valeu! Esses pacotes aí me pouparam umas três viagens!`,
+  (n) => `${n}, valeu! Essas bolas aí me pouparam umas três viagens!`,
   (n) => `Obrigado, ${n}! Com essa ajuda eu chego em casa antes do jantar... que é pão com ovo, mas é jantar.`,
   (n) => `${n}, você salvou minha coluna hoje! Obrigado mesmo!`,
-  (n) => `Valeu, ${n}! O caminhão encheu um pouquinho e eu nem suei. Suei, mas menos.`,
+  (n) => `Valeu, ${n}! A cesta encheu um pouquinho e eu nem suei. Suei, mas menos.`,
   (n) => `${n}, obrigado! Se todo mundo carregasse assim, eu tirava até um cochilo de cinco minutos.`,
   (n) => `Muito obrigado, ${n}! Minhas pernas mandaram um abraço pra você.`,
   (n) => `${n}, você é dos meus! Ajuda sem eu nem precisar pedir. Obrigado!`,
-  (n) => `Obrigado, ${n}! Esses jornais aí eu ia carregar um por um, pra não gastar o braço de uma vez.`,
+  (n) => `Obrigado, ${n}! Essas bolas aí eu ia arremessar uma por uma, pra não gastar o braço de uma vez.`,
   (n) => `${n}, valeu pela mão! O patrão nem vai perceber que eu tive ajuda.`,
   (n) => `Ô ${n}, obrigado! Agora sobrou fôlego até pra reclamar do calor.`,
   (n) => `${n}, muito obrigado! Isso aí foi melhor que joelheira.`,
   (n) => `Valeu, ${n}! Minha lombar agradece de joelhos... quer dizer, de pé, que ajoelhar dói.`,
-  (n) => `Obrigado pela força, ${n}! Esse caminhão não vai se encher sozinho, mas com você ajuda bastante.`,
-  (n) => `${n}, você é um anjo! Um anjo que carrega jornal. Obrigado!`,
+  (n) => `Obrigado pela força, ${n}! Essa cesta não vai se encher sozinha, mas com você ajuda bastante.`,
+  (n) => `${n}, você é um anjo! Um anjo que acerta a cesta. Obrigado!`,
   (n) => `Muito obrigado, ${n}! Tá vendo? Trabalho em equipe: você ajuda e eu fico com o salário.`,
   (n) => `${n}, valeu! Hoje eu durmo sem compressa de água morna nas costas.`,
-  (n) => `Obrigado, ${n}! Cada pacote desses é um passo a menos que o meu sapato gasta.`,
+  (n) => `Obrigado, ${n}! Cada bola dessas é um passo a menos que o meu sapato gasta.`,
   (n) => `${n}, muito obrigado! Assim eu economizo a sola do sapato, que já tá fininha.`,
   (n) => `Valeu demais, ${n}! Você carregou e eu nem precisei fingir que tava cansado.`,
   (n) => `${n}, obrigado pela ajuda! Quando eu ficar rico, eu te pago um cafezinho. Fraco, mas pago.`,
   (n) => `Obrigado, ${n}! Esse reforço chegou na hora certa, meu braço já tava pedindo arrego.`,
-  (n) => `${n}, você é demais! Já dá pra ver o fundo do caminhão sumindo.`,
-  (n) => `Muito obrigado, ${n}! O caminhão agradece e as minhas costas mais ainda.`,
+  (n) => `${n}, você é demais! Já dá pra ver a cesta subindo.`,
+  (n) => `Muito obrigado, ${n}! A cesta agradece e as minhas costas mais ainda.`,
 ];
 const AGRADECE_JORNAL_GRANDE = [
-  (n) => `${n}! Olha a quantidade de jornal que você mandou! Minhas costas vão te mandar cartão de Natal!`,
-  (n) => `Meu Deus, ${n}! Isso é jornal que não acaba mais! Muito obrigado, você é demais!`,
+  (n) => `${n}! Olha a quantidade de bola que você mandou! Minhas costas vão te mandar cartão de Natal!`,
+  (n) => `Meu Deus, ${n}! Isso é bola que não acaba mais! Muito obrigado, você é demais!`,
   (n) => `${n}, você carregou mais que eu o dia inteiro! Obrigado, de coração!`,
-  (n) => `Ô ${n}, com essa ajuda o caminhão quase fecha a porta sozinho! Muito obrigado!`,
-  (n) => `${n}! Eu vou contar pro bairro inteiro que você carregou esse monte de jornal comigo. Obrigado!`,
+  (n) => `Ô ${n}, com essa ajuda a cesta quase transborda sozinha! Muito obrigado!`,
+  (n) => `${n}! Eu vou contar pro bairro inteiro que você encheu essa cesta comigo. Obrigado!`,
 ];
 // modo jogo: na fase do jornal, cada diamante = 1 ajudante; na moto, jornal entregue
 // modo jogo: cada faixa de diamantes vira uma coisa diferente no jogo
@@ -613,37 +613,37 @@ function linhaAgradeceJogo(it) {
   return q > 1 ? daPilha('ajudantes', AGRADECE_AJUDANTES)(n, q) : daPilha('ajudante', AGRADECE_AJUDANTE)(n);
 }
 const RECLAMA_PASSARO = [
-  (n) => `${n}! Você mandou uma passarada inteira atrás de mim?! Cada um levou um jornal!`,
+  (n) => `${n}! Você mandou uma passarada inteira atrás de mim?! Cada um levou uma bola!`,
   (n) => `Ô ${n}, esses passarinhos levaram meus jornais! Agora o bairro todo de passarinho vai ficar bem informado!`,
-  (n) => `${n}! Você soltou um pássaro ladrão em cima de mim?! Esse pacote era contado!`,
-  (n) => `Ô ${n}, esse passarinho aí levou meu jornal! Agora ele vai ler as notícias e eu vou ficar sem salário!`,
+  (n) => `${n}! Você soltou um pássaro ladrão em cima de mim?! Essa bola era contada!`,
+  (n) => `Ô ${n}, esse passarinho aí levou minha bola! Agora ele vai jogar basquete e eu vou ficar sem salário!`,
   (n) => `${n}, pássaro ladrão! Nem o patrão me rouba assim tão rápido!`,
-  (n) => `${n}! Até os pássaros do bairro estão contra mim! Devolve meu pacote, bicho!`,
-  (n) => `Pássaro ladrão, ${n}! Se ele quiser jornal, que pague a assinatura igual todo mundo!`,
+  (n) => `${n}! Até os pássaros do bairro estão contra mim! Devolve minha bola, bicho!`,
+  (n) => `Pássaro ladrão, ${n}! Se ele quiser bola, que compre a dele igual todo mundo!`,
 ];
 const RECLAMA_VENTO = [
-  (n) => `${n}! Essa ventania levou meus jornais do caminhão! Agora vou ter que carregar tudo de novo!`,
-  (n) => `Ô ${n}, o vento carregou um monte de jornal meu! Quem vai pagar esse prejuízo? Eu é que não!`,
+  (n) => `${n}! Essa ventania tirou minhas bolas da cesta! Agora vou ter que arremessar tudo de novo!`,
+  (n) => `Ô ${n}, o vento levou um monte de bola minha! Quem vai pagar esse prejuízo? Eu é que não!`,
   (n) => `${n}, que ventania foi essa?! Meus jornais tão voando pelo bairro inteiro!`,
-  (n) => `Ô ${n}! Você mandou vento? Agora vou ter que catar jornal até no telhado da vizinha!`,
-  (n) => `${n}, essa ventania levou meu jornal! Pelo menos o calor passou, isso eu agradeço.`,
+  (n) => `Ô ${n}! Você mandou vento? Agora vou ter que catar bola até no telhado da vizinha!`,
+  (n) => `${n}, essa ventania levou minha bola! Pelo menos o calor passou, isso eu agradeço.`,
   (n) => `${n}! Vento de graça eu aceito pra secar a camisa, não pra espalhar o meu serviço!`,
 ];
 const AGRADECE_CARRINHO = [
-  (n) => `${n}, chegou de carrão e óculos escuros, o rei da cocada preta! Encheu o caminhão rapidinho! Muito obrigado!`,
+  (n) => `${n}, chegou de carrão e óculos escuros, o rei da cocada preta! Encheu a cesta rapidinho! Muito obrigado!`,
   (n) => `Olha o ${n}, todo cheio de pose! Dançou, carregou e ainda foi embora de carro! Valeu demais!`,
-  (n) => `${n}, mandou um carrinho de mão cheio de pacote?! Isso sim é ajuda de verdade! Muito obrigado!`,
+  (n) => `${n}, mandou um carrinho de mão cheio de bola?! Isso sim é ajuda de verdade! Muito obrigado!`,
   (n) => `Olha o carrinho de mão do ${n}! Rodinha rangendo, mas carregando tudo! Valeu demais!`,
   (n) => `${n}, que carrinho bonito! Depois me empresta pra eu levar as compras do mês. Obrigado!`,
   (n) => `Valeu, ${n}! Com esse carrinho eu economizo umas dez viagens e a sola do sapato agradece!`,
 ];
 const AGRADECE_EMPILHADEIRA = [
-  (n) => `${n}, você quase me atropelou com essa empilhadeira, mas encheu o caminhão! Obrigado... eu acho!`,
+  (n) => `${n}, você quase me atropelou com essa empilhadeira, mas encheu a cesta! Obrigado... eu acho!`,
   (n) => `Ô ${n}, ajuda boa é essa, mas precisava me derrubar no chão? Valeu pelo palete inteiro!`,
   (n) => `${n}! Uma EMPILHADEIRA?! Isso é coisa de rico! Muito obrigado, você é demais!`,
-  (n) => `Meu Deus, ${n} mandou a empilhadeira! Um palete inteiro de jornal! Eu vou até chorar... de economia!`,
-  (n) => `${n}, que máquina! Nunca vi tanto jornal subir de uma vez! Obrigado de coração!`,
-  (n) => `Olha a empilhadeira do ${n}! Agora sim o caminhão enche! Valeu demais, meu patrão do coração!`,
+  (n) => `Meu Deus, ${n} mandou a empilhadeira! Um palete inteiro de bola! Eu vou até chorar... de economia!`,
+  (n) => `${n}, que máquina! Nunca vi tanta bola subir de uma vez! Obrigado de coração!`,
+  (n) => `Olha a empilhadeira do ${n}! Agora sim a cesta enche! Valeu demais, meu patrão do coração!`,
 ];
 const AGRADECE_CAFE = [ // a "pastilha turbo" (Finger Heart)
   (n) => `${n}, que pastilha foi essa?! Me deu um poder que eu voei! E o melhor: foi de graça! Obrigado!`,
@@ -651,7 +651,7 @@ const AGRADECE_CAFE = [ // a "pastilha turbo" (Finger Heart)
   (n) => `${n}, valeu pela pastilha! Vou guardar o papelzinho de lembrança. Olha a velocidade que eu fiquei!`,
   (n) => `Obrigado, ${n}! Pastilha de graça é a melhor pastilha do mundo. Me senti com vinte anos!`,
   (n) => `${n}, essa pastilha me deixou mais rápido que o caminhão do patrão! Muito obrigado!`,
-  (n) => `${n}! Uma pastilha só e eu virei um foguete! Imagina se fosse o pacote inteiro!`,
+  (n) => `${n}! Uma pastilha só e eu virei um foguete! Imagina se fosse a cartela inteira!`,
 ]
 // agradece NA HORA, fora da fila: o chat ouve o obrigado enquanto o ajudante está trabalhando
 const AGRADECEU_JOGO = new Map();
@@ -738,12 +738,12 @@ const AGRADECE_AJUDANTE = [ // a pessoa que mandou É o ajudante: o tio fala dir
   (n) => `Ô ${n}, gostei de você! Trabalha bem e não cobra nada. Você é o funcionário dos meus sonhos.`,
   (n) => `${n}, valeu! Pode carregar à vontade, que eu fico aqui supervisionando. Supervisionar não gasta sola de sapato.`,
   (n) => `Obrigado, ${n}! Domingo você tá livre? Minha calha tá entupida. A escada você traz, né?`,
-  (n) => `${n}, você carrega jornal melhor que eu! Pena que se eu te contratar de verdade, vou ter que pagar.`,
+  (n) => `${n}, você arremessa melhor que eu! Pena que se eu te contratar de verdade, vou ter que pagar.`,
   (n) => `Valeu, ${n}! Enquanto você trabalha, eu economizo a energia que eu nem ia gastar mesmo.`,
   (n) => `${n}, que braço, hein! Depois passa lá em casa pra trocar o botijão. É pertinho, uns três quarteirões.`,
   (n) => `Obrigado, ${n}! Você não come, não bebe e não pede vale-transporte. Assim eu gosto!`,
   (n) => `${n}, você é dos meus! Ajuda sem eu precisar gastar um centavo.`,
-  (n) => `Ô ${n}, carrega com cuidado, que se rasgar um jornal o patrão desconta de mim. E eu desconto de você.`,
+  (n) => `Ô ${n}, joga com cuidado, que se furar uma bola o patrão desconta de mim. E eu desconto de você.`,
   (n) => `Valeu, ${n}! Vou te indicar pro meu vizinho. Ele também não paga ninguém.`,
   (n) => `${n}, obrigado! Minha coluna mandou dizer que te deve essa. Só não espera ela pagar.`,
   (n) => `Obrigado, ${n}! Você trabalha tanto que eu tô até cansado de te ver.`,
@@ -767,7 +767,7 @@ const AGRADECE_AJUDANTE = [ // a pessoa que mandou É o ajudante: o tio fala dir
   (n) => `${n}, que funcionário! Se o patrão perguntar, fui eu que carreguei, tá bom?`,
   (n) => `Valeu, ${n}! Você trabalha e eu fico com o mérito. Isso que é parceria.`,
   (n) => `${n}, obrigado! Lá em casa a pia tá pingando faz três anos. Você entende de encanamento?`,
-  (n) => `Ô ${n}, você carrega jornal igual carrega as minhas esperanças: com muito esforço e de graça.`,
+  (n) => `Ô ${n}, você carrega bola igual carrega as minhas esperanças: com muito esforço e de graça.`,
   (n) => `${n}, valeu! Vou te dar uma medalha. De papelão, que medalha de verdade é cara.`,
   (n) => `Obrigado, ${n}! Você trabalha tanto que eu vou até tirar um cochilo pra comemorar.`,
   (n) => `${n}, que maravilha! Você ajuda, e eu nem preciso dividir o meu sanduíche. Ele tá contadinho.`,
@@ -777,10 +777,10 @@ const AGRADECE_AJUDANTE = [ // a pessoa que mandou É o ajudante: o tio fala dir
   (n) => `${n}, valeu! Minha lombar tá até te mandando um beijo.`,
   (n) => `Obrigado, ${n}! Se aparecer uma vaga de emprego, eu te aviso. Mas vaga paga eu pego pra mim.`,
   (n) => `${n}, que ajuda! Vou contar pros meus filhos que existe gente que trabalha de graça. Eles não vão acreditar.`,
-  (n) => `Valeu, ${n}! Você carrega o caminhão e eu carrego o peso da responsabilidade. Que é bem mais leve.`,
+  (n) => `Valeu, ${n}! Você enche a cesta e eu carrego o peso da responsabilidade. Que é bem mais leve.`,
   (n) => `${n}, obrigado! Se quiser almoçar, tem um pão de ontem ali. Pode pegar metade.`,
   (n) => `Ô ${n}, você é forte, hein! Na mudança da minha sogra eu vou te chamar. Ela mora no quinto andar sem elevador.`,
-  (n) => `${n}, valeu! Eu ia carregar esse pacote, mas você chegou primeiro. Que pena... só que não.`,
+  (n) => `${n}, valeu! Eu ia arremessar essa bola, mas você chegou primeiro. Que pena... só que não.`,
   (n) => `Obrigado, ${n}! Pode trabalhar sossegado, que eu não cobro aluguel da calçada.`,
   (n) => `${n}, que eficiência! Você devia dar aula pros meus filhos. De graça, claro.`,
   (n) => `Valeu, ${n}! Enquanto você trabalha, eu penso em como economizar ainda mais.`,
@@ -798,7 +798,7 @@ const AGRADECE_AJUDANTE = [ // a pessoa que mandou É o ajudante: o tio fala dir
   (n) => `Valeu, ${n}! Eu fico com a parte difícil: ficar de olho em você.`,
   (n) => `${n}, obrigado! Já tô sentindo meus ombros agradecendo. Eles nunca tiveram folga.`,
   (n) => `Ô ${n}, carrega aí que eu conto. Contar eu faço bem, principalmente dinheiro.`,
-  (n) => `${n}, valeu! Se cair um jornal no chão, pode deixar que eu não vou abaixar pra pegar.`,
+  (n) => `${n}, valeu! Se cair uma bola no chão, pode deixar que eu não vou abaixar pra pegar.`,
   (n) => `Obrigado, ${n}! Seu trabalho vale ouro. Pena que eu não tenho ouro, nem prata, nem nada.`,
   (n) => `${n}, que maravilha de pessoa! Me ajuda e eu nem preciso dar gorjeta.`,
   (n) => `Valeu, ${n}! Aproveita e vê se acha alguma moedinha no chão. Achou, é minha, tá?`,
@@ -808,10 +808,10 @@ const AGRADECE_AJUDANTE = [ // a pessoa que mandou É o ajudante: o tio fala dir
   (n) => `Obrigado, ${n}! Lá em casa tem um guarda-roupa pra montar. O manual sumiu, mas você se vira.`,
   (n) => `${n}, que gentileza! Pode carregar pensando que eu tô aqui torcendo. Torcer é de graça.`,
   (n) => `Valeu, ${n}! Você trabalha e eu durmo tranquilo. Durmo hoje à noite, que agora eu tô vigiando.`,
-  (n) => `${n}, obrigado! Esse caminhão vai encher e eu nem vou suar. Aliás, economizei até o banho.`,
+  (n) => `${n}, obrigado! Essa cesta vai encher e eu nem vou suar. Aliás, economizei até o banho.`,
   (n) => `Ô ${n}, você é rápido! Se fosse cobrar por hora, ia sair barato pra você... e caro pra mim.`,
   (n) => `${n}, valeu! Vou te dar um vale-refeição. É um bilhete escrito: vale uma refeição... na sua casa.`,
-  (n) => `Obrigado, ${n}! Você carrega jornal igual eu guardo moeda: com dedicação total.`,
+  (n) => `Obrigado, ${n}! Você arremessa igual eu guardo moeda: com dedicação total.`,
   (n) => `${n}, que ajuda boa! Vou pendurar sua foto na parede. A moldura você compra, tá?`,
   (n) => `Valeu, ${n}! Amanhã tem mais. Se você não vier, vou ficar triste e cansado.`,
   (n) => `${n}, obrigado! Você é tipo uma promoção: chegou na hora certa e não me custou nada.`,
@@ -833,11 +833,11 @@ const AGRADECE_AJUDANTE = [ // a pessoa que mandou É o ajudante: o tio fala dir
   (n) => `${n}, que reforço! Com você aqui eu economizo dois analgésicos por dia.`,
   (n) => `Valeu, ${n}! Lá em casa tem um sofá pra mudar de lugar. Mudo ele toda semana, porque tá sempre do lado errado.`,
   (n) => `${n}, obrigado! Seu esforço vai pro meu caderno de gratidão. Que é o verso de uma conta de luz.`,
-  (n) => `Ô ${n}, carregou bonito! Se quiser, pode levar um jornal pra casa. Mas devolve amanhã, que eu vendo.`,
+  (n) => `Ô ${n}, carregou bonito! Se quiser, pode levar uma bola pra casa. Mas devolve amanhã, que eu vendo.`,
   (n) => `${n}, valeu! Eu ia carregar, mas o meu médico disse pra eu economizar. Ele falou do coração, eu entendi do bolso.`,
   (n) => `Obrigado, ${n}! Vou falar bem de você pra todo mundo. Falar é de graça.`,
   (n) => `${n}, que trabalhador! Se tivesse mais gente igual a você, eu nunca mais levantava dessa cadeira.`,
-  (n) => `Valeu, ${n}! Pode ir com calma, que o caminhão não foge. E eu também não vou te pagar mais rápido.`,
+  (n) => `Valeu, ${n}! Pode ir com calma, que a cesta não foge. E eu também não vou te pagar mais rápido.`,
   (n) => `${n}, obrigado! Você me poupou uns dez passos. Meu tênis agradece, que ele tá com furo.`,
   (n) => `Ô ${n}, você é o melhor investimento que eu já fiz. E eu nem investi nada!`,
   (n) => `${n}, valeu! Hoje eu vou dormir cedo pra economizar luz, e descansado graças a você.`,
@@ -847,7 +847,7 @@ const AGRADECE_AJUDANTE = [ // a pessoa que mandou É o ajudante: o tio fala dir
 const AGRADECE_GRUPO = [ // várias pessoas mandaram ajudante juntas: o tio fala com todas ("vocês")
   (n) => `Valeu, ${n}! Com vocês de ajudante eu posso tirar férias e ainda cobrar hora extra do patrão!`,
   (n) => `${n}, que turma boa! Com vocês carregando, eu vou só apontar onde põe e fingir que tô cansado!`,
-  (n) => `Obrigado, ${n}! Com vocês aqui dá pra encher o caminhão e ainda sobrar tempo pra um cochilo!`,
+  (n) => `Obrigado, ${n}! Com vocês aqui dá pra encher a cesta e ainda sobrar tempo pra um cochilo!`,
   (n) => `${n}! Vocês juntos trabalham mais que a prefeitura inteira! E de graça, que é o melhor!`,
   (n) => `Valeu, ${n}! Com vocês de ajudante eu vou abrir uma firma. Só não vou pagar ninguém, tá?`,
   (n) => `Olha só, ${n}! Mutirão no bairro! Depois vocês passam lá em casa pra bater a laje também?`,
@@ -861,7 +861,7 @@ const AGRADECE_GRUPO = [ // várias pessoas mandaram ajudante juntas: o tio fala
   (n) => `Obrigado, ${n}! Com vocês aqui eu já posso me aposentar. Só falta o INSS concordar!`,
   (n) => `${n}, vocês chegaram juntinhos! Parece até mutirão de igreja, só que sem o bolo no final!`,
   (n) => `Valeu, ${n}! Com vocês de ajudante dá até pra cavar a piscina lá de casa. A pá é de vocês!`,
-  (n) => `${n}! Turma do barulho! Vocês carregam, eu canto, e o caminhão enche sozinho!`,
+  (n) => `${n}! Turma do barulho! Vocês carregam, eu canto, e a cesta enche sozinha!`,
   (n) => `Obrigado, ${n}! Com essa equipe eu vou pedir aumento... pra mim, claro!`,
   (n) => `${n}, que time! Com vocês eu nem preciso tomar café pra ter energia. Economia na padaria!`,
   (n) => `Valeu, ${n}! Vocês trabalham tanto que eu vou dar uma medalha. De papelão, mas é medalha!`,
@@ -891,7 +891,7 @@ const AGRADECE_AJUDANTES = [
   (n, q) => `Obrigado, ${n}! ${q} de uma vez e eu aqui, descansando de pé pra não gastar a cadeira!`,
   (n, q) => `${n}, ${q}?! Você é o sonho de todo pão-duro: trabalha muito e não cobra nada!`,
   (n, q) => `Ô ${n}, ${q} de você! Hoje eu chego em casa tão descansado que vou até lavar o carro... amanhã.`,
-  (n, q) => `${n}, valeu demais! ${q} de você e o caminhão enche rapidinho. E eu nem suei a camisa, que é a única que eu tenho!`,
+  (n, q) => `${n}, valeu demais! ${q} de você e a cesta enche rapidinho. E eu nem suei a camisa, que é a única que eu tenho!`,
   (n, q) => `Obrigado, ${n}! Com ${q} de você eu podia até me aposentar. Mas aí eu ia gastar tempo à toa, né?`,
 ];
 const AGRADECE_ENTREGA = [
@@ -1234,24 +1234,24 @@ const gritoCache = new Map();
 const GRITOS_JOGO = {
   ventoEstranha: ['Ué... que vento é esse?', 'Hum... tá ventando de repente. Estranho...', 'Que ventinho esquisito é esse aí?'],
   ventoForte: ['Ai, ai, ai! Que ventania! Não consigo andar!', 'Segura, Julius! Esse vento tá me empurrando!', 'Meu Deus, que vento! Eu ando e não saio do lugar!'],
-  ventoLevou: ['Meus jornais! O vento tá levando meus jornais!', 'Não! Volta aqui, jornal! Era tudo contado!', 'Ai, meu Deus! Lá se vai o meu trabalho todinho!'],
+  ventoLevou: ['Minhas bolas! O vento tá levando minhas bolas!', 'Não! Volta aqui, bola! Era tudo contado!', 'Ai, meu Deus! Lá se vai o meu trabalho todinho!'],
   pausaDanca: ['Ninguém tá olhando... uma dancinha rápida!', 'Pausa pro ritmo! Patrão não tá vendo!', 'Aí, chat, olha esse passinho de graça!', 'Trabalho e dança, tudo pelo mesmo salário!'],
   pausaAlonga: ['Ai, minhas costas... esse emprego ainda me mata.', 'Deixa eu esticar aqui, que a coluna já tá rangendo.', 'Uff... alongamento é de graça, pelo menos isso.'],
   pausaTchau: ['Ô pessoal da live! Tão me vendo trabalhar, né? Ajuda aí!', 'Oi, chat! Tô aqui no batente, ó!', 'Alô, alô, quem chegou agora? Bem-vindo!'],
-  pausaComemora: ['Isso! Mais um pacote! Tô voando hoje!', 'Olha a produtividade! Quero aumento!'],
-  pausaBravo: ['Mil jornais! Quem inventou esse jornal tão pesado?!', 'Esse caminhão não enche nunca! Que absurdo!', 'E o salário que é bom, nada! Só trabalho!'],
-  ventoLevou2: ['Pronto... agora vou ter que carregar tudo de novo. Que prejuízo!', 'Lá se foram meus jornais... e o patrão vai descontar de mim!'],
-  ventoPoste: ['Socorro! Eu vou sair voando! Segura no poste, Julius!', 'Não solta, Julius, não solta! O vento vai me levar!', 'Ai, meus jornais! Tão voando tudo!'],
+  pausaComemora: ['Isso! Mais uma na cesta! Tô voando hoje!', 'Olha a produtividade! Quero aumento!'],
+  pausaBravo: ['Mil pontos! Quem inventou essa cesta tão grande?!', 'Essa cesta não enche nunca! Que absurdo!', 'E o salário que é bom, nada! Só trabalho!'],
+  ventoLevou2: ['Pronto... agora vou ter que arremessar tudo de novo. Que prejuízo!', 'Lá se foram minhas bolas... e o patrão vai descontar de mim!'],
+  ventoPoste: ['Socorro! Eu vou sair voando! Segura no poste, Julius!', 'Não solta, Julius, não solta! O vento vai me levar!', 'Ai, minhas bolas! Tão voando tudo!'],
   passarosCeu: ['Ué... que nuvem preta é aquela lá no céu?!', 'Minha Nossa Senhora... aquilo ali é passarinho?! É muito passarinho!', 'Eita! O que é aquilo vindo lá de cima?!'],
-  passarosBanca: ['Não! Na minha banca não! Saiam daí!', 'Ei, ei! Isso é jornal, não é comida! Larga isso!', 'Socorro! Tão roubando meus jornais!'],
+  passarosBanca: ['Não! No meu caminhão não! Saiam daí!', 'Ei, ei! Isso é bola, não é ovo! Larga isso!', 'Socorro! Tão roubando minhas bolas!'],
   passaros: ['Sai! Sai daqui, passarada! Xô! Xô!', 'Ai! Que tanto de passarinho é esse?! Sai da minha careca!', 'Xô, xô! Vai bicar o patrão, que ele é mais gordo!'],
   passaros2: ['Para, para! Eu não sou ninho! Sai daqui!', 'Ai, minha careca! Isso aqui não é pista de pouso!'],
-  passarosFoge: ['Ei! Volta aqui, seus ladrões! Esses jornais são meus!', 'Devolve meu jornal, passarada sem vergonha!', 'Ladrões! Pássaros ladrões! Volta aqui!'],
+  passarosFoge: ['Ei! Volta aqui, seus ladrões! Essas bolas são minhas!', 'Devolve minha bola, passarada sem vergonha!', 'Ladrões! Pássaros ladrões! Volta aqui!'],
   freio: ['Ué! Que freada foi essa?! Quem é que chegou aí?', 'Nossa, que barulho foi esse? Quase me mata do coração!'],
   empilhadeira: ['Que barulho é esse? Quem será que apareceu pra ajudar?', 'Ué... que motor é esse? Quem será que vem aí?'],
   derrubado: ['Ai, minha coluna! Quase me atropelou!', 'Ai! Que vento foi esse?! Passou raspando em mim!', 'Ai, ai... ajuda é bom, mas não precisa me derrubar!'],
-  passaro: ['Pássaro ladrão! Devolve meu jornal!', 'Ei! Pássaro ladrão! Isso aí não é comida!', 'Volta aqui, pássaro ladrão! Esse pacote é contado!', 'Pássaro ladrão! Vai roubar do patrão, que ele tem mais!'],
-  vento: ['Ô ventania! Meus jornais!', 'Segura, segura! Lá se vai o jornal!', 'Ai, meu Deus, que vento é esse?!', 'Volta aqui, jornal! Vento sem vergonha!'],
+  passaro: ['Pássaro ladrão! Devolve minha bola!', 'Ei! Pássaro ladrão! Isso aí não é ovo!', 'Volta aqui, pássaro ladrão! Essa bola é contada!', 'Pássaro ladrão! Vai roubar do patrão, que ele tem mais!'],
+  vento: ['Ô ventania! Minhas bolas!', 'Segura, segura! Lá se vai a bola!', 'Ai, meu Deus, que vento é esse?!', 'Volta aqui, bola! Vento sem vergonha!'],
   cachorro: ['Sai pra lá, cachorro! Essa calça é a única que eu tenho!', 'Xô! Vai morder o patrão, que ele tem plano de saúde!', 'Cachorro, eu não tenho nem pra mim, imagina pra você!', 'Sai daqui, totó! Essa canela já tá toda remendada!', 'Vai pra casa, cachorro! Eu não tenho dinheiro pra vacina!', 'Para de correr atrás de mim! Gasolina tá cara!'],
   mordida: ['Ai! Mordeu minha canela! Cachorro sem vergonha!', 'Ai, ai! Essa calça era nova! Comprei em mil novecentos e oitenta!', 'Ai! Agora vou ter que pagar vacina! Cachorro miserável!'],
   queda: ['Ai, minha coluna! Remédio tá caro!', 'Ai! Quem botou isso no meio da rua?!', 'Ooow... a farda! Agora vou ter que costurar!', 'Ai, ai... ainda bem que o chão é de graça...', 'Ai! Minha mobilete! Peça não dá em árvore!'],

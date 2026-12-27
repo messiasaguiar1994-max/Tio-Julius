@@ -12,7 +12,7 @@ const MAX = 12;
 export function criaAjudantes(A) {
   // A: { scene, turma:()=>turmaKit, clonaPessoa, ossosBraco, ikBraco, passo:()=>n, J, RUA, PILHA, ENTREGA, CAMINHAO,
   //      novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, somJogar, restam, PACOTE }
-  const { scene, J, RUA, PILHA, ENTREGA, CAMINHAO } = A;
+  const { scene, J, RUA, PILHA, ENTREGA, CAMINHAO } = A; // (PILHA = as bolas no baú)
   const lista = [], fila = [];
   let k = 0, ultimoK = -1, proxEntrada = 0, ultimoFoco = 0, ultimoFocoSai = 0;
   const chaoY = (x) => Math.abs(x - RUA) < 3.65 ? .02 : .16;
@@ -20,17 +20,19 @@ export function criaAjudantes(A) {
 
   const { pega: rotulo, solta: soltaRotulo } = A.rotulos;
   // cada fase diz por onde o ajudante anda e o que ele carrega
+  const { TRASEIRA, CESTO, CESTO_R } = A;
+  // basquete: o ajudante chega pelo lado da câmera, pega uma bola no baú do caminhão, arremessa no cesto e vai embora
   const rotaJornal = {
     fase: 'jornal', chao: (x) => chaoY(x),
-    inicio: () => new THREE.Vector3(RUA + 6.3 + Math.random() * 2.3, 0, PILHA.z + 7 + Math.random() * 2.5),
-    pega: (i) => new THREE.Vector3(PILHA.x - .35 - (i % 3) * .55, 0, PILHA.z - 1.05 - (i % 2) * .45), yawPega: 0, // lado da pilha que dá pro caminhão
-    origem: () => new THREE.Vector3(PILHA.x - .2, PILHA.y + .9, PILHA.z - .3),
+    inicio: () => new THREE.Vector3(RUA + 5.6 + Math.random() * 2.6, 0, CESTO.z + 5.5 + Math.random() * 2.5),
+    pega: (i) => new THREE.Vector3(TRASEIRA.x - 1.0 + (i % 4) * .65, 0, TRASEIRA.z + .8 + (i % 2) * .45), yawPega: Math.PI, // de frente pro baú aberto
+    origem: () => new THREE.Vector3(TRASEIRA.x - .5 + Math.random(), 1.05, TRASEIRA.z - .5),
     objeto: () => A.novoPacote(), tira: (o) => A.tiraPacote(o),
-    joga: (i) => new THREE.Vector3(ENTREGA.x + ((i % 5) - 2) * .5, 0, ENTREGA.z + .4 + (i % 2) * .5), yawJoga: Math.PI,
-    alvo: () => A.bocaMundo(new THREE.Vector3()).add(new THREE.Vector3((Math.random() - .5) * .6, 0, -.4)),
+    joga: (i) => { const a = -Math.PI / 2 + ((i % 5) - 2) * .36; return new THREE.Vector3(CESTO.x + Math.sin(a) * (CESTO_R + .8), 0, CESTO.z + Math.cos(a) * (CESTO_R + .8)); }, yawJoga: Math.PI / 2, // do lado da rua, virado pro cesto
+    alvo: () => A.bocaMundo(new THREE.Vector3()).add(new THREE.Vector3((Math.random() - .5) * .7, 0, (Math.random() - .5) * .7)),
     chegou: (n) => A.chegouNoCaminhao(n),
-    volta: () => new THREE.Vector3(RUA + 6.8 + Math.random() * 1.6, 0, ENTREGA.z + .6), // sobe pra calçada antes de ir embora
-    sai: () => new THREE.Vector3(RUA + 6.8 + Math.random() * 1.6, 0, CAMINHAO.z - 14),
+    volta: () => new THREE.Vector3(RUA + 4.6 + Math.random() * 1.2, 0, CESTO.z + 3.2),
+    sai: () => new THREE.Vector3(RUA + 5.2 + Math.random() * 2.5, 0, CESTO.z + 17),
     restam: () => A.restam(), reserva: (n) => { J.voando += n; }, libera: (n) => { J.voando = Math.max(0, J.voando - n); },
     por: A.PACOTE,
   };
@@ -77,11 +79,11 @@ export function criaAjudantes(A) {
     if (h.nasceu - ultimoFoco > 6000) { h.foco = true; ultimoFoco = h.nasceu; }
     // o primeiro ajudante chega perto do tio pra ganhar o tapinha nas costas
     if (h.foco && !item.carrinho && A.tio && R.fase === 'jornal' && (!A.vaiTerFolga || A.vaiTerFolga())) { /* só vai até o tio quando ele vai sentar e dar o tapinha */ const t = A.tio(); const a = Math.random() * Math.PI * 2;
-      h.pos.set(Math.max(RUA + 4.8, Math.min(RUA + 8.6, t.pos.x + Math.sin(a) * 3.6)), 0, Math.max(CAMINHAO.z + 6, Math.min(PILHA.z + 8, t.pos.z + Math.cos(a) * 3.6)));
+      h.pos.set(Math.max(RUA + 4.8, Math.min(RUA + 8.6, t.pos.x + Math.sin(a) * 3.6)), 0, Math.max(CAMINHAO.z + 6, Math.min(CESTO.z + 6, t.pos.z + Math.cos(a) * 3.6)));
       h.estado = 'vaiTio'; }
     if (item.carrinho) { // já chega com o carrinho cheio, direto pro caminhão
       const c = montaCarrinho(item.pac); c.position.set(0, 0, .95); g.add(c); h.carrinho = c; h.estado = 'leva'; h.v = 2.0;
-      if (R.fase === 'jornal') h.pos.set(RUA + 6.6 + Math.random() * .8, 0, PILHA.z + 2.5);
+      if (R.fase === 'jornal') h.pos.set(TRASEIRA.x + .4 + Math.random() * .8, 0, TRASEIRA.z + 2.2);
       h.joga = R.joga(1).add(new THREE.Vector3(0, 0, .5));
     }
     h.pos.y = R.chao(h.pos.x);
