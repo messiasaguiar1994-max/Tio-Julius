@@ -139,10 +139,11 @@ export function criaMalvo(A) {
   // anda de frente pra câmera (pra trás de costas, pros lados de lado), na direção do alvo
   function segue(alvo, dt, vmax) {
     const dx = alvo.x - M.pos.x, dz = alvo.z - M.pos.z, d = Math.hypot(dx, dz);
-    praCamera(dt);
-    if (d < .12) return true;
+    const t = A.tio && A.tio();
+    if (d < .12) { if (t && t.__andando) vira(t.yaw, dt, 6); else praCamera(dt); return true; } // parado do lado do tio: olha pra onde ele olha (ou pra câmera)
     const v = Math.min(vmax, Math.max(.9, d * 2.6)), p = Math.min(d, v * dt), mx = dx / d * p, mz = dz / d * p;
     M.pos.x += mx; M.pos.z += mz; if (A.colide) A.colide(M.pos, mx, mz);
+    if (d > .35) vira(Math.atan2(dx, dz), dt, 7); else if (t) vira(t.yaw, dt, 6); // anda virado pra onde vai (igual o tio)
     const fx = Math.sin(M.yaw), fz = Math.cos(M.yaw), ps = passoDe((dx * fx + dz * fz) / d, (-dx * fz + dz * fx) / d, !!M.obj);
     toca(M.acts[ps.nome] ? ps.nome : ANDAR, .22, Math.min(2.2, v / ps.v));
     return false;
@@ -151,8 +152,11 @@ export function criaMalvo(A) {
   const _alvo = new THREE.Vector3();
   function lugarDoLado(t) {
     const livre = (x, z) => { if (x < A.RUA - 3.4 || x > A.RUA + 9.4) return false; if (A.CESTO && Math.hypot(x - A.CESTO.x, z - A.CESTO.z) < (A.CESTO_R || 1.2) + .55) return false; return true; };
-    for (const s of [M.lado, -M.lado]) { const x = t.pos.x + s * 1.35, z = t.pos.z + .15; if (livre(x, z)) { M.lado = s; return _alvo.set(x, 0, z); } }
-    return _alvo.set(t.pos.x + M.lado * 1.35, 0, t.pos.z + .15);
+    // do lado do tio, olhando pra onde ele olha (a direita dele é (-cos, sin))
+    // fica sempre do mesmo lado da rua (M.lado = +1: do lado da calçada), mesmo quando os dois viram pra voltar
+    let rx = -Math.cos(t.yaw), rz = Math.sin(t.yaw); if (rx < 0) { rx = -rx; rz = -rz; } // (rx, rz) aponta pro lado da calçada
+    for (const s of [M.lado, -M.lado]) { const x = t.pos.x + s * 1.35 * rx, z = t.pos.z + s * 1.35 * rz; if (livre(x, z)) { M.lado = s; return _alvo.set(x, 0, z); } }
+    return _alvo.set(t.pos.x + M.lado * 1.35 * rx, 0, t.pos.z + M.lado * 1.35 * rz);
   }
   function update(dt) {
     if (!M.pronto) return;

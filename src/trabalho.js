@@ -31,9 +31,9 @@ export function criaTrabalho(C) {
   const CAMINHAO = new THREE.Vector3(RUA + 1.0, 0, nodePos(2) - 24);   // centro do caminhão (frente pro fundo)
   const TRASEIRA = new THREE.Vector3(CAMINHAO.x, 0, CAMINHAO.z + 3.0); // traseira aberta do baú, virada pra câmera (cheio de bolas)
   const CESTO_R = 1.6, CESTO_H = 2.7;
-  const CESTO = new THREE.Vector3(RUA + 4.7, .1, TRASEIRA.z - 17.5);  // o cesto transparente gigante, no fim do percurso
+  const CESTO = new THREE.Vector3(RUA + 4.7, .1, TRASEIRA.z - 20);    // o cesto transparente gigante, no fim do percurso
   const BOCA = CESTO;                                                   // pra onde as bolas vão
-  const LINHA_Z = CESTO.z + 6;                                          // a linha de arremesso, na frente do cesto
+  const LINHA_Z = CESTO.z + 8.5;                                        // a linha de arremesso, na frente do cesto
   const ENTREGA = new THREE.Vector3(RUA + 4.8, .05, LINHA_Z);           // de onde o tio arremessa
   const PILHA = new THREE.Vector3(TRASEIRA.x, 1.0, TRASEIRA.z - .55);  // as bolas lá dentro do baú
   const PEGA = new THREE.Vector3(TRASEIRA.x + .3, .02, TRASEIRA.z + .95); // onde o tio fica pra pegar a bola no baú
@@ -142,7 +142,7 @@ export function criaTrabalho(C) {
     for (const u of [64, 192]) { x.beginPath(); x.moveTo(u, 0); x.lineTo(u, 128); x.stroke(); }
     for (const u of [0, 128]) { x.beginPath(); x.ellipse(u + 64, 64, 34, 64, 0, -Math.PI / 2, Math.PI / 2); x.stroke(); x.beginPath(); x.ellipse(u + 64, 64, 34, 64, 0, Math.PI / 2, Math.PI * 1.5); x.stroke(); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
-  const RB = .15, geoBola = new THREE.SphereGeometry(RB, 18, 12);
+  const RB = .15, geoBola = new THREE.SphereGeometry(RB, 16, 11), geoBolaLeve = new THREE.SphereGeometry(RB, 9, 6); // a leve: as muitas do cesto e do baú
   const matBola = new THREE.MeshStandardMaterial({ map: texBola, roughness: .62, metalness: 0 });
   const novoPacote = () => { const m = new THREE.Mesh(geoBola, matBola); m.castShadow = false; scene.add(m); return m; }; // (o nome ficou "pacote", mas agora é uma bola)
   const tiraPacote = (m) => { if (m && m.parent) m.parent.remove(m); };
@@ -202,7 +202,7 @@ export function criaTrabalho(C) {
       for (let x = -r; x <= r; x += d) for (let z = -r; z <= r; z += d * .87) { const xx = x + (Math.round(z / (d * .87)) % 2 ? d / 2 : 0) + (c % 2) * d * .3; if (Math.hypot(xx, z) <= r) cam.push([xx, y, z]); }
       cam.sort(() => Math.random() - .5); L.push(...cam); } return L; })();
   const MAX_CESTO = Math.min(520, SLOTS_CESTO.length);
-  const noCesto = new THREE.InstancedMesh(geoBola, matBola, MAX_CESTO); noCesto.count = 0; noCesto.frustumCulled = false; cesto.add(noCesto);
+  const noCesto = new THREE.InstancedMesh(geoBolaLeve, matBola, MAX_CESTO); noCesto.count = 0; noCesto.frustumCulled = false; cesto.add(noCesto);
 
   // ---------------- caminhão do jornal, com o baú aberto atrás
   let caminhao = null, carga = null;
@@ -218,7 +218,7 @@ export function criaTrabalho(C) {
       dob.rotation.y = s * 1.95; portas.push(dob);
     }
     g.userData.portas = portas;
-    carga = new THREE.InstancedMesh(geoBola, matBola, MAX_BAU); carga.count = 0; g.add(carga); // as bolas lá dentro do baú
+    carga = new THREE.InstancedMesh(geoBolaLeve, matBola, MAX_BAU); carga.count = 0; g.add(carga); // as bolas lá dentro do baú
     g.position.copy(CAMINHAO); g.rotation.y = Math.PI; scene.add(g); caminhao = g; desenhaCarga(); desenhaPilha();
   }
   function slotCarga(i) { const camada = Math.floor(i / 16), r = i % 16, fila = Math.floor(r / 4), col = r % 4; return _p.set(-.8 + col * .53, .78 + camada * .27, .95 - fila * .52); } // do fundo do baú pra porta
@@ -587,11 +587,11 @@ export function criaTrabalho(C) {
       // velocidade parecida com a do Malvo (os dois andam juntos e o chat vê os dois)
       const vel = (J.carregando ? 2.0 : 2.2) * (corre ? 1.15 : 1) * (agora < J.boost ? 1.3 : 1) * (turbo ? 2.6 : 1);
       tio.pos.x = clampX(tio.pos.x + ix * vel * dt); tio.pos.z = clampZ(tio.pos.z + iz * vel * dt); tiraDoCaminhao(tio.pos); tiraDosObjetos(tio.pos, ix, iz); tio.pos.y = Math.abs(tio.pos.x - RUA) < 3.65 ? .02 : .16; // no asfalto ou na calçada (o meio-fio começa antes dos 4 m)
-      // sempre de frente pra câmera: vai pra trás de costas, pros lados de lado
-      const yc = yawCamera(); tio.yawAlvo = yc;
+      // anda virado pra onde vai (a câmera é que dá a volta e fica sempre na frente dele)
+      tio.yawAlvo = Math.atan2(ix, iz);
       if (J.estado === 'livre') {
-        const fx = Math.sin(yc), fz = Math.cos(yc), p = passoDe(ix * fx + iz * fz, -ix * fz + iz * fx, !!J.carregando);
-        anim(tio.acts[p.nome] ? p.nome : (J.carregando ? 'correndo_com_caixa' : 'correndo'), .2, Math.min(2.4, vel / p.v));
+        if (J.carregando) anim('correndo_com_caixa', .2, Math.min(2.4, vel / 2.9));
+        else anim(tio.acts.trotando_frente ? 'trotando_frente' : 'correndo', .2, Math.min(2.4, vel / 2.6));
       }
     } else if (J.estado === 'livre') { anim(J.carregando ? 'carregando_caixa' : 'parado', .25, 1); if (!J.fim) tio.yawAlvo = yawCamera(); }
     if (tio.yawAlvo != null) { let d = tio.yawAlvo - tio.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); tio.yaw += d * Math.min(1, dt * 12); }
@@ -715,7 +715,7 @@ export function criaTrabalho(C) {
   });
   addEventListener('mouseup', () => { arrastando = null; });
   addEventListener('wheel', (e) => { if (!(e.target && e.target.tagName === 'CANVAS')) return; camUser.dist = Math.max(2.6, Math.min(11, camUser.dist * (1 + Math.sign(e.deltaY) * .08))); camUser.ate = performance.now() + 10000; }, { passive: true });
-  let camAlvoAnt = null, camAng = -.12, camLadoZ = 1, camT = performance.now(), cabecaYaw = 0;
+  let camAlvoAnt = null, camAng = .45, camLadoZ = 1, camT = performance.now(), cabecaYaw = 0;
   function camera(cp, cl) {
     if (J.fase === 'moto' && moto && moto.M.ativo) return moto.camera(cp, cl);
     if (pres.camera(cp, cl)) return [cp, cl]; // câmera da cena do presente
@@ -731,21 +731,28 @@ export function criaTrabalho(C) {
       const mx = (fh.pos.x + tio.pos.x) / 2, mz = (fh.pos.z + tio.pos.z) / 2; let px = -(fh.pos.z - tio.pos.z), pz = fh.pos.x - tio.pos.x; const pl = Math.hypot(px, pz) || 1; px /= pl; pz /= pl; if (px > 0) { px = -px; pz = -pz; }
       cp.set(Math.max(RUA - 3, mx + px * 4.3), 1.85, mz + pz * 4.3); cl.set(mx, 1.15, mz); return [cp, cl]; }
     if (fh) { const fx = Math.sin(fh.yaw), fz2 = Math.cos(fh.yaw); cp.set(fh.pos.x + fx * 3.6, fh.pos.y + 1.75, fh.pos.z + fz2 * 3.6); cl.set(fh.pos.x, fh.pos.y + 1.7, fh.pos.z); return [cp, cl]; } // quem mandou rosa se vê chegando
-    // câmera SEMPRE NA FRENTE dos dois (o tio e o Malvo andam virados pra ela): o chat vê o rosto dos dois o tempo todo.
-    // Ela fica do lado do cesto, olhando pro caminhão, e acompanha os dois indo e voltando.
+    // câmera SEMPRE NA FRENTE dos dois (eles andam virados pra onde vão): quando eles viram pra voltar,
+    // a câmera dá a volta devagar pelo lado da rua. Na hora do arremesso ela mostra a bola indo pro cesto.
     const agora = performance.now(), dt = Math.min(.1, (agora - camT) / 1000); camT = agora;
     let mx = tio.pos.x, mz = tio.pos.z;
     const mv = malvo.pronto() && J.fase === 'jornal' ? malvo.M.pos : null;
     if (mv && Math.hypot(mv.x - tio.pos.x, mv.z - tio.pos.z) < 5) { mx = (mx + mv.x) / 2; mz = (mz + mv.z) / 2; }
-    const mouse = agora < camUser.ate; // câmera no mouse (clicar e arrastar / rodinha): fica onde você deixou por ~10 s
-    if (!mouse) { let d = -.12 - camAng; d = Math.atan2(Math.sin(d), Math.cos(d)); camAng += d * Math.min(1, dt * 2.5); camUser.pitch += (.27 - camUser.pitch) * Math.min(1, dt * 2); camUser.dist += (6.6 - camUser.dist) * Math.min(1, dt * 2); }
-    const D = camUser.dist, hz = Math.cos(camUser.pitch) * D, ox = Math.sin(camAng) * hz, oz = Math.cos(camAng) * hz;
-    cp.set(Math.max(RUA - 3.2, Math.min(RUA + 9.2, mx + ox)), Math.max(.6, tio.pos.y + 1.2 + Math.sin(camUser.pitch) * D), mz + oz);
-    cl.set(mx - ox * .05, tio.pos.y + 1.05, mz - oz * .1);
+    if (J.estado === 'jogar' || (malvo.M.estado === 'joga')) J.camArremesso = agora + 1600;
+    if (agora < (J.camArremesso || 0)) { // arremesso: por trás deles, vendo a bola cair no cesto
+      cp.set(mx + 1.3, 2.6, mz + 5.2); cl.set((mx + CESTO.x) / 2, 2.2, CESTO.z + 2);
+    } else {
+      const fz = Math.cos(tio.yaw); if (tio.__andando && Math.abs(fz) > .4) camLadoZ = Math.sign(fz); // só troca de lado andando (pegando a bola no baú, não)
+      const mouse = agora < camUser.ate; // câmera no mouse (clicar e arrastar / rodinha): fica onde você deixou por ~10 s
+      const alvo = Math.atan2(.45, .9 * camLadoZ); // na frente deles, um pouco pro lado da calçada (do outro lado fica o caminhão)
+      if (!mouse) { let d = alvo - camAng; d = Math.atan2(Math.sin(d), Math.cos(d)); camAng += d * Math.min(1, dt * 2.6); camUser.pitch += (.22 - camUser.pitch) * Math.min(1, dt * 2); camUser.dist += (6.2 - camUser.dist) * Math.min(1, dt * 2); }
+      const D = camUser.dist, hz = Math.cos(camUser.pitch) * D, ox = Math.sin(camAng) * hz, oz = Math.cos(camAng) * hz;
+      cp.set(Math.max(RUA - 3.2, Math.min(RUA + 9.2, mx + ox)), Math.max(.6, tio.pos.y + 1.25 + Math.sin(camUser.pitch) * D), Math.max(CESTO.z + CESTO_R + 1.4, mz + oz));
+      cl.set(mx - ox * .06, tio.pos.y + 1.15, mz - oz * .06);
+    }
     // nunca dentro do cesto
     { const dx = cp.x - CESTO.x, dz = cp.z - CESTO.z, d = Math.hypot(dx, dz), r = CESTO_R + .9; if (d < r) { const k = d > 1e-3 ? r / d : 1; cp.x = CESTO.x + dx * k; cp.z = CESTO.z + (d > 1e-3 ? dz * k : r); } }
     // trava: se a câmera fosse ficar dentro do caminhão (ou rente a ele), sai pelo lado da rua
-    if (caminhao && caminhao.visible && cp.x > CX0 - .8 && cp.x < CX1 + .8 && cp.z > CZ0 - .8 && cp.z < CZ1 + 1.2) cp.x = CX0 - .8;
+    if (caminhao && caminhao.visible && cp.x > CX0 - .9 && cp.x < CX1 + .9 && cp.z > CZ0 - .9 && cp.z < CZ1 + 1.4) { if (cp.x > CAMINHAO.x) cp.x = CX1 + .9; else cp.z = CZ1 + 1.4; }
     return [cp, cl];
   }
   // dentro da área do jogo não passam pedestres (eles atravessariam o tio)

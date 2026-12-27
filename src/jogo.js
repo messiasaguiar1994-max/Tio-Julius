@@ -1092,10 +1092,11 @@ function texturaJornal() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d');
   x.fillStyle = '#f3eee2'; x.fillRect(0, 0, 512, 256);
   x.fillStyle = '#1f3b73'; x.fillRect(0, 0, 512, 46); x.fillRect(0, 210, 512, 46);
-  x.fillStyle = '#c0262d'; x.font = 'bold 64px Georgia, serif'; x.textAlign = 'center'; x.fillText('JORNAL', 256, 112);
+  const bq = CFG.jogo; // modo jogo: é o caminhão das bolas de basquete
+  x.fillStyle = '#c0262d'; x.font = 'bold 64px Georgia, serif'; x.textAlign = 'center'; x.fillText(bq ? 'BASQUETE' : 'JORNAL', 256, 112);
   x.fillStyle = '#1b1b1b'; x.font = 'bold 34px Georgia, serif'; x.fillText('DO BAIRRO', 256, 156);
-  x.font = 'italic 22px Georgia, serif'; x.fillText('entregas desde 1962', 256, 192);
-  x.fillStyle = '#ffffff'; x.font = 'bold 22px Arial'; x.fillText('DAILY NEWS • DAILY NEWS • DAILY NEWS', 256, 31);
+  x.font = 'italic 22px Georgia, serif'; x.fillText(bq ? 'bolas desde 1962' : 'entregas desde 1962', 256, 192);
+  x.fillStyle = '#ffffff'; x.font = 'bold 22px Arial'; x.fillText(bq ? 'SPORTS • SPORTS • SPORTS • SPORTS' : 'DAILY NEWS • DAILY NEWS • DAILY NEWS', 256, 31);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (texJornal = t);
 }
 function criaCaminhao() {
