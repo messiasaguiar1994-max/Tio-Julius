@@ -150,9 +150,9 @@ export function criaComercio({ scene, RUA, z0, z1 }) {
   fileira(1, LOJAS_DIR, 7);
   fileira(-1, LOJAS_ESQ, 91);
 
-  // ---------- banca de frutas (na frente da mercearia)
+  // ---------- banca de frutas (na frente da pizzaria)
   const Wd = (z1 - z0) / LOJAS_DIR.length;
-  const zFruta = z0 + Wd * 1.5 - .6, xFruta = RUA + 9.45;
+  const zFruta = z0 + Wd * 4.5, xFruta = RUA + 9.45; // (longe do cesto, que fica do lado do caminhão)
   for (let k = 0; k < 3; k++) {
     const zz = zFruta - .62 + k * .62;
     props.push(caixa(.62, .42, .55, xFruta, CALC + .21, zz, 0x8a6237), caixa(.62, .05, .55, xFruta, CALC + .44, zz, 0x6e4c2a));
@@ -163,7 +163,7 @@ export function criaComercio({ scene, RUA, z0, z1 }) {
   for (let q = 0; q < 6; q++) props.push(bola(.08, xFruta - .12 + (q % 3) * .14, CALC + 1.02, zFruta - .1 + Math.floor(q / 3) * .2, 0x7cb518));
   solidos.push({ x: xFruta, z: zFruta, r: .95 });
   // ---------- carrinho de cachorro-quente (entre a banca e o caminhão, encostado na parede)
-  { const cx = RUA + 8.85, cz = z0 + Wd * 2.55;
+  { const cx = RUA + 8.85, cz = z0 + Wd * 5.6;
     props.push(caixa(.75, .8, 1.5, cx, CALC + .78, cz, 0xd1d5db), caixa(.77, .14, 1.52, cx, CALC + .85, cz, 0xc1121f), caixa(.8, .05, 1.6, cx, CALC + 1.2, cz, 0x9ca3af));
     for (const s of [-1, 1]) props.push(cil(.2, .2, .07, cx - .4, CALC + .25, cz + s * .5, 0x111111, 14), cil(.2, .2, .07, cx + .4, CALC + .25, cz + s * .5, 0x111111, 14));
     props.push(cil(.025, .025, 1.4, cx, CALC + 1.9, cz, 0x6b7280, 6));

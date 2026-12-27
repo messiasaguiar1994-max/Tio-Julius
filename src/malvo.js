@@ -177,7 +177,7 @@ export function criaMalvo(A) {
       vira(Math.atan2(A.BOCA.x - M.pos.x, A.BOCA.z - M.pos.z), dt, 9);
       if (M.t > .55 && M.obj) {
         const o = M.obj, n = M.n; M.obj = null; M.n = 0; if (A.somJogar) A.somJogar();
-        M.voos.push({ o, de: o.position.clone(), para: A.bocaMundo(new THREE.Vector3()).add(_c.set((Math.random() - .5) * .6, 0, (Math.random() - .5) * .6)), t: 0, n });
+        M.voos.push({ o, de: o.position.clone(), para: A.bocaMundo(new THREE.Vector3()).add(_c.set((Math.random() - .5) * .8, 0, (Math.random() - .5) * .8)), t: 0, n });
         M.viagens++;
       }
       if (M.t > 1.2) { M.estado = 'segue'; M.t = 0; }
@@ -191,7 +191,7 @@ export function criaMalvo(A) {
         else { M.estado = 'folgaCurta'; M.t = 0; toca('sim_sarcastico', .2, 1); }
       }
       // o tio arremessou: ele arremessa também (se estiver com bola e perto do cesto)
-      else if (M.obj && (t.__estadoJ === 'jogar' || (parado && Math.hypot(M.pos.x - A.BOCA.x, M.pos.z - A.BOCA.z) < A.CESTO_R + 2.2 && !t.__carregando)) && Math.hypot(M.pos.x - A.BOCA.x, M.pos.z - A.BOCA.z) < A.CESTO_R + 3.2) { M.estado = 'joga'; M.t = 0; toca(JOGA, .12, 1.4); }
+      else if (M.obj && (t.__estadoJ === 'jogar' || (parado && !t.__carregando)) && Math.abs(M.pos.z - A.ENTREGA.z) < 2.2) { M.estado = 'joga'; M.t = 0; toca(JOGA, .12, 1.4); }
       else if (parado) { // parado do lado do tio: faz pose, se achando
         if (!M.clipFolga || M.t > M.dur) { M.clipFolga = FOLGA.filter(n => M.acts[n])[Math.floor(Math.random() * FOLGA.length)] || PARADO; M.dur = 5 + Math.random() * 6; M.t = 0; }
         toca(M.obj ? PARADO : (t.__andando ? PARADO : M.clipFolga), .35, 1);
@@ -217,8 +217,8 @@ export function criaMalvo(A) {
     if (M.braco > .02 && M.estado !== 'joga') { const p = M.obj ? M.obj.position : frente(_c); maos(new THREE.Vector3().copy(M.pos).setY(p.y - .35).lerp(p, M.braco)); }
     // pacote voando pro caminhão
     for (let i = M.voos.length - 1; i >= 0; i--) {
-      const v = M.voos[i]; v.t += dt / .65; const k = Math.min(1, v.t);
-      v.o.position.lerpVectors(v.de, v.para, k); v.o.position.y += Math.sin(k * Math.PI) * 1.15; v.o.rotation.z += dt * 8;
+      const v = M.voos[i]; v.t += dt / 1.3; const k = Math.min(1, v.t);
+      v.o.position.lerpVectors(v.de, v.para, k); v.o.position.y += Math.sin(k * Math.PI) * 5.5; v.o.rotation.z += dt * 8;
       if (k >= 1) { M.voos.splice(i, 1); A.tiraPacote(v.o); J.voando = Math.max(0, J.voando - v.n); A.chegouNoCaminhao(v.n); }
     }
     // nome em cima da cabeça

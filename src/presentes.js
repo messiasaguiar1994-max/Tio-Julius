@@ -503,7 +503,7 @@ export function criaPresentes(P) {
           while (soltos < carga.length && te > soltos * .12) {
             const pc = carga[soltos++]; const w = pc.getWorldPosition(new THREE.Vector3()); scene.attach(pc);
             const ultimo = soltos === carga.length;
-            J.voos.push({ obj: pc, de: w, para: P.bocaMundo(new THREE.Vector3()).add(_a.set((Math.random() - .5) * .6, 0, -.4)), t: 0, dur: .5, h: .7, gira: true,
+            J.voos.push({ obj: pc, de: w, para: P.bocaMundo(new THREE.Vector3()).add(_a.set((Math.random() - .5) * .8, 0, (Math.random() - .5) * .8)), t: 0, dur: 1.15, h: 4.6, gira: true,
               fim: (o) => { P.tiraPacote(o); if (ultimo) { J.voando = Math.max(0, J.voando - n); P.chegouNoCaminhao(n); } } });
             if (ultimo) this.entregou = true;
             P.somJogar();
@@ -627,7 +627,7 @@ export function criaPresentes(P) {
           while (soltos < pacs.length && te > soltos * .14) {
             const pc = pacs[soltos++]; pc.updateMatrixWorld(true); const w = pc.getWorldPosition(new THREE.Vector3()); scene.attach(pc);
             const ultimo = soltos === pacs.length;
-            J.voos.push({ obj: pc, de: w, para: P.bocaMundo(new THREE.Vector3()).add(_a.set((Math.random() - .5) * .7, 0, -.4 - Math.random() * .6)), t: 0, dur: .5, h: .6, gira: true,
+            J.voos.push({ obj: pc, de: w, para: P.bocaMundo(new THREE.Vector3()).add(_a.set((Math.random() - .5) * .7, 0, -.4 - Math.random() * .6)), t: 0, dur: 1.15, h: 4.6, gira: true,
               fim: (o) => { P.tiraPacote(o); if (ultimo) { entregou = true; J.voando = Math.max(0, J.voando - n); P.chegouNoCaminhao(n); } } });
             P.somJogar();
           }

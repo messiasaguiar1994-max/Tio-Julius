@@ -25,18 +25,20 @@ export function criaTrabalho(C) {
   // o caminhão fica lá no fundo, de traseira aberta pra câmera (dá pra ver a carga crescendo);
   // a banca com os pacotes fica perto da câmera: o tio pega de frente pra gente e leva pro fundo
   const AX0 = RUA - 9.0, AX1 = RUA + 8.5;       // a rua inteira: calçada da banca, o asfalto e a calçada do outro lado
-  // BASQUETE: as bolas saem do baú do caminhão (lá no fundo) e o tio e o Malvo arremessam num cesto
-  // transparente enorme (perto da câmera). Eles andam sempre de frente pra câmera.
-  const CAMINHAO = new THREE.Vector3(RUA + 3.6, 0, nodePos(2) - 37.5); // centro do caminhão (frente pro fundo)
-  const TRASEIRA = new THREE.Vector3(CAMINHAO.x, 0, CAMINHAO.z + 3.0); // traseira aberta do baú (cheio de bolas)
-  const CESTO_R = 1.25, CESTO_H = 2.3;
-  const CESTO = new THREE.Vector3(RUA + 6.4, .16, TRASEIRA.z + 7.6);  // o cesto transparente gigante, na calçada
+  // BASQUETE: o cesto transparente gigante fica LÁ NO FUNDO, bem no meio (sempre aparece atrás do tio e do Malvo).
+  // O caminhão cheio de bolas fica perto da câmera, na rua. Eles pegam a bola no baú, andam até a linha de
+  // arremesso (mais ou menos o percurso de antes) e arremessam. Andam sempre de frente pra câmera.
+  const CAMINHAO = new THREE.Vector3(RUA + 1.0, 0, nodePos(2) - 24);   // centro do caminhão (frente pro fundo)
+  const TRASEIRA = new THREE.Vector3(CAMINHAO.x, 0, CAMINHAO.z + 3.0); // traseira aberta do baú, virada pra câmera (cheio de bolas)
+  const CESTO_R = 1.6, CESTO_H = 2.7;
+  const CESTO = new THREE.Vector3(RUA + 4.7, .1, TRASEIRA.z - 17.5);  // o cesto transparente gigante, no fim do percurso
   const BOCA = CESTO;                                                   // pra onde as bolas vão
-  const ENTREGA = new THREE.Vector3(CESTO.x - CESTO_R - .6, .05, CESTO.z + .2); // do lado do cesto, de onde arremessa
+  const LINHA_Z = CESTO.z + 6;                                          // a linha de arremesso, na frente do cesto
+  const ENTREGA = new THREE.Vector3(RUA + 4.8, .05, LINHA_Z);           // de onde o tio arremessa
   const PILHA = new THREE.Vector3(TRASEIRA.x, 1.0, TRASEIRA.z - .55);  // as bolas lá dentro do baú
-  const PEGA = new THREE.Vector3(TRASEIRA.x - .25, .02, TRASEIRA.z + .95); // onde o tio fica pra pegar a bola no baú
-  const POSTE = new THREE.Vector3(RUA + 4.35, 0, CESTO.z + 5.4);       // o poste verde da ventania
-  const AZ0 = CAMINHAO.z - 6.5, AZ1 = CESTO.z + 9;                      // o quarteirão todo
+  const PEGA = new THREE.Vector3(TRASEIRA.x + .3, .02, TRASEIRA.z + .95); // onde o tio fica pra pegar a bola no baú
+  const POSTE = new THREE.Vector3(RUA + 8.4, 0, TRASEIRA.z - 5);        // o poste verde da ventania (fora do caminho deles)
+  const AZ0 = CESTO.z - 5, AZ1 = TRASEIRA.z + 8;                        // o quarteirão todo
   // o caminhão é sólido: o tio não atravessa ele
   const CX0 = CAMINHAO.x - 1.55, CX1 = CAMINHAO.x + 1.55, CZ0 = CAMINHAO.z - 4.3, CZ1 = TRASEIRA.z + .35;
   // objetos sólidos da calçada: o tio esbarra e contorna (não atravessa)
@@ -171,8 +173,12 @@ export function criaTrabalho(C) {
   }
   // ---------------- o cesto transparente gigante (vai enchendo de bola)
   const cesto = new THREE.Group(); cesto.position.copy(CESTO); scene.add(cesto);
-  { const vidro = new THREE.Mesh(new THREE.CylinderGeometry(CESTO_R, CESTO_R * .94, CESTO_H, 40, 1, true), new THREE.MeshStandardMaterial({ color: 0xd7f0ff, transparent: true, opacity: .26, roughness: .08, metalness: .1, side: THREE.DoubleSide, depthWrite: false }));
+  { const vidro = new THREE.Mesh(new THREE.CylinderGeometry(CESTO_R, CESTO_R * .94, CESTO_H, 40, 1, true), new THREE.MeshStandardMaterial({ color: 0xbfe8ff, transparent: true, opacity: .34, roughness: .08, metalness: .1, side: THREE.DoubleSide, depthWrite: false }));
     vidro.position.y = CESTO_H / 2; vidro.renderOrder = 3; cesto.add(vidro);
+    // hastes de metal em volta do vidro (marcam o contorno do cesto de longe)
+    { const mh = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: .35, metalness: .6 });
+      for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, hs = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, CESTO_H, 6), mh); hs.position.set(Math.sin(a) * CESTO_R * .99, CESTO_H / 2, Math.cos(a) * CESTO_R * .99); cesto.add(hs); }
+      for (const y of [CESTO_H * .5]) { const an = new THREE.Mesh(new THREE.TorusGeometry(CESTO_R, .03, 6, 40), mh); an.rotation.x = Math.PI / 2; an.position.y = y; cesto.add(an); } }
     const aro = new THREE.Mesh(new THREE.TorusGeometry(CESTO_R + .02, .055, 10, 48), new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: .4, metalness: .3 })); aro.rotation.x = Math.PI / 2; aro.position.y = CESTO_H; cesto.add(aro);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(CESTO_R * .98, CESTO_R * 1.02, .12, 40), new THREE.MeshStandardMaterial({ color: 0xb8c2cc, roughness: .5, metalness: .3 })); base.position.y = .06; cesto.add(base);
     // rede branca pendurada no aro (só o desenho, por fora)
@@ -180,8 +186,18 @@ export function criaTrabalho(C) {
     for (let i = -64; i < 320; i += 21) { rx.beginPath(); rx.moveTo(i, 0); rx.lineTo(i + 32, 64); rx.stroke(); rx.beginPath(); rx.moveTo(i + 32, 0); rx.lineTo(i, 64); rx.stroke(); }
     const rt = new THREE.CanvasTexture(rc); rt.wrapS = THREE.RepeatWrapping; rt.repeat.set(4, 1);
     const rede = new THREE.Mesh(new THREE.CylinderGeometry(CESTO_R + .03, CESTO_R * .9, .55, 40, 1, true), new THREE.MeshBasicMaterial({ map: rt, transparent: true, side: THREE.DoubleSide, depthWrite: false })); rede.position.y = CESTO_H - .3; rede.renderOrder = 4; cesto.add(rede);
-    // placa com a meta na frente do cesto
+    // tabela de basquete atrás do cesto (deixa ele bem visível lá no fundo)
+    const tc = document.createElement('canvas'); tc.width = 256; tc.height = 160; const tx2 = tc.getContext('2d');
+    tx2.fillStyle = '#f8fafc'; tx2.fillRect(0, 0, 256, 160); tx2.strokeStyle = '#ff5a1f'; tx2.lineWidth = 10; tx2.strokeRect(8, 8, 240, 144); tx2.strokeRect(84, 70, 88, 64);
+    const tt = new THREE.CanvasTexture(tc); tt.colorSpace = THREE.SRGBColorSpace;
+    const tabela = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.7, .08), [0, 0, 0, 0, 1, 1].map(k => k ? new THREE.MeshStandardMaterial({ map: tt, roughness: .5 }) : new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: .6 })));
+    tabela.position.set(0, CESTO_H + .95, -CESTO_R - .35); cesto.add(tabela);
+    for (const sx of [-1.2, 1.2]) { const pe = new THREE.Mesh(new THREE.CylinderGeometry(.08, .1, CESTO_H + 1, 10), new THREE.MeshStandardMaterial({ color: 0x374151, roughness: .5, metalness: .5 })); pe.position.set(sx, (CESTO_H + 1) / 2, -CESTO_R - .45); cesto.add(pe); }
   }
+  // a linha de arremesso pintada no chão
+  { const mt = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85, depthWrite: false });
+    const l1 = new THREE.Mesh(new THREE.PlaneGeometry(5.9, .16), mt); l1.rotation.x = -Math.PI / 2; l1.position.set(RUA + 6.95, .168, LINHA_Z - .45); scene.add(l1);
+    const l2 = new THREE.Mesh(new THREE.PlaneGeometry(3.6, .16), mt); l2.rotation.x = -Math.PI / 2; l2.position.set(RUA + 2.2, .028, LINHA_Z - .45); scene.add(l2); }
   const SLOTS_CESTO = (() => { const L = [], r = CESTO_R - RB - .04; for (let c = 0; c < 9; c++) { const y = .12 + RB + c * RB * 1.72, cam = []; const d = RB * 2.05;
       for (let x = -r; x <= r; x += d) for (let z = -r; z <= r; z += d * .87) { const xx = x + (Math.round(z / (d * .87)) % 2 ? d / 2 : 0) + (c % 2) * d * .3; if (Math.hypot(xx, z) <= r) cam.push([xx, y, z]); }
       cam.sort(() => Math.random() - .5); L.push(...cam); } return L; })();
@@ -590,7 +606,7 @@ export function criaTrabalho(C) {
     } else if (J.estado === 'jogar') {
       if (J.t > .62 && J.carregando) {
         const c = J.carregando; J.carregando = null; somJogar(); J.voando += PACOTE;
-        J.voos.push({ obj: c, de: c.position.clone(), para: bocaMundo(new THREE.Vector3()).add(_a.set((Math.random() - .5) * .6, 0, -.4)), t: 0, dur: .6, h: 1.2, gira: true, fim: (o) => { tiraPacote(o); J.voando -= PACOTE; chegouNoCaminhao(PACOTE); pop('🏀 +' + PACOTE, '#fde68a'); } });
+        J.voos.push({ obj: c, de: c.position.clone(), para: bocaMundo(new THREE.Vector3()).add(_a.set((Math.random() - .5) * .8, 0, (Math.random() - .5) * .8)), t: 0, dur: 1.3, h: 5.5, gira: true, fim: (o) => { tiraPacote(o); J.voando -= PACOTE; chegouNoCaminhao(PACOTE); pop('🏀 +' + PACOTE, '#fde68a'); } });
         pres.pacoteEntregue();
       }
       if (J.t > 1.15) J.estado = 'livre';
@@ -600,7 +616,7 @@ export function criaTrabalho(C) {
   }
 
   // ---------------- ajudantes (cada rosa traz um)
-  const ajud = criaAjudantes({ tio: () => tio, folga: () => !!(J.pausa && J.pausa.tipo === 'folga'), vaiTerFolga: () => !!((J.reacaoAjud && J.reacaoAjud.tipo === 'folga') || (J.pausa && J.pausa.tipo === 'folga')), rotaPeixe: () => moto && moto.rotaAjudante, seguraCutelo: (...a) => moto && moto.seguraCutelo && moto.seguraCutelo(...a), somTac: () => moto && moto.somTac && moto.somTac(), rotulos, scene, turma: () => (C.turma && C.turma()), clonaPessoa: C.clonaPessoa, ossosBraco: C.ossosBraco, ikBraco: C.ikBraco, passo: () => tio.passo || 1.5, J, RUA, PILHA, ENTREGA, CAMINHAO, TRASEIRA, CESTO, CESTO_R, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, somJogar, restam, PACOTE });
+  const ajud = criaAjudantes({ tio: () => tio, folga: () => !!(J.pausa && J.pausa.tipo === 'folga'), vaiTerFolga: () => !!((J.reacaoAjud && J.reacaoAjud.tipo === 'folga') || (J.pausa && J.pausa.tipo === 'folga')), rotaPeixe: () => moto && moto.rotaAjudante, seguraCutelo: (...a) => moto && moto.seguraCutelo && moto.seguraCutelo(...a), somTac: () => moto && moto.somTac && moto.somTac(), rotulos, scene, turma: () => (C.turma && C.turma()), clonaPessoa: C.clonaPessoa, ossosBraco: C.ossosBraco, ikBraco: C.ikBraco, passo: () => tio.passo || 1.5, J, RUA, PILHA, ENTREGA, CAMINHAO, TRASEIRA, CESTO, CESTO_R, LINHA_Z, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, somJogar, restam, PACOTE });
   // ---------------- o Malvo: carrega jornal junto com o tio (trabalho comunitário), devagar e se achando
   const malvo = criaMalvo({ scene, J, RUA, PILHA, PEGA, ENTREGA, BOCA, CAMINHAO, TRASEIRA, CESTO, CESTO_R, AX0, AX1, AZ0, AZ1, tio: () => tio, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, restam, PACOTE, somJogar, ikBraco: C.ikBraco,
     emCena: () => !!(pres && pres.temCena()) || !!J.festaCam || !!window.__cenaAtual, colide: (p, mx, mz) => { tiraDosObjetos(p, mx, mz); tiraDoCaminhao(p); p.x = Math.max(AX0 + .3, Math.min(RUA + 9.6, p.x)); }, chaoY, relata });
@@ -641,6 +657,13 @@ export function criaTrabalho(C) {
     // numa cena (garça, patrão, touro...) ou num movimento do painel: larga o pacote no chão
     if (J.carregando && tio.estado !== 'andar') soltar();
     if (caminhao) caminhao.visible = !tio.caminhao; // a cena do patrão traz o caminhão dela
+    // andando de costas ou de lado com a bola: as duas mãos seguram a bola na frente do peito
+    if (J.carregando && J.estado === 'livre' && atual !== 'correndo_com_caixa' && atual !== 'carregando_caixa' && osT.LeftArm && osT.RightArm && C.ikBraco) {
+      osT.LeftArm.getWorldPosition(_w); osT.RightArm.getWorldPosition(_wo); const f = _wf.set(Math.sin(tio.yaw), 0, Math.cos(tio.yaw));
+      const m = _w.clone().add(_wo).multiplyScalar(.5).addScaledVector(f, .33); m.y -= .26; const l = new THREE.Vector3(f.z, 0, -f.x);
+      C.ikBraco([osT.LeftArm, osT.LeftForeArm, osT.LeftHand], m.clone().addScaledVector(l, .17), l.clone());
+      C.ikBraco([osT.RightArm, osT.RightForeArm, osT.RightHand], m.clone().addScaledVector(l, -.17), l.clone().negate());
+    }
     if (J.carregando && ossos.e && ossos.d) {
       ossos.e.getWorldPosition(_a); ossos.d.getWorldPosition(_b);
       const c = J.carregando; c.position.copy(_a).add(_b).multiplyScalar(.5);
