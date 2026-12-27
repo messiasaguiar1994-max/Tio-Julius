@@ -27,7 +27,7 @@ export function criaMalvo(A) {
   //      restam, PACOTE, somJogar, ikBraco, emCena:()=>bool, colide:(p,mx,mz)=>void, chaoY:(x)=>y, relata }
   const { scene, J, RUA, PILHA, ENTREGA } = A;
   const M = {
-    pronto: false, pos: new THREE.Vector3(RUA + 6.2, .16, (A.TRASEIRA ? A.TRASEIRA.z : PILHA.z) + 4), yaw: 0, estado: 'segue', t: 0, dur: 4, lado: 1,
+    pronto: false, pos: new THREE.Vector3(RUA + 2.6, .16, (A.TRASEIRA ? A.TRASEIRA.z : PILHA.z) - 3.5), yaw: 0, estado: 'segue', t: 0, dur: 4, lado: -1, // lado -1: do lado da rua (o tio fica mais perto da câmera, que vem pela calçada)
     acts: {}, atual: '', obj: null, n: 0, braco: 0, falando: false, falaClip: '', vel: 1.4, voos: [], viagens: 0,
   };
   // onde ele pega (do lado da pilha que dá pra câmera, longe de onde o tio pega) e onde joga (ao lado do tio)
@@ -151,7 +151,7 @@ export function criaMalvo(A) {
   // o lugar dele: do lado do tio (do lado que tiver espaço), quase na mesma linha
   const _alvo = new THREE.Vector3();
   function lugarDoLado(t) {
-    const livre = (x, z) => { if (x < A.RUA - 3.4 || x > A.RUA + 9.4) return false; if (A.CESTO && Math.hypot(x - A.CESTO.x, z - A.CESTO.z) < (A.CESTO_R || 1.2) + .55) return false; return true; };
+    const livre = (x, z) => { if (x < A.RUA - 3.4 || x > A.RUA + 9.4) return false; if (A.CESTO && Math.hypot(x - A.CESTO.x, z - A.CESTO.z) < (A.CESTO_R || 1.2) + .55) return false; const c = A.CAIXA; if (c && x > c.x0 - .45 && x < c.x1 + .45 && z > c.z0 - .45 && z < c.z1 + .45) return false; return true; };
     // do lado do tio, olhando pra onde ele olha (a direita dele é (-cos, sin))
     // fica sempre do mesmo lado da rua (M.lado = +1: do lado da calçada), mesmo quando os dois viram pra voltar
     let rx = -Math.cos(t.yaw), rz = Math.sin(t.yaw); if (rx < 0) { rx = -rx; rz = -rz; } // (rx, rz) aponta pro lado da calçada

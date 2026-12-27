@@ -24,15 +24,16 @@ export function criaAjudantes(A) {
   // basquete: o ajudante chega pelo lado da câmera, pega uma bola no baú do caminhão, arremessa no cesto e vai embora
   const rotaJornal = {
     fase: 'jornal', chao: (x) => chaoY(x),
-    inicio: () => new THREE.Vector3(RUA + 5.6 + Math.random() * 2.6, 0, TRASEIRA.z + 5 + Math.random() * 2.5),
-    pega: (i) => new THREE.Vector3(TRASEIRA.x - 1.0 + (i % 4) * .65, 0, TRASEIRA.z + .8 + (i % 2) * .45), yawPega: Math.PI, // de frente pro baú aberto
-    origem: () => new THREE.Vector3(TRASEIRA.x - .5 + Math.random(), 1.05, TRASEIRA.z - .5),
+    // o ajudante chega pelo mesmo caminho deles (vem lá do lado do cesto), pega a bola no baú, volta até a linha, arremessa e vai embora pelo caminho
+    inicio: () => new THREE.Vector3(RUA + 5.4 + Math.random() * 1.8, 0, A.LINHA_Z + 2 + Math.random() * 2.5),
+    pega: (i) => new THREE.Vector3(TRASEIRA.x + .2 + (i % 4) * .62, 0, TRASEIRA.z - .8 - (i % 2) * .45), yawPega: 0, // de frente pro baú aberto
+    origem: () => new THREE.Vector3(TRASEIRA.x - .5 + Math.random(), 1.05, TRASEIRA.z + .5),
     objeto: () => A.novoPacote(), tira: (o) => A.tiraPacote(o),
     joga: (i) => new THREE.Vector3(ENTREGA.x - 1.6 + (i % 5) * .75, 0, A.LINHA_Z + .35 + (i % 2) * .55), yawJoga: Math.atan2(CESTO.x - ENTREGA.x, CESTO.z - ENTREGA.z), // na linha, virado pro cesto
     alvo: () => A.bocaMundo(new THREE.Vector3()).add(new THREE.Vector3((Math.random() - .5) * .7, 0, (Math.random() - .5) * .7)),
     chegou: (n) => A.chegouNoCaminhao(n),
-    volta: () => new THREE.Vector3(RUA + 7 + Math.random() * 1.5, 0, A.LINHA_Z + 3.2),
-    sai: () => new THREE.Vector3(RUA + 7 + Math.random() * 2, 0, TRASEIRA.z + 15),
+    volta: () => new THREE.Vector3(RUA + 6.6 + Math.random() * 1.4, 0, A.LINHA_Z - 1.5),
+    sai: () => new THREE.Vector3(RUA + 6.8 + Math.random() * 1.6, 0, A.LINHA_Z - 16),
     restam: () => A.restam(), reserva: (n) => { J.voando += n; }, libera: (n) => { J.voando = Math.max(0, J.voando - n); },
     por: A.PACOTE,
   };
@@ -79,11 +80,11 @@ export function criaAjudantes(A) {
     if (h.nasceu - ultimoFoco > 6000) { h.foco = true; ultimoFoco = h.nasceu; }
     // o primeiro ajudante chega perto do tio pra ganhar o tapinha nas costas
     if (h.foco && !item.carrinho && A.tio && R.fase === 'jornal' && (!A.vaiTerFolga || A.vaiTerFolga())) { /* só vai até o tio quando ele vai sentar e dar o tapinha */ const t = A.tio(); const a = Math.random() * Math.PI * 2;
-      h.pos.set(Math.max(RUA + 4.8, Math.min(RUA + 8.6, t.pos.x + Math.sin(a) * 3.6)), 0, Math.max(A.LINHA_Z, Math.min(TRASEIRA.z + 4, t.pos.z + Math.cos(a) * 3.6)));
+      h.pos.set(Math.max(RUA + 4.8, Math.min(RUA + 8.6, t.pos.x + Math.sin(a) * 3.6)), 0, Math.max(A.LINHA_Z, Math.min(TRASEIRA.z - 2, t.pos.z + Math.cos(a) * 3.6)));
       h.estado = 'vaiTio'; }
     if (item.carrinho) { // já chega com o carrinho cheio, direto pro caminhão
       const c = montaCarrinho(item.pac); c.position.set(0, 0, .95); g.add(c); h.carrinho = c; h.estado = 'leva'; h.v = 2.0;
-      if (R.fase === 'jornal') h.pos.set(TRASEIRA.x + .4 + Math.random() * .8, 0, TRASEIRA.z + 2.2);
+      if (R.fase === 'jornal') h.pos.set(TRASEIRA.x + 1.2 + Math.random() * .8, 0, TRASEIRA.z - 2.2);
       h.joga = R.joga(1).add(new THREE.Vector3(0, 0, .5));
     }
     h.pos.y = R.chao(h.pos.x);

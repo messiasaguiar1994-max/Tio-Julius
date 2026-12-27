@@ -467,7 +467,7 @@ export function criaPresentes(P) {
         this.lado = Math.random() < .5 ? 1 : -1; // o carro vem de um lado ou do outro da rua
         this.var = { cx: 4.4 + Math.random() * 1.8, cy: 1.6 + Math.random() * .8, cz: 2.4 + Math.random() * 2.2 };
         carro = montaCarro(this.lado); carro.position.set(X, 0, zPara - 34 * this.lado); carro.rotation.y = this.lado > 0 ? 0 : Math.PI; scene.add(carro); v = 16;
-        car = P.montaCarrinho(0); car.position.set(PILHA.x - 1.4, chaoY(PILHA.x - 1.4), PILHA.z + 1.4); car.rotation.y = Math.PI; scene.add(car);
+        const cx0 = P.PEGA ? P.PEGA.x + 1.3 : PILHA.x - 1.4, cz0 = P.PEGA ? P.PEGA.z - 1.3 : PILHA.z + 1.4; car = P.montaCarrinho(0); car.position.set(cx0, chaoY(cx0), cz0); car.rotation.y = Math.PI; scene.add(car); // do lado da traseira do caminhão
       },
       update(dt) {
         te += dt; const t = this.t;
