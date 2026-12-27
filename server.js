@@ -205,7 +205,8 @@ function tarja(t) {
 }
 const seguraFala = (t, nome) => (t && arriscado(t)) ? `${limpaNome(nome)}, ${sorteia(DESVIOS)}` : t;
 async function respostaIA(nome, texto, tipo, it = {}) {
-  const r = await respostaIA0(nome, texto, tipo, it);
+  let r = await respostaIA0(nome, texto, tipo, it);
+  if (r && tipo !== 'monologo') r = nomeCerto(r, nome); // nunca fala "Fulano" (nome dos exemplos) nem o nome de outra pessoa
   if (tipo === 'comentario' || tipo === 'chegada' || tipo === 'monologo') { const s2 = seguraFala(r, nome); if (s2 !== r) console.log('  (resposta trocada por desvio: tinha assunto proibido)'); return s2; }
   return r;
 }
@@ -1469,7 +1470,7 @@ async function processaRajada() {
   let k = 0;
   for (const i of lote) {
     let r = i.salve ? recusaSalve(i.nome) : i.cuidado ? await respostaIA(i.nome, i.texto, 'comentario', i) : respostas[k++];
-    if (r && !i.salve) r = seguraFala(r, i.nome);
+    if (r && !i.salve) r = seguraFala(nomeCerto(r, i.nome), i.nome);
     if (!r) { sessao.fila.unshift(i); continue; } // a IA não respondeu essa: volta pra fila e vai do jeito normal
     r = semPresente(r.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim()).slice(0, 200);
     if (RE_FE.test(i.texto) === false) { const v = variaBordao(r); r = v.txt; }
