@@ -12,6 +12,8 @@ O tio anda por um bairro 3D estilo anos 80 e responde o chat da live com voz.
    - `GEMINI_API_KEY`: opcional, alternativa grátis do Google no lugar da OpenAI.
    - `FISH_API_KEY`: chave da API do Fish Audio (fish.audio → API Keys).
    - `FISH_VOICE_ID`: ID/Reference ID da voz cadastrada no Fish Audio.
+   - `MALVO_VOICE_ID` (opcional): ID da voz do Malvo no Fish Audio. Sem ela, o Malvo fala com a voz da Microsoft, mais aguda e rápida.
+   - `MALVO_PROVOCA_SEG` (opcional): de quanto em quanto tempo, em média, o Malvo provoca o tio (padrão 180 s; 0 desliga).
 4. Espere o deploy terminar e abra o endereço que o Render mostrar (ex.: `https://tio-julius.onrender.com`).
 
 ## Como usar

@@ -6,6 +6,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { criaTrabalho } from './trabalho.js';
 import { IMG_CENA_JOGO, tipoJogoPresente } from '../presentes-mapa.js';
+import { criaComercio } from './comercio.js';
 import { buildCity, buildCars, nodePos, N, P, STREET, ROAD_HALF, SIDEWALK_OUT, rnd, glowTex } from './cidade.js';
 
 // ---------------- configuração (URL > localStorage)
@@ -18,7 +19,11 @@ const CFG = {
   demo: qs.get('demo') === '1',
   jogo: qs.get('jogo') === '1', // modo jogo: o dono controla o tio trabalhando (W A S D + espaço)
 };
-let trabalho = null;
+let trabalho = null, comercio = null;
+// ---------------- dia e noite (modo jogo): a cada CICLO minutos o bairro escurece devagar e as lojas, janelas e postes acendem
+const CICLO_MIN = Math.max(1, Number(new URLSearchParams(location.search).get('ciclo')) || 8);
+const noite = { k: new URLSearchParams(location.search).get('noite') === '1' ? 1 : 0, alvo: 0, prox: 0, ultimoK: -1 };
+noite.alvo = noite.k;
 if (CFG.jogo) document.documentElement.classList.add('modo-jogo');
 
 // ---------------- render
@@ -41,7 +46,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(58, 9 / 16, .1, 130);
 addEventListener('resize', () => { medePalco(); renderer.setSize(SW, SH); bw = 0; });
 
-scene.add(new THREE.HemisphereLight(0xffe6c8, 0x5f5562, 1.75));
+const hemi = new THREE.HemisphereLight(0xffe6c8, 0x5f5562, 1.75); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffc28a, 2.6); sun.position.set(-60, 45, -30); scene.add(sun);
 // luz suave vinda da câmera: ilumina o rosto e a roupa dele (fica sempre de frente)
 const luzFrente = new THREE.DirectionalLight(0xfff1e0, 1.0); scene.add(luzFrente); scene.add(luzFrente.target);
@@ -154,6 +159,8 @@ new GLTFLoader().load(window.MODELO || 'models/tio.glb', (g) => {
   if (CFG.jogo) try {
     trabalho = criaTrabalho({ efeito: (n, v) => efeito(n, v), gritoForte: (t) => gritoJogo(t, true), interrompeFala: () => interrompeFalaAtual(), cenaComecou: (f) => mostraBalaoCena(f), cenaAcabou: () => { seguraFilaAte = performance.now() + 15000; }, agradecimentoFim: (id) => { if (trabalho && trabalho.agradecimentoFim) trabalho.agradecimentoFim(id); }, criaAve: () => criaGarca(), turma: () => turmaKit, clonaPessoa, ossosBraco, ikBraco, grito: gritoJogo, scene, tio, trocar, nodePos, texturaJornal, criaCaminhao, batida, ctxSom, saida: () => saida(), relata, poeira, qs, anima });
     window.__jogo = trabalho;
+    // a rua do trabalho vira rua de comércio (lojinhas, toldos, banca de frutas, carrinho de cachorro-quente)
+    try { comercio = criaComercio({ scene, RUA: trabalho.RUA, z0: nodePos(1) + STREET / 2 + .4, z1: nodePos(2) - STREET / 2 - .4 }); for (const o of comercio.solidos) trabalho.solido(o.x, o.z, o.r); } catch (e) { relata('rua de comércio falhou: ' + e.message); }
     // carros estacionados na rua do trabalho saem (o caminhão do jornal fica ali)
     for (const [i, X, Z] of parados) if (Math.abs(X - trabalho.RUA) < 7 && Z > trabalho.AZ0 - 14 && Z < trabalho.AZ1 + 26) cars.set(i, 999, 999, 0);
   } catch (e) { relata('modo jogo falhou: ' + e.message); }
@@ -520,7 +527,8 @@ const fila = []; let tocando = false;
 // esconder o balão da cena nem mexer na fila
 let seguidasPres = 0;
 let falaGen = 0, falaAtual = null, cancelaFala = null, vozSrc = null, balaoCenaSeq = 0, seguraFilaAte = 0;
-function encerraFala(f) { if (f && !f.__done) { f.__done = true; try { f.onDone && f.onDone(); } catch { } if (f.prioridadeCena && f.cenaId && trabalho && trabalho.agradecimentoFim) try { trabalho.agradecimentoFim(f.cenaId); } catch { } } }
+function soltaMalvo() { if (tio.falaOutro) { tio.falaOutro = false; try { trabalho && trabalho.malvo && trabalho.malvo().falando(false); } catch { } } }
+function encerraFala(f) { soltaMalvo(); if (f && !f.__done) { f.__done = true; try { f.onDone && f.onDone(); } catch { } if (f.prioridadeCena && f.cenaId && trabalho && trabalho.agradecimentoFim) try { trabalho.agradecimentoFim(f.cenaId); } catch { } } }
 function interrompeFalaAtual(forca) {
   // presente novo chegando não corta o agradecimento/reclamação da cena
   // anterior: ele termina de falar e só então a próxima cena começa
@@ -658,6 +666,21 @@ function tocaAudio(url, forte) { // toca um áudio do servidor (ex.: o grito) se
     try { const a = new Audio(url); a.volume = 1; a.play().catch(() => { }); } catch { }
   })();
 }
+const C_HEMI = [new THREE.Color(0xffe6c8), new THREE.Color(0x8796c9)], C_CHAO = [new THREE.Color(0x5f5562), new THREE.Color(0x272333)], C_SOL = [new THREE.Color(0xffc28a), new THREE.Color(0x9fb3ff)];
+function atualizaNoite(dt, now) {
+  if (!CFG.jogo) return;
+  if (!noite.prox) noite.prox = now + CICLO_MIN * 60e3;
+  if (now > noite.prox && !window.__cenaAtual && !(window.__festaAte > now)) { noite.alvo = noite.alvo > .5 ? 0 : 1; noite.prox = now + CICLO_MIN * 60e3; relata(noite.alvo ? 'cenário: anoitecendo' : 'cenário: amanhecendo'); }
+  const d = noite.alvo - noite.k; if (Math.abs(d) > 1e-4) noite.k += Math.sign(d) * Math.min(Math.abs(d), dt / 25); // 25 s de transição
+  const k = Math.round(noite.k * 200) / 200; if (k === noite.ultimoK) return; noite.ultimoK = k;
+  const e = k * k * (3 - 2 * k); // suave
+  hemi.color.copy(C_HEMI[0]).lerp(C_HEMI[1], e); hemi.groundColor.copy(C_CHAO[0]).lerp(C_CHAO[1], e); hemi.intensity = 1.75 - 1.05 * e;
+  sun.color.copy(C_SOL[0]).lerp(C_SOL[1], e); sun.intensity = 2.6 - 2.3 * e;
+  luzFrente.intensity = 1.0 + .35 * e; scene.environmentIntensity = .3 - .12 * e;
+  try { city.noite && city.noite(e); comercio && comercio.noite(e); } catch { }
+  window.__noite = e > .5;
+}
+window.__trocaNoite = () => { noite.alvo = noite.alvo > .5 ? 0 : 1; noite.prox = performance.now() + CICLO_MIN * 60e3; };
 function relata(t) { console.warn(t); try { window.__sock && window.__sock.emit('log', t); } catch { } }
 async function falarAudio(texto, audioUrl) {
   const gen = falaGen; // se uma cena interromper, esta fala desiste na hora
@@ -745,6 +768,8 @@ async function tocarProxima() {
   if (faltamBaloes() && !(fila[0] && fila[0].evento === 'voo')) await esperaBaloes(); // o chat vê os balões subindo antes da próxima mensagem
   if (cancelada()) return; // interrompida antes de começar: a fila segue quando a cena deixar
   const f = fila.shift(); falaAtual = f; balaoCenaSeq++; // o balão agora é desta fala
+  // fala do Malvo: quem fala é ele (a câmera vai pra ele e a boca do tio fica fechada)
+  soltaMalvo(); if (f.quem === 'malvo' && trabalho && trabalho.malvo && trabalho.malvo().pronto()) { tio.falaOutro = 'malvo'; try { trabalho.malvo().falando(true); } catch { } }
   if (CFG.jogo && f.tipo === 'presente') { try { trabalho && trabalho.agradeceuAjudante && trabalho.agradeceuAjudante([f.nome, ...((f.pessoas || []).map(p => p.nome))]); } catch { } } // o ajudante dessa pessoa já pode ir embora
   seguidasPres = f.tipo === 'presente' ? seguidasPres + 1 : (f.festa ? seguidasPres : 0);
   if (f.prioridadeCena) seguraFilaAte = 0;
@@ -2419,14 +2444,14 @@ function loop() {
     seguraNoChao();
     // cabeça acompanha a fala (balanço pequeno, sem acumular)
     if (tio.cabeca) { (tio.cabBase = tio.cabBase || new THREE.Quaternion()).copy(tio.cabeca.quaternion);
-      if (tio.falando) { tio.cabeca.rotateX(Math.sin(now / 160) * .05); tio.cabeca.rotateY(Math.sin(now / 410) * .06); } }
+      if (tio.falando && !tio.falaOutro) { tio.cabeca.rotateX(Math.sin(now / 160) * .05); tio.cabeca.rotateY(Math.sin(now / 410) * .06); } }
 
     if (tio.estado === 'andar') gravaRastro();
     atualizaAnimadores(dt);
     // a cena mexeu no tio neste quadro: aplica já (senão ele fica 1 quadro atrás da câmera e treme quando a câmera o segue)
     if (tio.carregado) { tio.obj.position.copy(tio.carregado.pos); tio.obj.quaternion.copy(tio.carregado.quat); }
     atualizaTurma(dt); atualizaBaloes(dt);
-    atualizaNpcs(dt); atualizaPombos(dt); city.atualizaSemaforos(now / 1000);
+    atualizaNpcs(dt); atualizaPombos(dt); city.atualizaSemaforos(now / 1000); atualizaNoite(dt, now);
     // carros em movimento
     for (let k = 0; k < movers.length; k++) {
       const m = movers[k], w = m.w;
@@ -2471,7 +2496,7 @@ function loop() {
   // boca abre de leve, acompanhando o volume da voz
   if (tio.boca) {
     let alvoB = 0;
-    if (tio.falando) {
+    if (tio.falando && !tio.falaOutro) {
       if (volume && !audioEl.paused) { volume.getByteTimeDomainData(_buf); let s2 = 0; for (let i = 0; i < _buf.length; i++) { const d = (_buf[i] - 128) / 128; s2 += d * d; } alvoB = Math.min(1, Math.sqrt(s2 / _buf.length) * 5.5); }
       else alvoB = Math.max(0, Math.sin(now / 95) * .5 + Math.sin(now / 57) * .35 + .25); // sem medir o som: abre e fecha no ritmo de fala
     }
@@ -2609,6 +2634,9 @@ function botoesTeste() {
     bt('🛒 Carrinho (Capivara)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Capybara', qtd: 1, moedas: 30, teste: true }));
     bt('🚜 Empilhadeira (Chapéu)', () => trabalho && trabalho.presente({ tipo: 'presente', nome: 'teste', gift: 'Hat and Mustache', qtd: 1, moedas: 99, teste: true }));
     bt('🎉 Festa', () => trabalho && trabalho.festa && trabalho.festa());
+    bt('🌙 Dia / noite', () => window.__trocaNoite());
+    bt('😠 Pergunta pro Malvo', () => window.__sock && window.__sock.emit('testeMalvo', 'pergunta'));
+    bt('😤 Malvo provoca o tio', () => window.__sock && window.__sock.emit('testeMalvo', 'provoca'));
   }
   document.getElementById('palco').appendChild(box);
 }
@@ -2627,7 +2655,7 @@ export function iniciar(cfg) {
   sock.on('jogoCtrl', (d) => { if (trabalho) trabalho.controleRemoto(d); });
   sock.on('torcida', (d) => { if (trabalho) trabalho.torcida(d); });
   sock.on('jogoPresente', (f) => { if (trabalho) try { trabalho.presente(f); } catch (e) { relata('presente no jogo: ' + e.message); } }); // jornais voam na hora
-  if (CFG.jogo) setInterval(() => { if (trabalho && sock.connected) { const J = trabalho.estado; sock.emit('jogoEstado', { fase: J.fase, nivel: J.nivel, feitos: J.feitos, meta: J.meta, entregas: J.entregas, metaE: J.metaE, carregando: !!J.carregando, piloto: !!J.piloto, ajudantes: trabalho.ajudantes ? trabalho.ajudantes() : 0, caes: 0 }); } }, 5000);
+  if (CFG.jogo) setInterval(() => { if (trabalho && sock.connected) { const J = trabalho.estado; sock.emit('jogoEstado', { noite: !!window.__noite, malvo: !!(trabalho.malvo && trabalho.malvo().pronto()), fase: J.fase, nivel: J.nivel, feitos: J.feitos, meta: J.meta, entregas: J.entregas, metaE: J.metaE, carregando: !!J.carregando, piloto: !!J.piloto, ajudantes: trabalho.ajudantes ? trabalho.ajudantes() : 0, caes: 0 }); } }, 5000);
   sock.on('status', (s) => setStatus(s.texto, s.ok));
   sock.on('fala', (f) => { f.onDone = () => sock.emit('tocou', f.id); receberFala(f); });
   sock.on('seguiu', novoSeguidor);

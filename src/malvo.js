@@ -1,0 +1,216 @@
+// =====================================================================
+// MALVO (modo jogo, fase do jornal): o rapaz valentão do bairro que está
+// cumprindo trabalho comunitário carregando jornal junto com o Tio.
+// Ele trabalha devagar e com preguiça: pega um pacote na banca, leva até o
+// caminhão, joga no baú e de vez em quando para encostado na parede, se
+// achando. Quando o chat fala com ele (ou quando ele provoca o Tio), ele para,
+// vira pra câmera e fala com a voz dele. Nas cenas de presente ele só olha.
+// =====================================================================
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const ANDAR = 'andando', PARADO = 'parado', PEGA = 'pegando_objeto', JOGA = 'arremessando';
+const FOLGA = ['entediado', 'se_achando', 'trocando_peso_de_perna', 'olhando_em_volta', 'sim_sarcastico'];
+const FALA = ['conversando', 'apontando', 'provocando', 'nao_irritado', 'se_achando'];
+const TODAS = [...new Set([ANDAR, PARADO, PEGA, JOGA, ...FOLGA, ...FALA])];
+const UMA_VEZ = new Set([PEGA, JOGA]);
+const ALTURA = 1.8;          // um pouco mais alto que o tio (1,78)
+const VEL = 1.05;            // anda devagar, sem pressa nenhuma (o tio corre)
+const HIP_BIB = 103.4;       // altura do quadril nas animações da biblioteca (cm)
+
+export function criaMalvo(A) {
+  // A: { scene, J, RUA, PILHA, ENTREGA, BOCA, CAMINHAO, tio:()=>tio, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao,
+  //      restam, PACOTE, somJogar, ikBraco, emCena:()=>bool, colide:(p,mx,mz)=>void, chaoY:(x)=>y, relata }
+  const { scene, J, RUA, PILHA, ENTREGA } = A;
+  const M = {
+    pronto: false, pos: new THREE.Vector3(RUA + 8.6, .16, PILHA.z - 7), yaw: -Math.PI / 2, estado: 'folga', t: 0, dur: 4,
+    acts: {}, atual: '', obj: null, n: 0, braco: 0, falando: false, falaClip: '', vel: 1.4, voos: [], viagens: 0,
+  };
+  // onde ele pega (do lado da pilha que dá pra câmera, longe de onde o tio pega) e onde joga (ao lado do tio)
+  const PEGA_M = new THREE.Vector3(PILHA.x - .55, 0, PILHA.z + 1.15);
+  const JOGA_M = new THREE.Vector3(ENTREGA.x - 1.25, 0, ENTREGA.z + .75);
+  const cantoFolga = () => new THREE.Vector3(RUA + 9.2, 0, PILHA.z - 3.6 - Math.random() * 4.2); // encostado na parede, entre a banca e o caminhão
+  let alvoFolga = cantoFolga();
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _f = new THREE.Vector3(), _l = new THREE.Vector3(), _c = new THREE.Vector3();
+  const g = new THREE.Group(); g.visible = false; scene.add(g);
+  let mixer = null, ossos = null, cabeca = null, cabBase = null, esc = 1;
+
+  // ---------------- placa com o nome (discreta, em cima da cabeça)
+  const placa = (() => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 72; const x = c.getContext('2d');
+    x.fillStyle = 'rgba(17,17,17,.78)'; const r = 30; x.beginPath(); x.moveTo(r, 4); x.arcTo(252, 4, 252, 68, r); x.arcTo(252, 68, 4, 68, r); x.arcTo(4, 68, 4, 4, r); x.arcTo(4, 4, 252, 4, r); x.fill();
+    x.fillStyle = '#fde047'; x.font = 'bold 40px Arial Black, Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('MALVO', 128, 38);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); sp.scale.set(.5, .14, 1); sp.renderOrder = 5; scene.add(sp); sp.visible = false;
+    return sp;
+  })();
+  // sombra redonda
+  { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const gr = x.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(.55, 20), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: .45, depthWrite: false }));
+    sh.rotation.x = -Math.PI / 2; sh.position.y = .02; g.add(sh); }
+
+  // ---------------- modelo + animações (as da biblioteca, convertidas pro esqueleto dele)
+  const L = new GLTFLoader();
+  L.load('models/malvo.glb', (gl) => {
+    const root = gl.scene;
+    root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; if (o.material) { o.material.metalness = 0; o.material.roughness = .78; } } if (o.isBone && /Head$/.test(o.name)) cabeca = o; });
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(root, true);
+    esc = ALTURA / Math.max(.1, box.max.y - box.min.y);
+    root.scale.setScalar(esc); root.position.y = -box.min.y * esc; g.add(root);
+    let hip = null; root.traverse(o => { if (o.isBone && /Hips$/.test(o.name)) hip = o; });
+    const hipY = hip ? hip.position.y : .54, K = hipY / HIP_BIB;
+    const nomes = new Set(); root.traverse(o => { if (o.isBone) nomes.add(o.name); });
+    const B = (re) => { let b = null; root.traverse(o => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; };
+    ossos = { Lup: B(/LeftArm$/), Lfo: B(/LeftForeArm$/), Lha: B(/LeftHand$/), Rup: B(/RightArm$/), Rfo: B(/RightForeArm$/), Rha: B(/RightHand$/) };
+    if (!ossos.Lup || !ossos.Rup || !ossos.Lfo || !ossos.Rfo || !ossos.Lha || !ossos.Rha) ossos = null;
+    mixer = new THREE.AnimationMixer(root);
+    let faltam = TODAS.length;
+    const fim = () => { if (--faltam > 0) return; M.pronto = !!M.acts[ANDAR] && !!M.acts[PARADO]; g.visible = placa.visible = M.pronto; toca(PARADO, 0); console.log('Malvo pronto', Object.keys(M.acts).length, 'animações'); };
+    for (const nome of TODAS) L.load('models/jogo/' + nome + '.glb', (ga) => {
+      const clip = ga.animations[0]; if (!clip) return fim();
+      clip.tracks = clip.tracks.filter(t => nomes.has(t.name.split('.')[0])); // só os ossos que ele tem (o modelo dele não tem dedos)
+      for (const t of clip.tracks) if (/Hips\.position$/.test(t.name)) {
+        const v = t.values;
+        if (nome === ANDAR) M.vel = Math.abs(v[v.length - 1] - v[2]) * K * esc / clip.duration; // metros por segundo dos pés
+        const x0 = v[0] * K, z0 = v[2] * K;
+        for (let i = 0; i < v.length; i += 3) { v[i] = x0; v[i + 1] *= K; v[i + 2] = z0; } // no lugar: quem anda é o jogo
+      }
+      clip.name = nome;
+      const a = mixer.clipAction(clip); M.acts[nome] = a;
+      if (UMA_VEZ.has(nome)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+      fim();
+    }, undefined, () => { A.relata && A.relata('Malvo: animação falhou ' + nome); fim(); });
+  }, undefined, (e) => A.relata && A.relata('malvo.glb falhou: ' + (e && e.message)));
+
+  function toca(nome, fade = .25, ts = 1) {
+    const a = M.acts[nome]; if (!a) return;
+    if (M.atual !== nome || !a.isRunning()) {
+      const ant = M.acts[M.atual];
+      a.reset(); a.setEffectiveWeight(1); a.play(); if (ant && ant !== a && fade > 0) a.crossFadeFrom(ant, fade, false); else if (ant && ant !== a) ant.stop();
+      M.atual = nome;
+    }
+    a.timeScale = ts;
+  }
+  function vira(alvo, dt, k = 7) { let d = alvo - M.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); M.yaw += d * Math.min(1, dt * k); }
+  const praCamera = (dt) => { const c = window.__cam; if (c) vira(Math.atan2(c.position.x - M.pos.x, c.position.z - M.pos.z), dt, 5); };
+  function anda(alvo, dt, v = VEL) {
+    const dx = alvo.x - M.pos.x, dz = alvo.z - M.pos.z, d = Math.hypot(dx, dz);
+    if (d < .14) return true;
+    const p = Math.min(d, v * dt); const mx = dx / d * p, mz = dz / d * p;
+    M.pos.x += mx; M.pos.z += mz; if (A.colide) A.colide(M.pos, mx, mz);
+    vira(Math.atan2(dx, dz), dt);
+    toca(ANDAR, .25, Math.min(1.6, v / (M.vel || 1.4)));
+    return false;
+  }
+  // não atravessa o tio: se chegar muito perto, dá um passo pro lado
+  function desviaTio() {
+    const t = A.tio && A.tio(); if (!t) return;
+    const dx = M.pos.x - t.pos.x, dz = M.pos.z - t.pos.z, d = Math.hypot(dx, dz);
+    if (d < .85 && d > 1e-3) { M.pos.x = t.pos.x + dx / d * .85; M.pos.z = t.pos.z + dz / d * .85; }
+  }
+  function largaPacote() { // cena começou ou a fase mudou: o pacote dele volta pra pilha (e libera a reserva)
+    if (M.obj) { A.tiraPacote(M.obj); M.obj = null; }
+    if (M.n) { J.voando = Math.max(0, J.voando - M.n); M.n = 0; }
+  }
+  // onde a carga fica: na frente do peito, segurada com as duas mãos
+  function frente(out) {
+    if (!ossos) return out.copy(M.pos).setY(M.pos.y + 1.1);
+    ossos.Lup.getWorldPosition(_a); ossos.Rup.getWorldPosition(_b);
+    _f.set(Math.sin(M.yaw), 0, Math.cos(M.yaw));
+    return out.copy(_a).add(_b).multiplyScalar(.5).addScaledVector(_f, .34).setY((_a.y + _b.y) / 2 - .24);
+  }
+  function maos(alvo) {
+    if (!ossos || !A.ikBraco) return;
+    _f.set(Math.sin(M.yaw), 0, Math.cos(M.yaw)); _l.set(_f.z, 0, -_f.x); // _l = esquerda dele
+    A.ikBraco([ossos.Lup, ossos.Lfo, ossos.Lha], alvo.clone().addScaledVector(_l, .21), _l.clone());
+    A.ikBraco([ossos.Rup, ossos.Rfo, ossos.Rha], alvo.clone().addScaledVector(_l, -.21), _l.clone().negate());
+  }
+  function comecaFolga(onde) {
+    M.estado = onde ? 'vaiFolga' : 'folga'; M.t = 0; M.dur = 6 + Math.random() * 9;
+    M.clipFolga = FOLGA.filter(n => M.acts[n])[Math.floor(Math.random() * FOLGA.length)] || PARADO;
+    if (onde) alvoFolga = cantoFolga();
+  }
+
+  function update(dt) {
+    if (!M.pronto) return;
+    const agora = performance.now();
+    const ativo = J.fase === 'jornal';
+    g.visible = placa.visible = ativo; if (!ativo) { largaPacote(); return; }
+    M.t += dt;
+    const cena = !!(A.emCena && A.emCena()) || (window.__festaAte || 0) > agora;
+    if (M.falando) { // falando com o chat: para onde está, vira pra câmera e gesticula
+      if (M.obj && M.estado !== 'leva') largaPacote();
+      praCamera(dt); toca(M.falaClip || 'conversando', .3, 1);
+    } else if (cena) { // cena de presente / festa: só fica olhando
+      largaPacote(); if (M.estado !== 'olha') { M.estado = 'olha'; M.t = 0; M.clipOlha = Math.random() < .5 ? 'olhando_em_volta' : PARADO; }
+      const t = A.tio && A.tio(); if (t) vira(Math.atan2(t.pos.x - M.pos.x, t.pos.z - M.pos.z), dt, 3);
+      toca(M.acts[M.clipOlha] ? M.clipOlha : PARADO, .4, 1);
+    } else {
+      if (M.estado === 'olha') comecaFolga(false);
+      if (M.estado === 'folga') {
+        praCamera(dt); toca(M.clipFolga || PARADO, .4, 1);
+        if (M.t > M.dur && !J.fim && A.restam() >= A.PACOTE) { M.estado = 'vaiPilha'; M.t = 0; }
+      } else if (M.estado === 'vaiFolga') {
+        if (anda(alvoFolga, dt)) { M.estado = 'folga'; M.t = 0; }
+      } else if (M.estado === 'vaiPilha') {
+        if (anda(PEGA_M, dt)) { M.estado = 'pega'; M.t = 0; toca(PEGA, .15, 1.35); }
+      } else if (M.estado === 'pega') {
+        vira(Math.atan2(PILHA.x - M.pos.x, PILHA.z - M.pos.z), dt);
+        if (M.t > .85 && !M.obj) {
+          if (A.restam() < A.PACOTE || J.fim) { comecaFolga(true); }
+          else { M.obj = A.novoPacote(); M.n = A.PACOTE; J.voando += M.n; M.obj0 = new THREE.Vector3(PILHA.x - .2, PILHA.y + .9, PILHA.z + .2); }
+        }
+        if (M.t > 1.7 && M.obj) { M.estado = 'leva'; M.t = 0; }
+      } else if (M.estado === 'leva') {
+        if (anda(JOGA_M, dt, VEL * .9)) { M.estado = 'joga'; M.t = 0; toca(JOGA, .15, 1.25); }
+      } else if (M.estado === 'joga') {
+        vira(Math.atan2(A.BOCA.x - M.pos.x, A.BOCA.z - M.pos.z), dt);
+        if (M.t > .55 && M.obj) {
+          const o = M.obj, n = M.n; M.obj = null; M.n = 0; if (A.somJogar) A.somJogar();
+          M.voos.push({ o, de: o.position.clone(), para: A.bocaMundo(new THREE.Vector3()).add(_c.set((Math.random() - .5) * .6, 0, -.4)), t: 0, n });
+          M.viagens++;
+        }
+        if (M.t > 1.35) { if (Math.random() < .55) comecaFolga(true); else { M.estado = 'vaiPilha'; M.t = 0; } }
+      }
+    }
+    desviaTio();
+    M.pos.y = A.chaoY ? A.chaoY(M.pos.x) : .16;
+    g.position.copy(M.pos); g.rotation.y = M.yaw;
+    if (cabeca && cabBase) cabeca.quaternion.copy(cabBase);
+    mixer.update(dt);
+    if (cabeca) { (cabBase = cabBase || new THREE.Quaternion()).copy(cabeca.quaternion); if (M.falando) { cabeca.rotateX(Math.sin(agora / 150) * .06); cabeca.rotateY(Math.sin(agora / 380) * .08); } }
+    g.updateMatrixWorld(true);
+    // braços seguram o pacote (andando com ele) — na hora de pegar e de jogar, quem manda é a animação
+    const segura = !!M.obj && (M.estado === 'leva' || (M.estado === 'pega' && M.t > .85) || (M.estado === 'joga' && M.t < .5) || M.falando);
+    M.braco = Math.max(0, Math.min(1, M.braco + (segura ? dt * 6 : -dt * 4)));
+    if (M.obj) {
+      const alvo = frente(new THREE.Vector3());
+      if (M.estado === 'pega') { const k = Math.min(1, (M.t - .85) / .5); M.obj.position.lerpVectors(M.obj0, alvo, k); M.obj.position.y += Math.sin(k * Math.PI) * .25; }
+      else M.obj.position.copy(alvo);
+      M.obj.rotation.set(0, M.yaw, 0);
+    }
+    if (M.braco > .02 && M.estado !== 'joga') { const p = M.obj ? M.obj.position : frente(_c); maos(new THREE.Vector3().copy(M.pos).setY(p.y - .35).lerp(p, M.braco)); }
+    // pacote voando pro caminhão
+    for (let i = M.voos.length - 1; i >= 0; i--) {
+      const v = M.voos[i]; v.t += dt / .65; const k = Math.min(1, v.t);
+      v.o.position.lerpVectors(v.de, v.para, k); v.o.position.y += Math.sin(k * Math.PI) * 1.15; v.o.rotation.z += dt * 8;
+      if (k >= 1) { M.voos.splice(i, 1); A.tiraPacote(v.o); J.voando = Math.max(0, J.voando - v.n); A.chegouNoCaminhao(v.n); }
+    }
+    // nome em cima da cabeça
+    if (cabeca) cabeca.getWorldPosition(_a); else _a.copy(M.pos).setY(M.pos.y + ALTURA - .1);
+    placa.position.set(_a.x, _a.y + .52, _a.z);
+  }
+  function falando(on) {
+    if (on && !M.falando) { const ops = FALA.filter(n => M.acts[n] && n !== M.falaClip); M.falaClip = ops[Math.floor(Math.random() * ops.length)] || 'conversando'; }
+    M.falando = !!on;
+    if (!on && M.estado !== 'leva') comecaFolga(false); // terminou de falar: fica mais um pouco ali, se achando
+  }
+  return {
+    update, falando, M,
+    foco: () => (M.pronto && M.falando && J.fase === 'jornal') ? M : null,
+    pronto: () => M.pronto,
+    dbg: () => ({ pronto: M.pronto, estado: M.estado, pos: [+M.pos.x.toFixed(2), +M.pos.z.toFixed(2)], atual: M.atual, falando: M.falando, viagens: M.viagens, vel: +(M.vel || 0).toFixed(2), anims: Object.keys(M.acts).length }),
+    limpa: largaPacote,
+  };
+}

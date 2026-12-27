@@ -60,6 +60,23 @@ function facadeTex(base, trim, lit) {
     noise(g, w, h, .12, 500);
   });
 }
+// mapa de brilho da fachada: só o vidro da janela acende (à noite)
+function facadeEmis() {
+  return canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+    const wx = 34, wy = 26, ww = 60, wh = 74;
+    g.fillStyle = '#ffd59a'; g.fillRect(wx + 4, wy + 4, ww - 8, wh / 2 - 6); g.fillRect(wx + 4, wy + wh / 2 + 2, ww - 8, wh / 2 - 6);
+    g.fillStyle = '#b07a3c'; g.fillRect(wx + 4, wy + 4, ww - 8, 9); // cortina fazendo sombra em cima
+  });
+}
+function shopEmis(col) {
+  return canvasTex(256, 128, (g, w, h) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+    g.fillStyle = shade(col, 60); g.fillRect(6, 4, 244, 28);           // placa
+    g.fillStyle = '#ffd9a0'; g.fillRect(16, 50, 150, 72);             // vitrine acesa
+    g.fillStyle = '#c99a5a'; g.fillRect(186, 56, 40, 34);             // vidro da porta
+  });
+}
 const SHOPS = [['DELI', '#c0392b'], ['PIZZA', '#1e7a3a'], ['BARBER', '#2054a8'], ['LAUNDRY', '#6a3d9a'], ['RECORDS', '#d35400'],
   ['BODEGA', '#b8860b'], ['SHOES', '#7f1d1d'], ['DINER', '#0f766e'], ['GROCERY', '#9a3412'], ['ARCADE', '#7c3aed'], ['VIDEO', '#be185d'], ['DONUTS', '#c2410c']];
 function shopTex(name, col) {
@@ -188,9 +205,10 @@ export function buildCity(scene) {
   ground.rotation.x = -Math.PI / 2; scene.add(ground);
 
   const facadeMats = [];
-  for (let i = 0; i < 9; i++) facadeMats.push(lam({ map: facadeTex(pick(BRICKS), pick(['#d8cfb8', '#c9c2b0', '#e6dcc6', '#8d8577']), false) }));
-  const litMats = []; for (let i = 0; i < 3; i++) litMats.push(lam({ map: facadeTex(pick(BRICKS), '#d8cfb8', true), emissive: new THREE.Color(0x553311) }));
-  const shopMats = SHOPS.map(([n, c]) => lam({ map: shopTex(n, c) }));
+  const emisF = facadeEmis(); // o mesmo para todas as fachadas (a janela fica sempre no mesmo lugar)
+  for (let i = 0; i < 9; i++) facadeMats.push(lam({ map: facadeTex(pick(BRICKS), pick(['#d8cfb8', '#c9c2b0', '#e6dcc6', '#8d8577']), false), emissiveMap: emisF, emissive: new THREE.Color(0x000000) }));
+  const litMats = []; for (let i = 0; i < 3; i++) litMats.push(lam({ map: facadeTex(pick(BRICKS), '#d8cfb8', true), emissiveMap: emisF, emissive: new THREE.Color(0xffc27a), emissiveIntensity: .35 }));
+  const shopMats = SHOPS.map(([n, c]) => lam({ map: shopTex(n, c), emissiveMap: shopEmis(c), emissive: new THREE.Color(0x000000) }));
   shopMats.forEach(m => m.userData.geos = []);
   facadeMats.concat(litMats).forEach(m => { m.userData.geos = []; });
   const shutterMat = lam({ map: shutterTex() }); shutterMat.userData.geos = [];
@@ -385,6 +403,25 @@ export function buildCity(scene) {
   const lg = new THREE.BufferGeometry().setFromPoints(out.lampHeads);
   const lamps = new THREE.Points(lg, new THREE.PointsMaterial({ map: gt, color: 0xffc070, size: 3, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .55, fog: true }));
   lamps.matrixAutoUpdate = false; scene.add(lamps);
+  // à noite: poça de luz no chão embaixo de cada poste
+  const poolGeo = new THREE.PlaneGeometry(7, 7); poolGeo.rotateX(-Math.PI / 2);
+  const pools = new THREE.InstancedMesh(poolGeo, new THREE.MeshBasicMaterial({ map: gt, color: 0xffb466, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: true }), out.lampHeads.length);
+  out.lampHeads.forEach((p, k) => { pools.setMatrixAt(k, new THREE.Matrix4().makeTranslation(p.x, .04, p.z)); });
+  pools.frustumCulled = false; pools.visible = false; pools.renderOrder = 1; scene.add(pools);
+  // ---------- dia / noite (k = 0 dia, 1 noite): céu, neblina, janelas, lojas e postes
+  const skyDusk = canvasTex(4, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#1c2250'); gr.addColorStop(.5, '#4a3f78'); gr.addColorStop(.8, '#c0607a'); gr.addColorStop(1, '#f19a6e'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false);
+  const skyNight = canvasTex(64, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#070b1c'); gr.addColorStop(.6, '#141c3d'); gr.addColorStop(1, '#2c2f52'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(255,255,255,${.3 + (i % 5) * .14})`; g.fillRect((i * 37) % w, (i * 53) % (h * .55), 1, 1); } }, false);
+  const fogDia = new THREE.Color(0xf0bb92), fogNoite = new THREE.Color(0x161c33), _cf = new THREE.Color();
+  out.noite = (k) => {
+    scene.fog.color.copy(fogDia).lerp(fogNoite, k);
+    scene.background = k < .3 ? sky : k < .7 ? skyDusk : skyNight;
+    facadeMats.forEach((m, i) => { m.emissive.setHex(0xffc27a); m.emissiveIntensity = (i % 3 === 2 ? 0 : i % 3 === 0 ? 1.1 : .8) * k; }); // umas janelas acesas, outras apagadas
+    litMats.forEach(m => { m.emissiveIntensity = .35 + .9 * k; });
+    shopMats.forEach(m => { m.emissive.setHex(0xffffff); m.emissiveIntensity = 1.0 * k; });
+    lamps.material.opacity = .55 + .4 * k; lamps.material.size = 3 + 3.5 * k;
+    pools.material.opacity = .42 * k; pools.visible = k > .02;
+  };
   // lâmpadas dos semáforos (instanciadas, cor muda com o tempo)
   const bulbGeo = new THREE.SphereGeometry(.1, 8, 6);
   const nB = out.semaforos.length * 3;

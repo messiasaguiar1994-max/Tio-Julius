@@ -16,5 +16,7 @@ services:
         sync: false
       - key: FISH_VOICE_ID
         sync: false
+      - key: MALVO_VOICE_ID
+        sync: false
       - key: OPENAI_MODEL
         value: gpt-4o-mini

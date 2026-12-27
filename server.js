@@ -26,6 +26,7 @@ const FISH_API_KEY = process.env.FISH_API_KEY || '';
 const FISH_MODEL = process.env.FISH_MODEL || 's2.1-pro-free';
 const FISH_VOICE_ID = process.env.FISH_VOICE_ID || '';
 const EDGE_VOICE = process.env.EDGE_VOICE || 'pt-BR-AntonioNeural';
+const MALVO_VOICE_ID = process.env.MALVO_VOICE_ID || ''; // voz do Malvo no Fish (ID da biblioteca). Sem ela: voz da Microsoft, mais aguda e rápida
 const EULER_API_KEY = process.env.EULER_API_KEY || '';
 const PAINEL_SENHA = (process.env.PAINEL_SENHA || '').trim(); // senha do painel do dono da live (/painel.html)
 const MONOLOGO_SEG = Number(process.env.MONOLOGO_SEG || 35); // segundos de silêncio até ele falar sozinho (0 desliga)
@@ -183,7 +184,9 @@ function agoraNoJogo() {
 }
 function contextoJogo() {
   const { fazendo, caiu, caes } = agoraNoJogo();
-  return `(PANO DE FUNDO, só pra você não se contradizer: neste momento você ${fazendo}.${caiu}${caes} NÃO fale do trabalho nem diga o que está fazendo, a não ser que perguntem o que você está fazendo ou o comentário seja sobre isso; aí responda com essa situação real e NUNCA invente outra atividade (procurando moedinha, no bingo, em casa, na feira...). Em todas as outras respostas, seja o Tio Julius de sempre: mesquinho, econômico, miserável, pão-duro, com as piadas de quem economiza em tudo. Frases como "tô aqui carregando jornal" ou "tô aqui cortando peixe" estão PROIBIDAS se ninguém perguntou.${caiu ? ' Você acabou de cair: pode reclamar da queda.' : ''} Nunca fale de presente nem peça ajuda.)`;
+  const j = sessao.jogo || {};
+  const extra = (j.malvo ? ' O Malvo, um rapaz valentão e meio burro do bairro, está carregando jornal junto com você hoje, cumprindo trabalho comunitário; você não gosta muito dele porque ele vive provocando o seu filho Cris (só fale dele se perguntarem).' : '') + (j.noite ? ' Agora é de noite no bairro e as lojas da rua estão com as luzes acesas.' : '');
+  return `(PANO DE FUNDO, só pra você não se contradizer: neste momento você ${fazendo}.${caiu}${caes}${extra} NÃO fale do trabalho nem diga o que está fazendo, a não ser que perguntem o que você está fazendo ou o comentário seja sobre isso; aí responda com essa situação real e NUNCA invente outra atividade (procurando moedinha, no bingo, em casa, na feira...). Em todas as outras respostas, seja o Tio Julius de sempre: mesquinho, econômico, miserável, pão-duro, com as piadas de quem economiza em tudo. Frases como "tô aqui carregando jornal" ou "tô aqui cortando peixe" estão PROIBIDAS se ninguém perguntou.${caiu ? ' Você acabou de cair: pode reclamar da queda.' : ''} Nunca fale de presente nem peça ajuda.)`;
 }
 // ---- linha de segurança: o tio nunca fala o que o TikTok pune (o comentário continua aparecendo; só a RESPOSTA é protegida) ----
 const normSeg = (t) => ' ' + String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[0@]/g, 'o').replace(/[1!]/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/(.)\1{2,}/g, '$1').replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ') + ' ';
@@ -281,6 +284,127 @@ async function respostaIA0(nome, texto, tipo, it = {}) {
   if (tipo === 'presente' && it.historia?.texto) return it.abertura + ' ' + it.historia.texto.replace(/^[^.!?]*(obrigad|valeu)[^.!?]*[.!?]\s*/i, '');
   return frasePronta(nome, texto, tipo);
 }
+
+// =====================================================================
+// MALVO: o rapaz valentão do bairro que carrega jornal junto com o tio (modo jogo).
+// Responde quando o comentário é pra ele (cita "Malvo") e, de vez em quando, provoca o tio
+// (as provocações e as respostas do tio são frases prontas: não gastam IA, e a voz fica guardada).
+// =====================================================================
+const RE_MALVO = /\bmal[\s-]?v[oó]\b|\bmalv(?:o|ão|ao|inho|ito|zinho|ão)\b/i;
+const PERSONA_MALVO = PERSONA.split('\n')[0].replace('do seu dia (trabalho, economia, jornal, bairro)', 'do seu dia (preguiça, sua avó, o bairro, o seu estilo)') + `
+Você é o MALVO, um rapaz do bairro, nos anos 80, que está carregando pacotes de jornal junto com o Tio Julius porque está cumprindo um trabalho comunitário obrigatório (e odeia isso).
+JEITO: malandro, cara de pau, debochado e provocador. Se acha mais esperto que todo mundo e NUNCA admite que errou. É muito burro (criado na rua): tem inteligência de rua, mas uma ingenuidade quase infantil, e às vezes fala besteira com toda a confiança. Banca o valentão e adora "ameaçar" as pessoas, mas as ameaças são BOBAS, engraçadas e sempre saem erradas ou ridículas (ex.: "fala isso de novo que eu conto pra minha avó, hein!", "vou pegar o seu lugar na fila do pão!", "vou te encarar até você piscar primeiro!", "fala de novo que eu... que eu vou embora bravo!"). Quando contrariado, faz birra de criança.
+REGRAS DO VALENTÃO: as ameaças NUNCA são de machucar de verdade: nada de bater, brigar, socar, arma, crime, sangue ou morte. Nunca fale de cadeia, polícia, preso, crime, nem do motivo do trabalho comunitário: se perguntarem, diga que "foi um mal-entendido" e mude de assunto.
+FALA: bem informal, com gíria, respostas rápidas, como quem conversa na calçada; nunca como robô. Nunca diga que é IA nem personagem de série.
+O TIO JULIUS: você chama ele de "coroa", "careca" ou "fortão". Vocês não se bicam: você acha ele muquirana e ele acha você um preguiçoso.
+O CRIS (filho do Tio Julius): você fala dele com marra. Ele te deve uma corrente de ouro, uma vez inventou de te ajudar a terminar o colegial (foi um desastre) e uma vez ajudou a te pegarem no flagra. Só cite isso de vez em quando, quando combinar com o comentário.
+RESPOSTA: no máximo 2 frases curtas (até 20 palavras no total), começando pelo nome da pessoa, com uma tirada original. Nunca fale de presente nem peça nada ao chat.`;
+const DESVIOS_MALVO = [
+  'esse papo aí eu não comento, que eu sou um cara sério... às vezes!',
+  'muda de assunto aí, que eu tô ocupado sendo o mais esperto da rua!',
+  'ih, pula essa! Pergunta outra coisa, que essa eu conto pra minha avó!',
+  'esse assunto não é comigo não, o meu negócio é ficar de boa encostado aqui!',
+];
+const MALVO_PRONTAS = [
+  (n) => `${n}, fala isso de novo que eu conto pra minha avó, hein!`,
+  (n) => `${n}, tá falando comigo? Então fala direito, que eu sou importante!`,
+  (n) => `Ô ${n}, eu sou o mais esperto dessa rua, pergunta pro careca!`,
+  (n) => `${n}, cuidado comigo que eu pego o seu lugar na fila do pão!`,
+  (n) => `${n}, não vem não que hoje eu acordei de mau humor... e com sono!`,
+];
+const seguraMalvo = (t, nome) => (t && arriscado(t)) ? `${limpaNome(nome)}, ${sorteia(DESVIOS_MALVO)}` : t;
+const malvoAtivo = () => jogoAtivo() && !!(sessao.jogo && sessao.jogo.malvo);
+async function respostaMalvo(nome, texto) {
+  const n = limpaNome(nome);
+  let pedido = `Comentário de ${n}, falando com VOCÊ (o Malvo): "${String(texto).slice(0, 200)}"`;
+  if (arriscado(texto)) pedido += `\n(ATENÇÃO: esse comentário toca em assunto proibido pelas regras do TikTok. NÃO repita nenhuma palavra dele e NÃO cite o assunto: desconverse com uma bravata boba, chamando ${n} pelo nome.)`;
+  if (RE_FE.test(texto || '')) pedido += `\n(Fala de Deus/fé: responda com respeito, sem piada nem ironia.)`;
+  if (RE_CUIDADO.test(texto || '')) return `${n}, ó, papo sério agora: conversa com alguém de confiança e liga pro CVV, no 188. É de graça, a qualquer hora. Se cuida, viu?`;
+  let r = '';
+  try { r = (await iaTexto(pedido, 90, PERSONA_MALVO)) || ''; } catch { r = ''; }
+  r = r.replace(/^["“]|["”]$/g, '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
+  if (!r) r = daPilha('malvoPronta', MALVO_PRONTAS)(n);
+  r = seguraMalvo(nomeCerto(r, nome), nome);
+  return semPresente(r).slice(0, 220);
+}
+// voz do Malvo: Fish (ID dele) ou, sem ID, a da Microsoft mais aguda e rápida (pra não ficar igual à do tio)
+async function vozMalvo(texto, guardar = false) {
+  const chave = 'malvo|' + (MALVO_VOICE_ID || 'edge') + '|' + texto;
+  if (guardar && cacheVoz.has(chave)) return cacheVoz.get(chave);
+  let b = MALVO_VOICE_ID ? await vozFish(texto, MALVO_VOICE_ID, true) : null;
+  if (!b) b = await vozEdge(texto, { rate: '+14%', pitch: '+16Hz' });
+  if (b && guardar) cacheVoz.set(chave, b);
+  return b;
+}
+async function vozTioGuardada(texto) {
+  const chave = sessao.voz + '|' + texto; if (cacheVoz.has(chave)) return cacheVoz.get(chave);
+  let b = await vozFish(texto, sessao.voz); if (!b) b = await vozEdge(texto); if (b) cacheVoz.set(chave, b); return b;
+}
+function urlAudio(buf) { if (!buf) return null; const id = randomUUID(); audios.set(id, { buf, t: Date.now() }); return '/audio/' + id; }
+// o tio às vezes retruca o que o Malvo respondeu pro chat (frases prontas: grátis)
+const TIO_RETRUCA = [
+  'Malvo, menos conversa e mais jornal, que o caminhão não enche sozinho!',
+  'Não liga pra ele não, gente. O Malvo acha que dois mais dois é vinte e dois!',
+  'Esse Malvo fala demais e carrega de menos!',
+  'Ô Malvo, conversa fiada não paga nem o pão de ontem!',
+  'Lá vem o Malvo se achando de novo. Vai trabalhar, rapaz!',
+  'Malvo, se papo carregasse jornal, você já era o funcionário do mês!',
+];
+async function falaDoMalvo(it, destino = null) {
+  const resposta = await respostaMalvo(it.nome, it.texto);
+  const audio = urlAudio(await vozMalvo(resposta));
+  sessao.pendentes++; sessao.ultimaFala = Date.now(); sessao.respondidos.set(it.nome, Date.now());
+  console.log('Fala enviada: [Malvo]', it.nome, '|', resposta.slice(0, 60), '| voz:', MALVO_VOICE_ID ? 'fish' : 'microsoft');
+  const fala = { arroba: it.arroba || '', valor: 0, qtd: 1, acao: null, vip: !!it.vip, danca: false, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.textoTela || it.texto, presenteImg: null, resposta, audio, tipo: 'comentario', evento: null, quem: 'malvo' };
+  if (destino) destino.emit('fala', fala); else io.emit('fala', fala);
+  if (Math.random() < .3) { // o tio não deixa barato
+    const t = daPilha('tioRetruca', TIO_RETRUCA); const a = urlAudio(await vozTioGuardada(t));
+    sessao.pendentes++;
+    const f2 = { id: randomUUID(), tipo: 'monologo', nome: '', foto: '', pergunta: '', resposta: t, audio: a, acao: null, vip: false, danca: false, quem: 'tio' };
+    if (destino) destino.emit('fala', f2); else io.emit('fala', f2);
+  }
+}
+// provocações: o Malvo cutuca o tio e o tio responde (pares prontos, cada um só repete depois de usar todos)
+const PROVOCA_MALVO = [
+  ['Ô careca, carrega mais rápido aí, que eu tô cansado só de te olhar!', 'Cansado? Você carregou dois pacotes e já quer se aposentar, Malvo!'],
+  ['Coroa, quando acabar aqui você me paga um lanche?', 'Lanche? Eu trouxe pão de ontem e ainda vou dividir com o pombo, Malvo!'],
+  ['Fala pro Cris que eu não esqueci da minha corrente de ouro, hein!', 'Deixa o meu filho em paz, Malvo! E corrente de ouro? Nem eu tenho uma!'],
+  ['Ô fortão, se eu quisesse, eu carregava tudo isso com um dedo só!', 'Então usa esse dedo, Malvo, porque até agora só te vi encostado na parede!'],
+  ['Ninguém mexe comigo nesse bairro, nem os pombos!', 'Os pombos sujaram seu boné ontem e você saiu correndo, Malvo. Eu vi!'],
+  ['Esse trabalho é muito pesado pra um cara importante que nem eu!', 'Importante? Você é importante igual cupom vencido, Malvo!'],
+  ['Coroa, me empresta um dinheiro aí, que amanhã eu devolvo!', 'Amanhã? Malvo, até o seu amanhã chega atrasado!'],
+  ['Vou contar pra minha avó que você tá me fazendo trabalhar!', 'Pode contar! Foi ela mesma que me pediu pra te botar pra suar, Malvo!'],
+  ['Careca, sua cabeça tá brilhando tanto que tá me cegando!', 'É o brilho da economia, Malvo: não gasto nem com xampu!'],
+  ['O Cris inventou de me ajudar a terminar o colegial, tá vendo no que deu?', 'Deu que até hoje você acha que quatro mais quatro é quarenta e quatro, Malvo!'],
+  ['Fortão, se eu fosse o chefe aqui, você já tava na rua!', 'Se você fosse o chefe, Malvo, o caminhão ia sair vazio e com você dormindo dentro!'],
+  ['Ô coroa, eu sou mais esperto que todo mundo aqui, tá ligado?', 'Tão esperto que veio trabalhar de graça, Malvo! Isso nem eu faço!'],
+  ['Fica esperto, coroa, que eu sou o cara mais temido da rua!', 'Temido só pela moça da padaria, Malvo, que você vive pedindo fiado!'],
+  ['Ô coroa, esse pacote tá pesado ou eu que sou fraco? Nem responde!', 'Respondo sim: é você mesmo, Malvo!'],
+  ['Eu não tô parado não, tô pensando! Gente inteligente faz isso!', 'Então pensa carregando, Malvo, que pensar andando também é de graça!'],
+  ['Ô careca, me vê um café aí!', 'Café? Eu passo o mesmo pó três vezes, Malvo. O seu vai ser só a água!'],
+  ['Quando eu encontrar o Cris, a gente vai ter uma conversinha, hein!', 'Vai conversar com ele no recreio, Malvo, que você ainda não terminou a escola!'],
+  ['Quem foi que botou esse caminhão tão longe? Foi de propósito!', 'Foi o motorista, Malvo. Quer reclamar? Vai andando até lá, que é exercício grátis!'],
+  ['Esse uniforme azul seu é de que time, coroa?', 'Do time de quem trabalha, Malvo! Você nunca jogou nele!'],
+  ['Eu carreguei mais que você hoje, coroa, pode conferir!', 'Conferi, Malvo: você carregou foi a sua preguiça, e ela é pesada!'],
+];
+async function provocacaoMalvo(destino = null) {
+  const [m, t] = daPilha('provocaMalvo', PROVOCA_MALVO);
+  const [bm, bt] = await Promise.all([vozMalvo(m, true), vozTioGuardada(t)]);
+  sessao.pendentes += 2; sessao.ultimaFala = Date.now();
+  console.log('Fala enviada: [Malvo provoca]', m.slice(0, 60));
+  const f1 = { id: randomUUID(), tipo: 'monologo', nome: '', foto: '', pergunta: '', resposta: m, audio: urlAudio(bm), acao: null, vip: false, danca: false, quem: 'malvo' };
+  const f2 = { id: randomUUID(), tipo: 'monologo', nome: '', foto: '', pergunta: '', resposta: t, audio: urlAudio(bt), acao: null, vip: false, danca: false, quem: 'tio' };
+  for (const f of [f1, f2]) { if (destino) destino.emit('fala', f); else io.emit('fala', f); }
+}
+const MALVO_PROVOCA_SEG = Number(process.env.MALVO_PROVOCA_SEG || 180); // de quanto em quanto tempo (em média) ele provoca o tio (0 desliga)
+setInterval(() => {
+  if (!MALVO_PROVOCA_SEG || !malvoAtivo() || !live || conectandoUser) return;
+  if (sessao.ocupado || sessao.pendentes || sessao.fila.some(i => i.tipo !== 'comentario') || sessao.fila.length > 3) return; // nunca na frente de agradecimento, nem com o chat cheio
+  if (!sessao.proxMalvo) { sessao.proxMalvo = Date.now() + MALVO_PROVOCA_SEG * 500; return; }
+  if (Date.now() < sessao.proxMalvo) return;
+  sessao.proxMalvo = Date.now() + MALVO_PROVOCA_SEG * (.7 + Math.random() * .6) * 1000;
+  provocacaoMalvo().catch(e => console.log('Erro na provocação do Malvo:', e.message));
+}, 10000);
 
 // respostas sem IA (grátis)
 const sorteia = (a) => a[Math.floor(Math.random() * a.length)];
@@ -874,11 +998,11 @@ function frasePronta(nome, texto, tipo) {
 
 // ---------------- voz
 let edge = null;
-async function vozEdge(texto) {
+async function vozEdge(texto, tom = null) {
   try {
     if (!edge) { edge = new MsEdgeTTS(); await edge.setMetadata(EDGE_VOICE, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3); }
     const safe = texto.replace(/[<>&]/g, ' ');
-    const { audioStream } = edge.toStream(safe, { rate: '+4%', pitch: '-6Hz' });
+    const { audioStream } = edge.toStream(safe, tom || { rate: '+4%', pitch: '-6Hz' });
     const chunks = [];
     await new Promise((res, rej) => { audioStream.on('data', c => chunks.push(c)); audioStream.on('close', res); audioStream.on('end', res); audioStream.on('error', rej); setTimeout(() => rej(new Error('timeout')), 30000); });
     const buf = Buffer.concat(chunks); if (buf.length < 500) throw new Error('áudio vazio');
@@ -897,9 +1021,9 @@ function textoPraVoz(t) { // tira o que costuma fazer a voz engasgar: emoji, kkk
 function comEmocao(texto) {
   return sorteia(EMOCOES) + ' ' + textoPraVoz(texto);
 }
-async function vozFish(texto, voz) {
+async function vozFish(texto, voz, semEmocao = false) {
   if (!FISH_API_KEY || !voz) return null;
-  texto = comEmocao(texto);
+  texto = semEmocao ? textoPraVoz(texto) : comEmocao(texto);
   try {
     const r = await fetch('https://api.fish.audio/v1/tts', {
       method: 'POST', signal: AbortSignal.timeout(40000),
@@ -933,7 +1057,7 @@ async function listaModelosGoogle() {
   } catch (e) { console.log('Não consegui listar os modelos do Google:', e.message); modelosGoogle = [...new Set([process.env.GEMINI_MODEL, 'gemini-flash-lite-latest', 'gemini-flash-latest'].filter(Boolean))]; setTimeout(() => { modelosGoogle = null; }, 300e3); }
   return modelosGoogle;
 }
-async function geminiTexto(pedido, max = 200) {
+async function geminiTexto(pedido, max = 200, persona = PERSONA) {
   const lista = await listaModelosGoogle();
   for (const model of lista) {
     const gemma = /^gemma/.test(model);
@@ -945,8 +1069,8 @@ async function geminiTexto(pedido, max = 200) {
         try {
           const cfg = { maxOutputTokens: semPensar || gemma ? max * 2 : max * 2 + 1200, temperature: .95 }; if (semPensar) cfg.thinkingConfig = { thinkingBudget: 0 };
           const body = gemma
-            ? { contents: [{ role: 'user', parts: [{ text: `INSTRUÇÕES DO PERSONAGEM (siga sempre):\n${PERSONA}\n\n---\n${pedido}` }] }], generationConfig: cfg } // Gemma não aceita instrução de sistema separada
-            : { systemInstruction: { parts: [{ text: PERSONA }] }, contents: [{ role: 'user', parts: [{ text: pedido }] }], generationConfig: cfg };
+            ? { contents: [{ role: 'user', parts: [{ text: `INSTRUÇÕES DO PERSONAGEM (siga sempre):\n${persona}\n\n---\n${pedido}` }] }], generationConfig: cfg } // Gemma não aceita instrução de sistema separada
+            : { systemInstruction: { parts: [{ text: persona }] }, contents: [{ role: 'user', parts: [{ text: pedido }] }], generationConfig: cfg };
           const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${chave}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(6000) });
           if (r.status === 400 && semPensar) continue;
           if (r.status === 503 || r.status === 500) { descansoModelo.set(id, Date.now() + 90e3); erroModelo.set(id, r.status + ' ocupado'); pulaModelo = true; break; } // ocupado: vale para todas as chaves
@@ -965,12 +1089,12 @@ async function geminiTexto(pedido, max = 200) {
   return '';
 }
 // pergunta simples pra IA (sem os extras dos comentários)
-async function iaTexto(pedido, max = 200) {
-  if (!OPENAI_API_KEY && process.env.IA_FALSA) return [...pedido.matchAll(/\d+\) ([^:]+):/g)].map(m => m[1] + ', resposta rápida de teste aqui.').join(' || '); // só pra testar no computador do Claude
-  if (!chaveOpenAI()) return GEMINI_API_KEY ? geminiTexto(pedido, max) : '';
+async function iaTexto(pedido, max = 200, persona = PERSONA) {
+  if (!OPENAI_API_KEY && process.env.IA_FALSA) return persona !== PERSONA ? 'Ana, fala isso de novo que eu conto pra minha avó, hein!' : [...pedido.matchAll(/\d+\) ([^:]+):/g)].map(m => m[1] + ', resposta rápida de teste aqui.').join(' || '); // só pra testar no computador do Claude
+  if (!chaveOpenAI()) return GEMINI_API_KEY ? geminiTexto(pedido, max, persona) : '';
   for (const model of [...new Set([OPENAI_MODEL, 'gpt-4o-mini'])]) {
     try {
-      const body = { model, messages: [{ role: 'system', content: PERSONA }, { role: 'user', content: pedido }] };
+      const body = { model, messages: [{ role: 'system', content: persona }, { role: 'user', content: pedido }] };
       if (/^gpt-5/.test(model)) body.max_completion_tokens = max * 2; else { body.max_tokens = max; body.temperature = .9; }
       const r = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { Authorization: `Bearer ${chaveOpenAI() || OPENAI_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(12000) });
       if (r.status === 404 || r.status === 400) continue;
@@ -979,7 +1103,7 @@ async function iaTexto(pedido, max = 200) {
       const j = await r.json(); const t = j.choices?.[0]?.message?.content?.trim(); if (t) return t;
     } catch (e) { console.log('Erro OpenAI (rajada):', e.message); break; }
   }
-  if (GEMINI_API_KEY) return geminiTexto(pedido, max);
+  if (GEMINI_API_KEY) return geminiTexto(pedido, max, persona);
   return '';
 }
 
@@ -1450,10 +1574,10 @@ const RAJADA_LIMITE = 10, RAJADA_QTD = 3;
 async function processaRajada() {
   // pega os comentários mais antigos, um por pessoa (se a pessoa tem 2 esperando, responde as duas juntas e mostra as duas)
   const pessoas = [];
-  for (const i of sessao.fila) if (i.tipo === 'comentario' && !pessoas.includes(i.nome)) { pessoas.push(i.nome); if (pessoas.length >= RAJADA_QTD) break; }
+  for (const i of sessao.fila) if (i.tipo === 'comentario' && !i.praMalvo && !pessoas.includes(i.nome)) { pessoas.push(i.nome); if (pessoas.length >= RAJADA_QTD) break; }
   const lote = pessoas.map(nome => {
-    const dela = sessao.fila.filter(i => i.tipo === 'comentario' && i.nome === nome);
-    sessao.fila = sessao.fila.filter(i => !(i.tipo === 'comentario' && i.nome === nome));
+    const dela = sessao.fila.filter(i => i.tipo === 'comentario' && !i.praMalvo && i.nome === nome);
+    sessao.fila = sessao.fila.filter(i => !(i.tipo === 'comentario' && !i.praMalvo && i.nome === nome));
     // a pessoa mandou 2+ mensagens: o tio responde as duas juntas E o balão mostra as duas (uma embaixo da outra),
     // pra quem mandou entender o que ele está respondendo (antes a tela mostrava só a última)
     const ult = dela[dela.length - 1], dois = dela.slice(-2);
@@ -1506,6 +1630,10 @@ async function processa() {
   }
   sessao.ocupado = true;
   const it = proximoDaFila();
+  if (it && it.tipo === 'comentario' && it.praMalvo && !it.pedidoSalve && malvoAtivo()) { // comentário pro Malvo: ele mesmo responde, com a voz dele
+    try { await falaDoMalvo(it); } catch (e) { console.log('Erro na fala do Malvo:', e.message); }
+    sessao.ocupado = false; processa(); return;
+  }
   try {
     const livre = (seg) => Date.now() - sessao.ultimaAcao > seg * 1000;
     if (it.danca) it.acao = 'danca';
@@ -1636,6 +1764,7 @@ const INTERVALO_DANCA = 60e3;
 // prioridade: cada presente dá direito a UM comentário passar na frente da fila
 function itemComentario(nome, fotoUrl, texto) {
   const it = { tipo: 'comentario', nome, foto: fotoUrl, texto };
+  if (RE_MALVO.test(texto)) it.praMalvo = true; // falou com o Malvo: quem responde é ele (no modo jogo)
   { const tt = tarja(texto); if (tt !== texto) { it.textoTela = tt; console.log('  (palavra ofensiva escondida com ••• na tela)'); } }
   if (RE_SALVE.test(texto)) { it.pedidoSalve = true; it.textoTela = 'pediu um salve pra alguém 👋'; console.log('  (pedido de salve/oi pra outra pessoa: recusa pronta)'); }
   const fichas = sessao.prioridade.get(nome) || 0;
@@ -1843,7 +1972,7 @@ io.on('connection', (s) => {
   });
   s.on('log', (t) => console.log('Tela do jogo:', String(t).slice(0, 200)));
   // ---------- modo jogo
-  s.on('jogoEstado', (d) => { if (!d) return; const ant = sessao.jogo || {}; sessao.jogo = { caiu: ant.caiu, caes: Math.max(0, Number(d.caes) || 0), ajudantes: Math.max(0, Number(d.ajudantes) || 0), fase: d.fase === 'moto' ? 'moto' : 'jornal', nivel: Number(d.nivel) || 1, feitos: Number(d.feitos) || 0, meta: Number(d.meta) || 20, entregas: Number(d.entregas) || 0, metaE: Number(d.metaE) || 15, carregando: !!d.carregando, piloto: !!d.piloto, t: Date.now() }; io.emit('jogoPlacar', sessao.jogo); });
+  s.on('jogoEstado', (d) => { if (!d) return; const ant = sessao.jogo || {}; sessao.jogo = { noite: !!d.noite, malvo: !!d.malvo, caiu: ant.caiu, caes: Math.max(0, Number(d.caes) || 0), ajudantes: Math.max(0, Number(d.ajudantes) || 0), fase: d.fase === 'moto' ? 'moto' : 'jornal', nivel: Number(d.nivel) || 1, feitos: Number(d.feitos) || 0, meta: Number(d.meta) || 20, entregas: Number(d.entregas) || 0, metaE: Number(d.metaE) || 15, carregando: !!d.carregando, piloto: !!d.piloto, t: Date.now() }; io.emit('jogoPlacar', sessao.jogo); });
   s.on('jogoPiloto', (d) => io.emit('jogoPlacar', { ...(sessao.jogo || {}), piloto: !!(d && d.on), pilotoAte: (d && d.ate) || 0 }));
   s.on('jogoFesta', async (d) => { // caminhão cheio: o tio comemora e agradece quem mais ajudou (só a tela do jogo)
     try {
@@ -1890,6 +2019,14 @@ io.on('connection', (s) => {
         agradeceNaHora({ evJogo: d.tipo, depoisDoTurbo: true, tipo: 'presente', nome: 'teste', arroba: 'teste', foto: '', gift: p.gift, giftImg: IMG_CENA_JOGO[d.tipo], moedas: p.moedas, qtd: 1, valor: p.moedas, cenaId }, s);
       }
     }
+  });
+  s.on('testeMalvo', async (tipo) => { // botões do modo teste: alguém pergunta pro Malvo / o Malvo provoca o tio (só nesta tela)
+    if (!s.data.teste || Date.now() - (s.data.testeMalvo || 0) < 4000) return; s.data.testeMalvo = Date.now();
+    try {
+      if (tipo === 'provoca') await provocacaoMalvo(s);
+      else { const P = ['Malvo, você tem medo do Tio Julius?', 'Malvo, cadê o Cris?', 'Malvo, você é forte mesmo?', 'malvo me empresta 10 reais', 'Malvo, por que você tá trabalhando aí?', 'Malvo, você terminou a escola?'];
+        const it = itemComentario('Ana', '', P[Math.floor(Math.random() * P.length)]); await falaDoMalvo(it, s); }
+    } catch (e) { console.log('Teste do Malvo falhou:', e.message); }
   });
   s.on('testeRosasJuntas', () => { // botão do modo teste: 3 pessoas mandam ajudante juntas (só nesta tela)
     if (!s.data.teste || Date.now() - (s.data.testeRosas || 0) < 8000) return; s.data.testeRosas = Date.now();
