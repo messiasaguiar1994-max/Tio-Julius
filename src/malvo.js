@@ -27,7 +27,7 @@ export function criaMalvo(A) {
   //      restam, PACOTE, somJogar, ikBraco, emCena:()=>bool, colide:(p,mx,mz)=>void, chaoY:(x)=>y, relata }
   const { scene, J, RUA, PILHA, ENTREGA } = A;
   const M = {
-    pronto: false, pos: new THREE.Vector3(RUA + 2.6, .16, (A.TRASEIRA ? A.TRASEIRA.z : PILHA.z) - 3.5), yaw: 0, estado: 'segue', t: 0, dur: 4, lado: -1, // lado -1: do lado da rua (o tio fica mais perto da câmera, que vem pela calçada)
+    pronto: false, pos: new THREE.Vector3(RUA + 2.6, .16, (A.TRASEIRA ? A.TRASEIRA.z : PILHA.z) - 3.5), yaw: 0, estado: 'segue', t: 0, dur: 4, lado: 1, // lado +1: do lado da calçada (o tio fica mais perto da câmera, que vem pelo lado da rua)
     acts: {}, atual: '', obj: null, n: 0, braco: 0, falando: false, falaClip: '', vel: 1.4, voos: [], viagens: 0,
   };
   // onde ele pega (do lado da pilha que dá pra câmera, longe de onde o tio pega) e onde joga (ao lado do tio)
@@ -142,7 +142,8 @@ export function criaMalvo(A) {
     const t = A.tio && A.tio();
     if (d < .12) { if (t && t.__andando) vira(t.yaw, dt, 6); else praCamera(dt); return true; } // parado do lado do tio: olha pra onde ele olha (ou pra câmera)
     const v = Math.min(vmax, Math.max(.9, d * 2.6)), p = Math.min(d, v * dt), mx = dx / d * p, mz = dz / d * p;
-    M.pos.x += mx; M.pos.z += mz; if (A.colide) A.colide(M.pos, mx, mz);
+    const x0 = M.pos.x, z0 = M.pos.z; M.pos.x += mx; M.pos.z += mz; if (A.colide) A.colide(M.pos, mx, mz);
+    M.preso = d > .8 && Math.hypot(M.pos.x - x0, M.pos.z - z0) < p * .3 ? (M.preso || 0) + dt : 0;
     if (d > .35) vira(Math.atan2(dx, dz), dt, 7); else if (t) vira(t.yaw, dt, 6); // anda virado pra onde vai (igual o tio)
     const fx = Math.sin(M.yaw), fz = Math.cos(M.yaw), ps = passoDe((dx * fx + dz * fz) / d, (-dx * fz + dz * fx) / d, !!M.obj);
     toca(M.acts[ps.nome] ? ps.nome : ANDAR, .22, Math.min(2.2, v / ps.v));
@@ -155,6 +156,7 @@ export function criaMalvo(A) {
     // do lado do tio, olhando pra onde ele olha (a direita dele é (-cos, sin))
     // fica sempre do mesmo lado da rua (M.lado = +1: do lado da calçada), mesmo quando os dois viram pra voltar
     let rx = -Math.cos(t.yaw), rz = Math.sin(t.yaw); if (rx < 0) { rx = -rx; rz = -rz; } // (rx, rz) aponta pro lado da calçada
+    if (M.preso > 1.2) { M.lado = -M.lado; M.preso = 0; } // empacou (poste, hidrante...): troca de lado
     for (const s of [M.lado, -M.lado]) { const x = t.pos.x + s * 1.35 * rx, z = t.pos.z + s * 1.35 * rz; if (livre(x, z)) { M.lado = s; return _alvo.set(x, 0, z); } }
     return _alvo.set(t.pos.x + M.lado * 1.35 * rx, 0, t.pos.z + M.lado * 1.35 * rz);
   }

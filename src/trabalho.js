@@ -26,27 +26,28 @@ export function criaTrabalho(C) {
   // a banca com os pacotes fica perto da câmera: o tio pega de frente pra gente e leva pro fundo
   const AX0 = RUA - 9.0, AX1 = RUA + 8.5;       // a rua inteira: calçada da banca, o asfalto e a calçada do outro lado
   // BASQUETE: o cesto transparente gigante fica LÁ NO FUNDO, bem no meio (sempre aparece atrás do tio e do Malvo).
-  // O caminhão cheio de bolas fica perto da câmera, na rua. Eles pegam a bola no baú, andam até a linha de
-  // arremesso (mais ou menos o percurso de antes) e arremessam. Andam sempre de frente pra câmera.
-  // o caminhão fica na rua, de traseira virada pro cesto: o caminho deles (do baú até a linha) fica livre, sem o caminhão no meio
-  const CAMINHAO = new THREE.Vector3(RUA + .3, 0, nodePos(2) - 17);    // centro do caminhão (frente pra câmera)
-  const TRASEIRA = new THREE.Vector3(CAMINHAO.x, 0, CAMINHAO.z - 3.0); // traseira aberta do baú, virada pro cesto (cheio de bolas)
+  // Perto da câmera fica um BALDE pequeno cheio de bolas. Eles pegam a bola no balde, correm o quarteirão quase
+  // inteiro até a linha de arremesso e arremessam. Correm virados pra onde vão; a câmera fica sempre na frente.
+  const BALDE = new THREE.Vector3(RUA + 5.3, .16, nodePos(2) - 12.5);   // o balde com as bolas (ponto de partida)
+  const TRASEIRA = BALDE;                                                // (nome antigo) de onde saem as bolas
+  const CAMINHAO = new THREE.Vector3(RUA + 1.0, 0, nodePos(2) - 140);   // o caminhão saiu de cena (fica escondido, bem longe)
+  const SEM_CAMINHAO = true;
   const CESTO_R = 1.6, CESTO_H = 2.7;
-  const CESTO = new THREE.Vector3(RUA + 4.7, .1, TRASEIRA.z - 20);    // o cesto transparente gigante, no fim do percurso
-  const BOCA = CESTO;                                                   // pra onde as bolas vão
-  const LINHA_Z = CESTO.z + 8.5;                                        // a linha de arremesso, na frente do cesto
-  const ENTREGA = new THREE.Vector3(RUA + 4.8, .05, LINHA_Z);           // de onde o tio arremessa
-  const PILHA = new THREE.Vector3(TRASEIRA.x, 1.0, TRASEIRA.z + .55);  // as bolas lá dentro do baú
-  const PEGA = new THREE.Vector3(TRASEIRA.x + .5, .02, TRASEIRA.z - .95); // onde o tio fica pra pegar a bola no baú
-  const POSTE = new THREE.Vector3(RUA + 8.4, 0, TRASEIRA.z - 5);        // o poste verde da ventania (fora do caminho deles)
-  const AZ0 = CESTO.z - 5, AZ1 = CAMINHAO.z + 8;                        // o quarteirão todo
+  const CESTO = new THREE.Vector3(RUA + 4.7, .1, nodePos(2) - 42.3);    // o cesto transparente gigante, no fim do percurso
+  const BOCA = CESTO;                                                     // pra onde as bolas vão
+  const LINHA_Z = CESTO.z + 7.5;                                          // a linha de arremesso, na frente do cesto
+  const ENTREGA = new THREE.Vector3(RUA + 5.0, .05, LINHA_Z);             // de onde o tio arremessa
+  const PILHA = new THREE.Vector3(BALDE.x, BALDE.y + .7, BALDE.z);       // as bolas lá em cima do balde
+  const PEGA = new THREE.Vector3(BALDE.x, .16, BALDE.z - .85);           // onde o tio fica pra pegar a bola (do lado do caminho)
+  const POSTE = new THREE.Vector3(RUA + 8.6, 0, BALDE.z - 9);            // o poste verde da ventania (fora do caminho deles)
+  const AZ0 = CESTO.z - 3.5, AZ1 = BALDE.z + 6;                           // o quarteirão todo
   // o caminhão é sólido: o tio não atravessa ele
   const CX0 = CAMINHAO.x - 1.55, CX1 = CAMINHAO.x + 1.55, CZ0 = TRASEIRA.z - .35, CZ1 = CAMINHAO.z + 4.3;
   // objetos sólidos da calçada: o tio esbarra e contorna (não atravessa)
   let SOLIDOS = null;
   function solidos() {
     if (SOLIDOS) return SOLIDOS;
-    SOLIDOS = [{ x: POSTE.x, z: POSTE.z, r: .5 }, { x: CESTO.x, z: CESTO.z, r: CESTO_R + .3 }]; // o poste verde da ventania e o cesto
+    SOLIDOS = [{ x: POSTE.x, z: POSTE.z, r: .5 }, { x: CESTO.x, z: CESTO.z, r: CESTO_R + .3 }, { x: BALDE.x, z: BALDE.z, r: .62 }]; // o poste da ventania, o cesto e o balde
     if (nodePos) for (let j = 0; j <= 4; j++) { const Z = nodePos(j);
       SOLIDOS.push({ x: RUA + 4.3, z: Z + 11.2, r: .5 }, { x: RUA - 4.3, z: Z - 11.2, r: .5 }, // postes de luz
         { x: RUA + 4.3, z: Z + 4.3, r: .45 }, { x: RUA - 4.3, z: Z - 4.3, r: .45 }, // semáforos
@@ -164,10 +165,23 @@ export function criaTrabalho(C) {
   const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _qq = new THREE.Quaternion(), _e = new THREE.Euler();
   function slotPilha(i) { const camada = Math.floor(i / 4), k = i % 4; return _p.set((k % 2 ? .27 : -.27), .29 + camada * .27, (k < 2 ? -.2 : .2)); }
   const restam = () => Math.max(0, J.meta - J.feitos - (J.carregando ? PACOTE : 0) - J.chao.length * PACOTE - J.voando);
+  // ---------------- o balde com as bolas (vai esvaziando)
+  const balde = new THREE.Group(); balde.position.copy(BALDE); scene.add(balde);
+  { const plast = new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: .45, metalness: .05, side: THREE.DoubleSide });
+    const corpo = new THREE.Mesh(new THREE.CylinderGeometry(.56, .44, .62, 28, 1, true), plast); corpo.position.y = .31; balde.add(corpo);
+    const fundo = new THREE.Mesh(new THREE.CircleGeometry(.44, 28), plast); fundo.rotation.x = -Math.PI / 2; fundo.position.y = .02; balde.add(fundo);
+    const borda = new THREE.Mesh(new THREE.TorusGeometry(.56, .028, 8, 32), plast); borda.rotation.x = Math.PI / 2; borda.position.y = .62; balde.add(borda);
+    const alca = new THREE.Mesh(new THREE.TorusGeometry(.5, .015, 6, 24, Math.PI), new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: .6, roughness: .4 })); alca.position.y = .62; alca.rotation.y = Math.PI / 2; balde.add(alca); }
+  const MAX_BALDE = 22;
+  const noBalde = new THREE.InstancedMesh(geoBolaLeve, matBola, MAX_BALDE); noBalde.count = 0; noBalde.frustumCulled = false; balde.add(noBalde);
+  const SLOTS_BALDE = (() => { const L = []; for (let c = 0; c < 3; c++) { const n = [9, 8, 5][c], r = [.33, .27, .14][c], y = .2 + c * .24; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + c; L.push([Math.sin(a) * r, y, Math.cos(a) * r]); } } return L; })();
   // bolas que ainda estão no baú do caminhão (vão diminuindo)
   const MAX_BAU = 72;
   function slotBau(i) { const camada = Math.floor(i / 24), r = i % 24, fila = Math.floor(r / 6), col = r % 6; return _p.set(-.82 + col * .33 + (camada % 2) * .12, .78 + RB + camada * .27, .95 - fila * .42 - (camada % 2) * .1); }
   function desenhaPilha() {
+    { const r = restam(), n = r > 0 ? Math.max(1, Math.min(MAX_BALDE, Math.ceil(r / Math.max(1, J.meta) * MAX_BALDE))) : 0; // o balde
+      for (let i = 0; i < n; i++) { const [x, y, z] = SLOTS_BALDE[i]; _e.set(i, i * 1.7, 0); _qq.setFromEuler(_e); _m.compose(_p.set(x, y, z), _qq, _s); noBalde.setMatrixAt(i, _m); }
+      noBalde.count = n; noBalde.instanceMatrix.needsUpdate = true; }
     if (!carga) return; const n = Math.min(MAX_BAU, Math.ceil(restam() / Math.max(1, J.meta) * MAX_BAU));
     for (let i = 0; i < n; i++) { _e.set((i * 1.7) % 3, (i * 2.3) % 3, 0); _qq.setFromEuler(_e); _m.compose(slotBau(i), _qq, _s); carga.setMatrixAt(i, _m); }
     carga.count = n; carga.instanceMatrix.needsUpdate = true;
@@ -263,7 +277,7 @@ export function criaTrabalho(C) {
   function ajuda() {
     aviso(J.fase === 'moto'
       ? '🐟 COMANDOS<small>ESPAÇO dá uma facada (3 facadas = peixe no balde)<br>P piloto automático<br>0 zera o placar</small>'
-      : '🏀 COMANDOS<small>W A S D anda · SHIFT corre · ESPAÇO pega a bola no caminhão / arremessa no cesto / pula<br>P piloto automático · 0 zera o placar</small>', 6000);
+      : '🏀 COMANDOS<small>W A S D anda · SHIFT corre · ESPAÇO pega a bola no balde / arremessa no cesto / pula<br>P piloto automático · 0 zera o placar</small>', 6000);
   }
   function aviso(txt, ms = 4500) { if (!banner) return; banner.innerHTML = txt; banner.classList.add('mostra'); clearTimeout(aviso.t); aviso.t = setTimeout(() => banner.classList.remove('mostra'), ms); }
 
@@ -463,7 +477,7 @@ export function criaTrabalho(C) {
     caminhao.position.set(CAMINHAO.x, 0, zIni);
     C.anima((dt) => {
       t += dt; const k = Math.min(1, t / 6), e = 1 - Math.pow(1 - k, 3);
-      if (k < .95 && (bip -= dt) <= 0) { bip = .55; somBip(); }
+      if (!SEM_CAMINHAO && k < .95 && (bip -= dt) <= 0) { bip = .55; somBip(); }
       caminhao.position.z = zIni + (CAMINHAO.z - zIni) * e; for (const r of caminhao.userData.rodas) r.rotation.x -= dt * (1 - e) * 10;
       if (k >= 1) { aviso(`🏀 DIA ${J.nivel}<small>${J.meta} pontos pra encher a cesta</small>`, 3500); return false; }
     });
@@ -669,7 +683,7 @@ export function criaTrabalho(C) {
     }
     // numa cena (garça, patrão, touro...) ou num movimento do painel: larga o pacote no chão
     if (J.carregando && tio.estado !== 'andar') soltar();
-    if (caminhao) caminhao.visible = !tio.caminhao; // a cena do patrão traz o caminhão dela
+    if (caminhao) caminhao.visible = !SEM_CAMINHAO && !tio.caminhao; // no basquete o caminhão saiu de cena (só o balde)
     // andando de costas ou de lado com a bola: as duas mãos seguram a bola na frente do peito
     if (J.carregando && J.estado === 'livre' && atual !== 'correndo_com_caixa' && atual !== 'carregando_caixa' && osT.LeftArm && osT.RightArm && C.ikBraco) {
       osT.LeftArm.getWorldPosition(_w); osT.RightArm.getWorldPosition(_wo); const f = _wf.set(Math.sin(tio.yaw), 0, Math.cos(tio.yaw));
@@ -728,7 +742,7 @@ export function criaTrabalho(C) {
   });
   addEventListener('mouseup', () => { arrastando = null; });
   addEventListener('wheel', (e) => { if (!(e.target && e.target.tagName === 'CANVAS')) return; camUser.dist = Math.max(2.6, Math.min(11, camUser.dist * (1 + Math.sign(e.deltaY) * .08))); camUser.ate = performance.now() + 10000; }, { passive: true });
-  let camAlvoAnt = null, camAng = .45, camLadoZ = 1, camT = performance.now(), cabecaYaw = 0;
+  let camAlvoAnt = null, camAng = -.27, camLadoZ = 1, camT = performance.now(), cabecaYaw = 0;
   function camera(cp, cl) {
     if (J.fase === 'moto' && moto && moto.M.ativo) return moto.camera(cp, cl);
     if (pres.camera(cp, cl)) return [cp, cl]; // câmera da cena do presente
@@ -749,7 +763,7 @@ export function criaTrabalho(C) {
     const agora = performance.now(), dt = Math.min(.1, (agora - camT) / 1000); camT = agora;
     let mx = tio.pos.x, mz = tio.pos.z;
     const mv = malvo.pronto() && J.fase === 'jornal' ? malvo.M.pos : null;
-    if (mv && Math.hypot(mv.x - tio.pos.x, mv.z - tio.pos.z) < 5) { mx = (mx + mv.x) / 2; mz = (mz + mv.z) / 2; }
+    let abre = 0; if (mv && Math.hypot(mv.x - tio.pos.x, mv.z - tio.pos.z) < 8) { abre = Math.hypot(mv.x - tio.pos.x, mv.z - tio.pos.z); mx = (mx + mv.x) / 2; mz = (mz + mv.z) / 2; }
     if (J.estado === 'jogar' || (malvo.M.estado === 'joga')) { if (!(agora < (J.camArremesso || 0))) window.__corteCam = true; J.camArremesso = agora + 1700; } // corte seco pro arremesso
     else if (J.camArremesso && agora > J.camArremesso) { J.camArremesso = 0; window.__corteCam = true; } // e corte seco de volta pra frente deles
     if (agora < (J.camArremesso || 0)) { // arremesso: por trás deles, vendo a bola cair no cesto
@@ -757,8 +771,8 @@ export function criaTrabalho(C) {
     } else {
       const fz = Math.cos(tio.yaw); if (tio.__andando && Math.abs(fz) > .4) camLadoZ = Math.sign(fz); // só troca de lado andando (pegando a bola no baú, não)
       const mouse = agora < camUser.ate; // câmera no mouse (clicar e arrastar / rodinha): fica onde você deixou por ~10 s
-      const alvo = Math.atan2(.33, .94 * camLadoZ); // na frente deles, um pouco pro lado da calçada (do outro lado fica o caminhão)
-      if (!mouse) { let d = alvo - camAng; d = Math.atan2(Math.sin(d), Math.cos(d)); camAng += d * Math.min(1, dt * 2.6); camUser.pitch += (.22 - camUser.pitch) * Math.min(1, dt * 2); camUser.dist += (7.0 - camUser.dist) * Math.min(1, dt * 2); }
+      const alvo = Math.atan2(-.26, .96 * camLadoZ); // na frente deles, um pouco pro lado da rua (o Malvo vai do lado da calçada)
+      if (!mouse) { let d = alvo - camAng; d = Math.atan2(Math.sin(d), Math.cos(d)); camAng += d * Math.min(1, dt * 2.6); camUser.pitch += (.22 - camUser.pitch) * Math.min(1, dt * 2); const dAlvo = Math.max(4.6, 3.1 + abre * 1.45); camUser.dist += (dAlvo - camUser.dist) * Math.min(1, dt * 2); } // perto (rosto nítido), mas sempre cabendo os dois
       const D = camUser.dist, hz = Math.cos(camUser.pitch) * D, ox = Math.sin(camAng) * hz, oz = Math.cos(camAng) * hz;
       cp.set(Math.max(RUA - 3.2, Math.min(RUA + 9.2, mx + ox)), Math.max(.6, tio.pos.y + 1.25 + Math.sin(camUser.pitch) * D), Math.max(CESTO.z + CESTO_R + 1.4, mz + oz));
       cl.set(mx - ox * .06, tio.pos.y + 1.15, mz - oz * .06);

@@ -25,9 +25,9 @@ export function criaAjudantes(A) {
   const rotaJornal = {
     fase: 'jornal', chao: (x) => chaoY(x),
     // o ajudante chega pelo mesmo caminho deles (vem lá do lado do cesto), pega a bola no baú, volta até a linha, arremessa e vai embora pelo caminho
-    inicio: () => new THREE.Vector3(RUA + 5.4 + Math.random() * 1.8, 0, A.LINHA_Z + 2 + Math.random() * 2.5),
-    pega: (i) => new THREE.Vector3(TRASEIRA.x + .2 + (i % 4) * .62, 0, TRASEIRA.z - .8 - (i % 2) * .45), yawPega: 0, // de frente pro baú aberto
-    origem: () => new THREE.Vector3(TRASEIRA.x - .5 + Math.random(), 1.05, TRASEIRA.z + .5),
+    inicio: () => new THREE.Vector3(RUA + 5.4 + Math.random() * 1.8, 0, A.LINHA_Z + 4 + Math.random() * 3),
+    pega: (i) => { const a = Math.PI + ((i % 5) - 2) * .5; return new THREE.Vector3(TRASEIRA.x + Math.sin(a) * .95, 0, TRASEIRA.z + Math.cos(a) * .95); }, yawPega: 0, // em volta do balde, do lado do caminho
+    origem: () => new THREE.Vector3(TRASEIRA.x + (Math.random() - .5) * .4, TRASEIRA.y + .72, TRASEIRA.z),
     objeto: () => A.novoPacote(), tira: (o) => A.tiraPacote(o),
     joga: (i) => new THREE.Vector3(ENTREGA.x - 1.6 + (i % 5) * .75, 0, A.LINHA_Z + .35 + (i % 2) * .55), yawJoga: Math.atan2(CESTO.x - ENTREGA.x, CESTO.z - ENTREGA.z), // na linha, virado pro cesto
     alvo: () => A.bocaMundo(new THREE.Vector3()).add(new THREE.Vector3((Math.random() - .5) * .7, 0, (Math.random() - .5) * .7)),
@@ -84,7 +84,7 @@ export function criaAjudantes(A) {
       h.estado = 'vaiTio'; }
     if (item.carrinho) { // já chega com o carrinho cheio, direto pro caminhão
       const c = montaCarrinho(item.pac); c.position.set(0, 0, .95); g.add(c); h.carrinho = c; h.estado = 'leva'; h.v = 2.0;
-      if (R.fase === 'jornal') h.pos.set(TRASEIRA.x + 1.2 + Math.random() * .8, 0, TRASEIRA.z - 2.2);
+      if (R.fase === 'jornal') h.pos.set(TRASEIRA.x + 1 + Math.random() * .8, 0, TRASEIRA.z - 2.2);
       h.joga = R.joga(1).add(new THREE.Vector3(0, 0, .5));
     }
     h.pos.y = R.chao(h.pos.x);

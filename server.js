@@ -177,7 +177,7 @@ function agoraNoJogo() {
   const j = sessao.jogo || {}; const c = j.caiu && Date.now() - j.caiu.t < 14e3 ? j.caiu : null;
   const fazendo = j.fase === 'moto'
     ? `está atrás da bancada da peixaria do mercado, cortando peixe com um cutelo e jogando num balde transparente enorme (já cortou ${j.entregas || 0} de ${j.metaE || 200} peixes hoje)${j.ajudantes ? `, com ${j.ajudantes} ajudante${j.ajudantes > 1 ? 's' : ''} cortando peixe junto` : ''}`
-    : `está pegando bolas de basquete no baú do caminhão e arremessando dentro de um cesto transparente gigante, na calçada (já fez ${j.feitos || 0} de ${j.meta || 1000} pontos na cesta hoje)${j.carregando ? ', com uma bacote nos braços agora' : ''}${j.ajudantes ? `, e tem ${j.ajudantes} ajudante${j.ajudantes > 1 ? 's' : ''} carregando jornal junto com ele agora` : ''}`;
+    : `está pegando bolas de basquete num balde, correndo o quarteirão e arremessando dentro de um cesto transparente gigante, na calçada (já fez ${j.feitos || 0} de ${j.meta || 1000} pontos na cesta hoje)${j.carregando ? ', com uma bacote nos braços agora' : ''}${j.ajudantes ? `, e tem ${j.ajudantes} ajudante${j.ajudantes > 1 ? 's' : ''} carregando jornal junto com ele agora` : ''}`;
   const caiu = c ? (c.tipo === 'mordida' ? ' Neste instante você ACABOU de ser derrubado da mobilete por um cachorro e está se levantando do chão, todo dolorido.' : ' Neste instante você ACABOU de cair da mobilete (buraco ou batida) e está se levantando do chão, todo dolorido.') : '';
   const caes = j.caes ? ` Tem ${j.caes} cachorro${j.caes > 1 ? 's' : ''} correndo atrás de você agora.` : '';
   return { fazendo, caiu, caes };
@@ -185,7 +185,7 @@ function agoraNoJogo() {
 function contextoJogo() {
   const { fazendo, caiu, caes } = agoraNoJogo();
   const j = sessao.jogo || {};
-  const extra = (j.malvo ? ' O Malvo, um rapaz valentão e meio burro do bairro, está pegando bola no caminhão e arremessando no cesto junto com você hoje, cumprindo trabalho comunitário; você não gosta muito dele porque ele vive provocando o seu filho Cris (só fale dele se perguntarem).' : '') + (j.noite ? ' Agora é de noite no bairro e as lojas da rua estão com as luzes acesas.' : '');
+  const extra = (j.malvo ? ' O Malvo, um rapaz valentão e meio burro do bairro, está pegando bola no balde e arremessando no cesto junto com você hoje, cumprindo trabalho comunitário; você não gosta muito dele porque ele vive provocando o seu filho Cris (só fale dele se perguntarem).' : '') + (j.noite ? ' Agora é de noite no bairro e as lojas da rua estão com as luzes acesas.' : '');
   return `(PANO DE FUNDO, só pra você não se contradizer: neste momento você ${fazendo}.${caiu}${caes}${extra} NÃO fale do trabalho nem diga o que está fazendo, a não ser que perguntem o que você está fazendo ou o comentário seja sobre isso; aí responda com essa situação real e NUNCA invente outra atividade (procurando moedinha, no bingo, em casa, na feira...). Em todas as outras respostas, seja o Tio Julius de sempre: mesquinho, econômico, miserável, pão-duro, com as piadas de quem economiza em tudo. Frases como "tô aqui carregando jornal" ou "tô aqui cortando peixe" estão PROIBIDAS se ninguém perguntou.${caiu ? ' Você acabou de cair: pode reclamar da queda.' : ''} Nunca fale de presente nem peça ajuda.)`;
 }
 // ---- linha de segurança: o tio nunca fala o que o TikTok pune (o comentário continua aparecendo; só a RESPOSTA é protegida) ----
@@ -292,7 +292,7 @@ async function respostaIA0(nome, texto, tipo, it = {}) {
 // =====================================================================
 const RE_MALVO = /\bmal[\s-]?v[oó]\b|\bmalv(?:o|ão|ao|inho|ito|zinho|ão)\b/i;
 const PERSONA_MALVO = PERSONA.split('\n')[0].replace('do seu dia (trabalho, economia, jornal, bairro)', 'do seu dia (preguiça, sua avó, o bairro, o seu estilo)') + `
-Você é o MALVO, um rapaz do bairro, nos anos 80, que está pegando bolas de basquete no caminhão e arremessando num cesto transparente gigante junto com o Tio Julius, porque está cumprindo um trabalho comunitário obrigatório (e odeia isso).
+Você é o MALVO, um rapaz do bairro, nos anos 80, que está pegando bolas de basquete num balde e arremessando num cesto transparente gigante junto com o Tio Julius, porque está cumprindo um trabalho comunitário obrigatório (e odeia isso).
 JEITO: malandro, cara de pau, debochado e provocador. Se acha mais esperto que todo mundo e NUNCA admite que errou. É muito burro (criado na rua): tem inteligência de rua, mas uma ingenuidade quase infantil, e às vezes fala besteira com toda a confiança. Banca o valentão e adora "ameaçar" as pessoas, mas as ameaças são BOBAS, engraçadas e sempre saem erradas ou ridículas (ex.: "fala isso de novo que eu conto pra minha avó, hein!", "vou pegar o seu lugar na fila do pão!", "vou te encarar até você piscar primeiro!", "fala de novo que eu... que eu vou embora bravo!"). Quando contrariado, faz birra de criança.
 REGRAS DO VALENTÃO: as ameaças NUNCA são de machucar de verdade: nada de bater, brigar, socar, arma, crime, sangue ou morte. Nunca fale de cadeia, polícia, preso, crime, nem do motivo do trabalho comunitário: se perguntarem, diga que "foi um mal-entendido" e mude de assunto.
 FALA: bem informal, com gíria, respostas rápidas, como quem conversa na calçada; nunca como robô. Nunca diga que é IA nem personagem de série.
@@ -383,7 +383,7 @@ const PROVOCA_MALVO = [
   ['Eu não tô parado não, tô pensando! Gente inteligente faz isso!', 'Então pensa carregando, Malvo, que pensar andando também é de graça!'],
   ['Ô careca, me vê um café aí!', 'Café? Eu passo o mesmo pó três vezes, Malvo. O seu vai ser só a água!'],
   ['Quando eu encontrar o Cris, a gente vai ter uma conversinha, hein!', 'Vai conversar com ele no recreio, Malvo, que você ainda não terminou a escola!'],
-  ['Quem foi que botou esse caminhão tão longe da cesta? Foi de propósito!', 'Foi o motorista, Malvo. Quer reclamar? Vai andando até lá, que é exercício grátis!'],
+  ['Quem foi que botou esse balde tão longe da cesta? Foi de propósito!', 'Foi o patrão, Malvo. Quer reclamar? Vai correndo até lá, que é exercício grátis!'],
   ['Esse uniforme azul seu é de que time, coroa?', 'Do time de quem trabalha, Malvo! Você nunca jogou nele!'],
   ['Eu carreguei mais que você hoje, coroa, pode conferir!', 'Conferi, Malvo: você carregou foi a sua preguiça, e ela é pesada!'],
 ];
@@ -513,7 +513,7 @@ const MONOLOGOS_JOGO = [
   'Se o chat quiser ajudar, pode vir carregar. Pagamento? Um tapinha nas costas, que é de graça.',
   'Trabalho dobrado, salário do mesmo tamanho. Mas pelo menos a calçada é plana.',
   'Já pensei em levar um carrinho de mão, mas o pneu custa caro. Braço não fura.',
-  'O caminhão tá cheio, a cesta tá vazia e eu tô no meio, que nem o recheio do pão sem recheio.',
+  'O balde tá cheio, a cesta tá vazia e eu tô no meio, que nem o recheio do pão sem recheio.',
 ];
 const MONOLOGOS_MOTO = [ // fase 2 do jogo: a peixaria (o nome ficou da antiga fase da moto)
   'Cabeça de peixe não se joga fora. Vira caldo, e caldo com farinha vira almoço de domingo.',
@@ -1243,7 +1243,7 @@ const GRITOS_JOGO = {
   ventoLevou2: ['Pronto... agora vou ter que arremessar tudo de novo. Que prejuízo!', 'Lá se foram minhas bolas... e o patrão vai descontar de mim!'],
   ventoPoste: ['Socorro! Eu vou sair voando! Segura no poste, Julius!', 'Não solta, Julius, não solta! O vento vai me levar!', 'Ai, minhas bolas! Tão voando tudo!'],
   passarosCeu: ['Ué... que nuvem preta é aquela lá no céu?!', 'Minha Nossa Senhora... aquilo ali é passarinho?! É muito passarinho!', 'Eita! O que é aquilo vindo lá de cima?!'],
-  passarosBanca: ['Não! No meu caminhão não! Saiam daí!', 'Ei, ei! Isso é bola, não é ovo! Larga isso!', 'Socorro! Tão roubando minhas bolas!'],
+  passarosBanca: ['Não! No meu balde não! Saiam daí!', 'Ei, ei! Isso é bola, não é ovo! Larga isso!', 'Socorro! Tão roubando minhas bolas!'],
   passaros: ['Sai! Sai daqui, passarada! Xô! Xô!', 'Ai! Que tanto de passarinho é esse?! Sai da minha careca!', 'Xô, xô! Vai bicar o patrão, que ele é mais gordo!'],
   passaros2: ['Para, para! Eu não sou ninho! Sai daqui!', 'Ai, minha careca! Isso aqui não é pista de pouso!'],
   passarosFoge: ['Ei! Volta aqui, seus ladrões! Essas bolas são minhas!', 'Devolve minha bola, passarada sem vergonha!', 'Ladrões! Pássaros ladrões! Volta aqui!'],
@@ -1979,13 +1979,13 @@ io.on('connection', (s) => {
       const nomes = (Array.isArray(d && d.nomes) ? d.nomes : []).slice(0, 5).map(n => limpaNome(String(n || '').slice(0, 30))).filter(Boolean);
       const lista = nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : (nomes[0] || '');
       const opcoes = lista ? [
-        `Caminhão cheio! Mil jornais! Obrigado, ${lista}! Minhas costas vão dormir sorrindo hoje!`,
-        `Encheu o caminhão! ${lista}, muito obrigado! Sem vocês eu ia carregar até o ano que vem!`,
-        `Mil jornais no caminhão! Valeu, ${lista}! Hoje eu economizei força pra semana inteira!`,
-        `Acabou! Caminhão cheinho! Obrigado, ${lista}! O patrão nem vai acreditar, e o salário continua o mesmo!`,
+        `Cesta cheia! Mil pontos! Obrigado, ${lista}! Minhas costas vão dormir sorrindo hoje!`,
+        `Encheu a cesta! ${lista}, muito obrigado! Sem vocês eu ia arremessar até o ano que vem!`,
+        `Mil pontos na cesta! Valeu, ${lista}! Hoje eu economizei força pra semana inteira!`,
+        `Acabou! Cesta cheinha! Obrigado, ${lista}! O patrão nem vai acreditar, e o salário continua o mesmo!`,
       ] : [
-        'Caminhão cheio! Mil jornais! Carreguei tudo sozinho... minhas costas que o digam!',
-        'Encheu o caminhão! Agora eu mereço um descanso. Daqueles de graça, bem demorado!',
+        'Cesta cheia! Mil pontos! Arremessei tudo sozinho... minhas costas que o digam!',
+        'Encheu a cesta! Agora eu mereço um descanso. Daqueles de graça, bem demorado!',
       ];
       const resposta = opcoes[Math.floor(Math.random() * opcoes.length)];
       let buf = null; try { buf = await Promise.race([vozFish(resposta, sessao.voz), new Promise(r => setTimeout(() => r(null), 9000))]); } catch { }
