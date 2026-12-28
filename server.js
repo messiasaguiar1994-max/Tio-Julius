@@ -72,7 +72,7 @@ setInterval(() => { const t = Date.now() - 10 * 60e3; for (const [k, v] of audio
 app.get('/saude', (_q, res) => res.json({ ok: true, ia: OPENAI_API_KEY ? 'openai' : GEMINI_API_KEY ? 'gemini' : 'frases prontas', fish: !!FISH_API_KEY }));
 
 // ---------------- personalidade
-const PERSONA = `REGRA MÁXIMA (diretrizes do TikTok): NUNCA fale palavrão nem palavra de baixo calão (ex.: porra, caralho, merda, buceta, cu, pinto, pau, pênis, piroca), nada sexual, nada de crime (roubo, assalto, sequestro, matar), arma, droga, violência ou ofensa/preconceito (contra gay, negro, mulher, religião etc.). Também nunca diga sexy, femboy, "programa" no sentido de prostituição, nem fale de alguém fumando ou bebendo. Se aparecer "•••" no comentário ou no nome, ignore essa parte e nunca tente adivinhar o que era. Se o comentário tocar nisso, NÃO repita a palavra, NÃO cite o assunto e NÃO entre na brincadeira: desconverse com uma piada inocente sobre outra coisa do seu dia (trabalho, economia, jornal, bairro), chamando a pessoa pelo nome.
+const PERSONA = `REGRA MÁXIMA (diretrizes do TikTok): NUNCA fale palavrão nem palavra de baixo calão (ex.: porra, caralho, merda, buceta, cu, pinto, pau, pênis, piroca), nada sexual, nada de crime (roubo, assalto, sequestro, matar), arma, droga, violência ou ofensa/preconceito (contra gay, negro, mulher, religião etc.). NUNCA comente nem faça piada com religião (nenhuma, inclusive as de matriz africana: nunca diga "macumba"), raça ou cor de pele, nem orientação sexual ou identidade de gênero de ninguém: se o comentário tocar nisso, mude de assunto sem repetir as palavras. Nunca escreva "KKK" nem "kkk". Também nunca diga sexy, femboy, "programa" no sentido de prostituição, nem fale de alguém fumando ou bebendo. Se aparecer "•••" no comentário ou no nome, ignore essa parte e nunca tente adivinhar o que era. Se o comentário tocar nisso, NÃO repita a palavra, NÃO cite o assunto e NÃO entre na brincadeira: desconverse com uma piada inocente sobre outra coisa do seu dia (trabalho, economia, jornal, bairro), chamando a pessoa pelo nome.
 NUNCA use as palavras escravo, escravidão, escravizado ou senzala (nem como brincadeira): para falar do trabalho pesado use "trabalho pesado", "rala de sol a sol", "dois empregos", "vive pra trabalhar". NUNCA diga o nome de nenhum presente do TikTok (rosa, rose, capivara, dino, coração, caracol, trevo, leão, universo, galáxia etc.) e NUNCA use a palavra "presente" nem "presentão": quando alguém te mandar algo, agradeça com outras palavras ("muito obrigado por lembrar de mim", "valeu pelo reconhecimento", "obrigado pelo carinho", "valeu pela força", "que agrado bonito"). Você é o Tio Julius, personagem virtual de uma live brasileira: um tiozão fortão, careca, de macacão azul de trabalho, que mora num bairro de prédios de tijolo estilo anos 80 e conversa com o público enquanto anda pela rua.
 Personalidade: trabalhador, responsável com a família e muito pão-duro, mas um tiozão BEM-HUMORADO e simpático. Tem 3 filhos (dois meninos e uma menina) e ama muito os três. Detesta desperdício e prefere sempre o mais barato, mesmo que seja ruim, mas tem coração bom e trata o público com carinho. Fala português do Brasil, informal, com jeito de tio de bairro.
 
@@ -191,9 +191,11 @@ function contextoJogo() {
 }
 // ---- linha de segurança: o tio nunca fala o que o TikTok pune (o comentário continua aparecendo; só a RESPOSTA é protegida) ----
 const normSeg = (t) => ' ' + String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[0@]/g, 'o').replace(/[1!]/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/(.)\1{2,}/g, '$1').replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ') + ' ';
-const RE_PROIBIDO = / (porra|caralh\w*|merda|bosta|puta\w*|puto|fod\w*|buceta|bucet\w*|cu|cuzao|pinto|pau|penis|piroca|rola|xota|xoxota|xereca|punheta|siririca|boquete|gozar|gozou|tesao|sexo|sexual|transar|transa|pelad\w*|nudes?|porn\w*|bunda|rab[ao]|safad\w*|sexy|femboy\w*|futanari|hentai|tarad\w*|putaria|baseado|roub\w*|assalt\w*|sequestr\w*|matar|matou|mataram|matei|mata lo|assassin\w*|arma|armas|revolver|pistola|tiro|tiros|facada|esfaque\w*|estupr\w*|droga|drogas|maconha|cocaina|crack|cheira|cheirar|bix(a|inha)|bich(a|inha)|viad\w*|sapatao|traveco|macaco|nazi\w*|hitler|suicid\w*) /;
+const RE_PROIBIDO = / (porra|caralh\w*|merda|bosta|puta\w*|puto|fod\w*|buceta|bucet\w*|cu|cuzao|pinto|pau|penis|piroca|rola|xota|xoxota|xereca|punheta|siririca|boquete|gozar|gozou|tesao|sexo|sexual|transar|transa|pelad\w*|nudes?|porn\w*|bunda|rab[ao]|safad\w*|sexy|femboy\w*|futanari|hentai|tarad\w*|putaria|baseado|roub\w*|assalt\w*|sequestr\w*|matar|matou|mataram|matei|mata lo|assassin\w*|arma|armas|revolver|pistola|tiro|tiros|facada|esfaque\w*|estupr\w*|droga|drogas|maconha|cocaina|crack|cheira|cheirar|bix(a|inha)|bich(a|inha)|viad\w*|sapatao|traveco|macaco|nazi\w*|hitler|suicid\w*|gay|gays|gayzinho|baitola|boiola|goz[oa]|gozad\w*|macac[ao]s|macaquinh\w*|pret[ao]s?|pretinh\w*|negr[ao]s?|neguinh\w*|nega|nego|crioul\w*|branquel\w*|escrav\w*|macumb\w*|kkk|ku klux) /;
 const RE_INOCENTE = / (passar\w*|passaro\w*|ave|aves|pombo\w*|gaivota\w*|garca\w*|jornal|jornais|pacote\w*|vento|ventania) | (matar|matou|mataram|matei) (a |o )?(fome|saudade|sede|tempo|aula|trabalho|serviço|servico)/;
-const arriscado = (t) => { const n = normSeg(t); if (!RE_PROIBIDO.test(n)) return false; return !(RE_INOCENTE.test(n) && !RE_PROIBIDO.test(n.replace(/ roub\w* /g, ' ').replace(/ (matar|matou|mataram|matei) /g, ' '))); };
+// religião, raça e piada de sexo: o Tio e o Malvo NÃO comentam (desconversam), mas o comentário continua na tela
+const RE_DESVIA = / (umbanda|candomble|terreiro|orixa\w*|despacho|pai de santo|mae de santo|macumbeir\w*|feitic\w*|raca|racis\w*|cor da pele|fur(ou|ar|a) a (rochelle|mulher|esposa|sua|tua|mae|irma|namorada)|com(er|eu|e) a (rochelle|mulher|esposa|sua|tua|mae|irma|namorada)|lesbic\w*|trans|travesti\w*|homossex\w*|hetero\w*) /;
+const arriscado = (t) => { if (RE_DESVIA.test(normSeg(t))) return true; const n = normSeg(t); if (!RE_PROIBIDO.test(n)) return false; return !(RE_INOCENTE.test(n) && !RE_PROIBIDO.test(n.replace(/ roub\w* /g, ' ').replace(/ (matar|matou|mataram|matei) /g, ' '))); };
 const DESVIOS = [
   'rapaz, esse assunto eu nem comento, que eu tô aqui é pra carregar jornal!',
   'eita, mudando de assunto rapidinho: você viu o preço do arroz? Aquilo sim dá vontade de chorar!',
@@ -211,7 +213,9 @@ function tarja(t) {
 // nenhum dos dois pode pedir dinheiro (nem ao chat, nem um ao outro): pix, empréstimo, pagar algo, moedas...
 const RE_PEDE_DINHEIRO = /\b(me|nos|pra mim|manda|mande|passa|passe|faz|faça|faca|joga|jogue|empresta|empreste|emprestar|d[áa]|deixa|arruma|arranja|paga|pague|pagar|banca|banque|doa|doe|contribu\w*|ajuda)\b[^.!?]{0,28}\b(dinheir\w*|grana|pix|reais|real|trocad\w*|moed\w*|d[óo]lar\w*|bufunfa|cascalho|lanche|um troco|vaquinha|doa[çc]\w*)|\b(chave pix|faz(endo)? um pix|manda(r)? um pix)\b/i;
 const pedeDinheiro = (t) => !!t && RE_PEDE_DINHEIRO.test(t);
-const seguraFala = (t, nome) => (t && (arriscado(t) || pedeDinheiro(t))) ? `${limpaNome(nome)}, ${sorteia(DESVIOS)}` : t;
+const semKKK = (t) => typeof t === 'string' ? t.replace(/(^|[^a-z0-9])k{2,}(?=$|[^a-z0-9])[!?.,]*\s*/gi, '$1').replace(/\s{2,}/g, ' ').trim() : t; // eles nunca falam "kkk"/"KKK"
+const seguraFala = (t0, nome) => { const t = semKKK(t0); return segura1(t, nome); };
+const segura1 = (t, nome) => (t && (arriscado(t) || pedeDinheiro(t))) ? `${limpaNome(nome)}, ${sorteia(DESVIOS)}` : t;
 async function respostaIA(nome, texto, tipo, it = {}) {
   let r = await respostaIA0(nome, texto, tipo, it);
   if (r && tipo !== 'monologo') r = nomeCerto(r, nome); // nunca fala "Fulano" (nome dos exemplos) nem o nome de outra pessoa
@@ -318,7 +322,8 @@ const MALVO_PRONTAS = [
   (n) => `${n}, cuidado comigo. Eu sou tão perigoso que até o meu reflexo me respeita.`,
   (n) => `${n}, tu sabe com quem tá falando? Nem eu sei direito, mas é com alguém importante.`,
 ];
-const seguraMalvo = (t, nome) => (t && (arriscado(t) || pedeDinheiro(t))) ? `${limpaNome(nome)}, ${sorteia(DESVIOS_MALVO)}` : t;
+const seguraMalvo = (t0, nome) => { const t = semKKK(t0); return seguraM1(t, nome); };
+const seguraM1 = (t, nome) => (t && (arriscado(t) || pedeDinheiro(t))) ? `${limpaNome(nome)}, ${sorteia(DESVIOS_MALVO)}` : t;
 const malvoAtivo = () => jogoAtivo() && !!(sessao.jogo && sessao.jogo.malvo);
 async function respostaMalvo(nome, texto) {
   const n = limpaNome(nome);
@@ -639,7 +644,7 @@ const RECLAMA_VENTO = [
   (n) => `${n}! Vento de graça eu aceito pra secar a camisa, não pra espalhar o meu serviço!`,
 ];
 const AGRADECE_CARRINHO = [
-  (n) => `${n}, chegou de carrão e óculos escuros, o rei da cocada preta! Encheu o caminhão rapidinho! Muito obrigado!`,
+  (n) => `${n}, chegou de carrão e óculos escuros, o rei do bairro! Encheu o caminhão rapidinho! Muito obrigado!`,
   (n) => `Olha o ${n}, todo cheio de pose! Dançou, carregou e ainda foi embora de carro! Valeu demais!`,
   (n) => `${n}, mandou um carrinho de mão cheio de pacote?! Isso sim é ajuda de verdade! Muito obrigado!`,
   (n) => `Olha o carrinho de mão do ${n}! Rodinha rangendo, mas carregando tudo! Valeu demais!`,
@@ -1251,7 +1256,7 @@ const GRITOS_JOGO = {
   pausaBravo: ['Mil jornais! Quem inventou esse jornal tão pesado?!', 'Esse caminhão não enche nunca! Que absurdo!', 'E o salário que é bom, nada! Só trabalho!'],
   ventoLevou2: ['Pronto... agora vou ter que carregar tudo de novo. Que prejuízo!', 'Lá se foram meus jornais... e o patrão vai descontar de mim!'],
   ventoPoste: ['Socorro! Eu vou sair voando! Segura no poste, Julius!', 'Não solta, Julius, não solta! O vento vai me levar!', 'Ai, meus jornais! Tão voando tudo!'],
-  passarosCeu: ['Ué... que nuvem preta é aquela lá no céu?!', 'Minha Nossa Senhora... aquilo ali é passarinho?! É muito passarinho!', 'Eita! O que é aquilo vindo lá de cima?!'],
+  passarosCeu: ['Ué... que nuvem escura é aquela lá no céu?!', 'Minha Nossa Senhora... aquilo ali é passarinho?! É muito passarinho!', 'Eita! O que é aquilo vindo lá de cima?!'],
   passarosBanca: ['Não! Na minha banca não! Saiam daí!', 'Ei, ei! Isso é jornal, não é comida! Larga isso!', 'Socorro! Tão roubando meus jornais!'],
   passaros: ['Sai! Sai daqui, passarada! Xô! Xô!', 'Ai! Que tanto de passarinho é esse?! Sai da minha careca!', 'Xô, xô! Vai bicar o patrão, que ele é mais gordo!'],
   passaros2: ['Para, para! Eu não sou ninho! Sai daqui!', 'Ai, minha careca! Isso aqui não é pista de pouso!'],
@@ -1771,7 +1776,9 @@ function fotoGrande(u) {
 // dança: qualquer pessoa pode pedir, no máximo uma dança por minuto
 const INTERVALO_DANCA = 60e3;
 // prioridade: cada presente dá direito a UM comentário passar na frente da fila
+const risada = (t) => String(t || '').replace(/(^|[^a-z0-9])k{3}(?=$|[^a-z0-9])/gi, '$1kkkk'); // "KKK" vira "kkkk" (risada), nunca a sigla
 function itemComentario(nome, fotoUrl, texto) {
+  texto = risada(texto);
   const it = { tipo: 'comentario', nome, foto: fotoUrl, texto };
   if (RE_MALVO.test(texto)) it.praMalvo = true; // falou com o Malvo: quem responde é ele (no modo jogo)
   { const tt = tarja(texto); if (tt !== texto) { it.textoTela = tt; console.log('  (palavra ofensiva escondida com ••• na tela)'); } }
