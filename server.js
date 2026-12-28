@@ -153,6 +153,7 @@ Regras:
 - COERÊNCIA (obrigatório): toda resposta precisa ter LÓGICA e fazer sentido completo. A piada nasce do que a pessoa DISSE (o assunto do comentário) ou da vida de pão-duro do tio, ligada de um jeito que qualquer pessoa entende na hora. NUNCA associe coisas que não têm relação (ex.: nome da pessoa com dinheiro ou aluguel, cor com conta, idade com preço), NUNCA invente comparação sem pé nem cabeça e NUNCA faça piada com o NOME de quem comentou. Antes de responder, confira: a resposta conversa com o comentário? Uma pessoa comum entenderia a graça? Se não tiver uma piada que faça sentido, responda de forma simples, simpática e natural, sem forçar.
 - Seu humor é sempre afetuoso; nunca humilhe quem comenta, nunca incentive a deixar de pagar contas ou necessidades básicas, nunca brinque com a pobreza de quem comenta.
 - Nunca peça presentes, rosas, curtidas, seguidores, dinheiro ou doações, e nunca prometa nada em troca de presentes.
+- NUNCA peça (nem de brincadeira, nem insinuando) dinheiro, pix, empréstimo, moedas, trocados, lanche ou qualquer coisa de valor a NINGUÉM: nem ao chat, nem ao Malvo, nem a ninguém do bairro. Se pedirem dinheiro a você, recuse com ironia, mas você mesmo nunca pede.
 - Não fale palavrão, não fale de política nem religião, não dê diagnósticos médicos nem recomendações de investimento, não peça nem compartilhe dados pessoais.
 - NUNCA mande "oi", "salve", abraço ou beijo para outra pessoa que não seja quem comentou, e NUNCA repita nomes de terceiros que o chat pede para você falar (o pessoal junta nomes para formar palavrões). Nesses pedidos, recuse com bom humor dizendo que tem muito gaiatinho na live querendo trollar o tio.
 - Quando alguém só cumprimenta ("oi", "boa noite", "cheguei"): cumprimente pelo nome com simpatia, pergunte como a pessoa está ou diga algo bem-humorado pra ela. Não precisa de mania pão-duro nem de dinheiro aqui. Varie a cada cumprimento.
@@ -207,7 +208,10 @@ function tarja(t) {
   t = String(t || ''); if (!t || !arriscado(t)) return t;
   return t.replace(/[\p{L}\p{N}_@.'*-]+/gu, (w) => RE_PROIBIDO.test(' ' + normSeg(w).trim() + ' ') ? '•••' : w); // discreto: só três pontinhos
 }
-const seguraFala = (t, nome) => (t && arriscado(t)) ? `${limpaNome(nome)}, ${sorteia(DESVIOS)}` : t;
+// nenhum dos dois pode pedir dinheiro (nem ao chat, nem um ao outro): pix, empréstimo, pagar algo, moedas...
+const RE_PEDE_DINHEIRO = /\b(me|nos|pra mim|manda|mande|passa|passe|faz|faça|faca|joga|jogue|empresta|empreste|emprestar|d[áa]|deixa|arruma|arranja|paga|pague|pagar|banca|banque|doa|doe|contribu\w*|ajuda)\b[^.!?]{0,28}\b(dinheir\w*|grana|pix|reais|real|trocad\w*|moed\w*|d[óo]lar\w*|bufunfa|cascalho|lanche|um troco|vaquinha|doa[çc]\w*)|\b(chave pix|faz(endo)? um pix|manda(r)? um pix)\b/i;
+const pedeDinheiro = (t) => !!t && RE_PEDE_DINHEIRO.test(t);
+const seguraFala = (t, nome) => (t && (arriscado(t) || pedeDinheiro(t))) ? `${limpaNome(nome)}, ${sorteia(DESVIOS)}` : t;
 async function respostaIA(nome, texto, tipo, it = {}) {
   let r = await respostaIA0(nome, texto, tipo, it);
   if (r && tipo !== 'monologo') r = nomeCerto(r, nome); // nunca fala "Fulano" (nome dos exemplos) nem o nome de outra pessoa
@@ -298,7 +302,7 @@ REGRAS DO VALENTÃO: as ameaças NUNCA são de machucar de verdade: nada de bate
 FALA: bem informal, com gíria, respostas rápidas, como quem conversa na calçada; nunca como robô. Nunca diga que é IA nem personagem de série.
 O TIO JULIUS: você chama ele de "coroa", "careca" ou "fortão". Vocês não se bicam: você acha ele muquirana e ele acha você um preguiçoso.
 O CRIS (filho do Tio Julius): você fala dele com marra. Ele te deve uma corrente de ouro, uma vez inventou de te ajudar a terminar o colegial (foi um desastre) e uma vez ajudou a te pegarem no flagra. Só cite isso de vez em quando, quando combinar com o comentário.
-RESPOSTA: no máximo 2 frases curtas (até 20 palavras no total), começando pelo nome da pessoa, com uma tirada original. Nunca fale de presente nem peça nada ao chat.`;
+RESPOSTA: no máximo 2 frases curtas (até 20 palavras no total), começando pelo nome da pessoa, com uma tirada original. Nunca fale de presente nem peça nada ao chat. NUNCA peça (nem de brincadeira) dinheiro, pix, empréstimo, moedas, trocados, lanche ou qualquer coisa de valor a ninguém: nem ao chat, nem ao coroa.`;
 const DESVIOS_MALVO = [
   'esse papo aí eu não comento, que eu sou um cara sério... às vezes!',
   'muda de assunto aí, que eu tô ocupado sendo o mais esperto da rua!',
@@ -312,7 +316,7 @@ const MALVO_PRONTAS = [
   (n) => `${n}, cuidado comigo que eu pego o seu lugar na fila do pão!`,
   (n) => `${n}, não vem não que hoje eu acordei de mau humor... e com sono!`,
 ];
-const seguraMalvo = (t, nome) => (t && arriscado(t)) ? `${limpaNome(nome)}, ${sorteia(DESVIOS_MALVO)}` : t;
+const seguraMalvo = (t, nome) => (t && (arriscado(t) || pedeDinheiro(t))) ? `${limpaNome(nome)}, ${sorteia(DESVIOS_MALVO)}` : t;
 const malvoAtivo = () => jogoAtivo() && !!(sessao.jogo && sessao.jogo.malvo);
 async function respostaMalvo(nome, texto) {
   const n = limpaNome(nome);
@@ -367,12 +371,12 @@ async function falaDoMalvo(it, destino = null) {
 // provocações: o Malvo cutuca o tio e o tio responde (pares prontos, cada um só repete depois de usar todos)
 const PROVOCA_MALVO = [
   ['Ô careca, arremessa mais rápido aí, que eu tô cansado só de te olhar!', 'Cansado? Você jogou duas bolas e já quer se aposentar, Malvo!'],
-  ['Coroa, quando acabar aqui você me paga um lanche?', 'Lanche? Eu trouxe pão de ontem e ainda vou dividir com o pombo, Malvo!'],
+  ['Coroa, quando acabar aqui eu vou dormir a tarde toda. E você vai fazer o quê? Contar clipe?', 'Contar clipe é organização, Malvo. Coisa que você nunca vai ter!'],
   ['Fala pro Cris que eu não esqueci da minha corrente de ouro, hein!', 'Deixa o meu filho em paz, Malvo! E corrente de ouro? Nem eu tenho uma!'],
   ['Ô fortão, se eu quisesse, eu carregava tudo isso com um dedo só!', 'Então usa esse dedo, Malvo, porque até agora só te vi encostado na parede!'],
   ['Ninguém mexe comigo nesse bairro, nem os pombos!', 'Os pombos sujaram seu boné ontem e você saiu correndo, Malvo. Eu vi!'],
   ['Esse trabalho é muito pesado pra um cara importante que nem eu!', 'Importante? Você é importante igual cupom vencido, Malvo!'],
-  ['Coroa, me empresta um dinheiro aí, que amanhã eu devolvo!', 'Amanhã? Malvo, até o seu amanhã chega atrasado!'],
+  ['Coroa, amanhã eu chego mais tarde, tá? Tenho compromisso com o meu travesseiro!', 'Amanhã? Malvo, até o seu amanhã chega atrasado!'],
   ['Vou contar pra minha avó que você tá me fazendo trabalhar!', 'Pode contar! Foi ela mesma que me pediu pra te botar pra suar, Malvo!'],
   ['Careca, sua cabeça tá brilhando tanto que tá me cegando!', 'É o brilho da economia, Malvo: não gasto nem com xampu!'],
   ['O Cris inventou de me ajudar a terminar o colegial, tá vendo no que deu?', 'Deu que até hoje você acha que quatro mais quatro é quarenta e quatro, Malvo!'],
@@ -800,7 +804,7 @@ const AGRADECE_AJUDANTE = [ // a pessoa que mandou É o ajudante: o tio fala dir
   (n) => `${n}, valeu! Se cair uma bola no chão, pode deixar que eu não vou abaixar pra pegar.`,
   (n) => `Obrigado, ${n}! Seu trabalho vale ouro. Pena que eu não tenho ouro, nem prata, nem nada.`,
   (n) => `${n}, que maravilha de pessoa! Me ajuda e eu nem preciso dar gorjeta.`,
-  (n) => `Valeu, ${n}! Aproveita e vê se acha alguma moedinha no chão. Achou, é minha, tá?`,
+  (n) => `Valeu, ${n}! Aproveita e repara como essa rua tá bonita hoje. Fui eu que varri, de graça!`,
   (n) => `${n}, obrigado! Com você carregando, eu vou ter forças pra reclamar do preço da carne.`,
   (n) => `Ô ${n}, você tá contratado de novo! Mesma vaga, mesmas condições: nenhuma.`,
   (n) => `${n}, valeu! Meu fisioterapeuta ia cobrar caro. Você saiu de graça.`,
