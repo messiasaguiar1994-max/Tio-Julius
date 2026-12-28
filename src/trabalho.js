@@ -272,7 +272,7 @@ export function criaTrabalho(C) {
   function escurece(fn) { if (!fade) return fn(); fade.classList.add('mostra'); setTimeout(() => { try { fn(); } finally { setTimeout(() => fade.classList.remove('mostra'), 250); } }, 550); }
   function pop(txt, cor) {
     if (!pops) return; const d = document.createElement('div'); d.className = 'pop'; d.textContent = txt; if (cor) d.style.color = cor;
-    d.style.left = (40 + Math.random() * 20) + '%'; d.style.marginTop = 'calc(var(--u) * ' + (pops.children.length % 4) * 6 + ')'; pops.appendChild(d); // vários juntos: um embaixo do outro setTimeout(() => d.remove(), 2600);
+    d.style.left = (40 + Math.random() * 20) + '%'; d.style.marginTop = 'calc(var(--u) * ' + (pops.children.length % 4) * 6 + ')'; pops.appendChild(d); /* vários juntos: um embaixo do outro */ setTimeout(() => d.remove(), 2600);
   }
   function ajuda() {
     aviso(J.fase === 'moto'
@@ -768,7 +768,26 @@ export function criaTrabalho(C) {
     if (J.festaCam) { cp.copy(J.festaCam.cp); cl.copy(J.festaCam.cl); return [cp, cl]; } // caminhão cheio: câmera parada mostrando o tio e a turma
     const mf = window.__verMalvo && malvo.pronto() ? malvo.M : null; // só pra teste: câmera só no Malvo (falando, a câmera mostra os dois juntos)
     if (mf) { const fx = Math.sin(mf.yaw), fz2 = Math.cos(mf.yaw); cp.set(Math.max(RUA - 3, mf.pos.x + fx * 3.4), mf.pos.y + 1.75, mf.pos.z + fz2 * 3.4); cl.set(mf.pos.x, mf.pos.y + 1.6, mf.pos.z); return [cp, cl]; }
+    { // vários ajudantes dançando / dando tchau ao mesmo tempo: UMA câmera parada mostrando todo mundo (sem ficar pulando de um pro outro)
+      const ag = performance.now(), gr = !J.fim && ajud.grupo ? ajud.grupo() : [];
+      if (gr.length >= 2) J.grupoAte = ag + 2500; // e segura mais 2,5 s depois que o grupo desfaz
+      if (ag < (J.grupoAte || 0)) {
+        const G = J.grupoCam || (J.grupoCam = { c: new THREE.Vector3(), d: new THREE.Vector3(0, 0, 1), r: 2, t: 0, novo: true });
+        const ps = gr.map(h => h.pos).concat([tio.pos]); const c = new THREE.Vector3(); ps.forEach(p => c.add(p)); c.multiplyScalar(1 / ps.length);
+        let r = 1; ps.forEach(p => { r = Math.max(r, Math.hypot(p.x - c.x, p.z - c.z)); });
+        const d = new THREE.Vector3(); gr.forEach(h => d.add(_a.set(Math.sin(h.yaw), 0, Math.cos(h.yaw)))); if (d.lengthSq() < .05) d.copy(G.d); d.normalize();
+        const dtG = Math.min(.1, (ag - (G.t || ag)) / 1000); G.t = ag;
+        if (G.novo || !G.ativo) { G.c.copy(c); G.d.copy(d); G.r = r; window.__corteCam = true; G.novo = false; } // entra no grupo: corte seco uma vez só
+        else { const k = Math.min(1, dtG * .8); if (gr.length) { G.c.lerp(c, k); G.d.lerp(d, k * .5).normalize(); } G.r += (Math.max(G.r * .985, r) - G.r) * k; } // bem devagar: a câmera quase parada
+        G.ativo = true; focoAnt = 'grupo';
+        window.__focoAjud = true; document.body.classList.add('foco-ajud');
+        const D = 3.4 + G.r * 2.3;
+        cp.set(Math.max(RUA - 3.2, Math.min(RUA + 9.2, G.c.x + G.d.x * D)), 1.9 + G.r * .35, G.c.z + G.d.z * D); cl.set(G.c.x, 1.15, G.c.z);
+        foraDoCaminhao(cp); return [cp, cl];
+      } else if (J.grupoCam && J.grupoCam.ativo) { J.grupoCam.ativo = false; }
+    }
     const fh = !J.fim && ajud.foco && ajud.foco();
+    window.__focoAjud = !!fh; document.body.classList.toggle('foco-ajud', !!fh); // o balão do chat desce enquanto a câmera mostra o ajudante (não tampa o nome dele)
     if ((fh || null) !== focoAnt) { focoAnt = fh || null; window.__corteCam = true; } // corte seco ao mostrar/deixar o ajudante (a câmera não atravessa os prédios)
     if (fh && (fh.estado === 'vaiTio' || fh.estado === 'tapinha' || fh.comTio)) { // os dois no quadro: câmera de lado, pelo lado da rua
       const mx = (fh.pos.x + tio.pos.x) / 2, mz = (fh.pos.z + tio.pos.z) / 2; let px = -(fh.pos.z - tio.pos.z), pz = fh.pos.x - tio.pos.x; const pl = Math.hypot(px, pz) || 1; px /= pl; pz /= pl; if (px < 0) { px = -px; pz = -pz; } // pelo lado da calçada (do outro lado está o caminhão)
@@ -814,7 +833,7 @@ export function criaTrabalho(C) {
   setTimeout(() => aviso(`🏀 DIA ${J.nivel}<small>encher a cesta gigante</small>`, 4000), 1500);
   if (qs.get('piloto') === '1') setTimeout(() => piloto(true), 2500);
   const api = { depoisRender: (r) => { if (moto) moto.pip(r); }, mover, camera, presente, torcida, controleRemoto, piloto, naArea, ruaLivre, estado: J, RUA, AZ0, AZ1, AX0, AX1,
-    irPara, moto: () => moto, festa: () => comecaFesta(true), agradecimentoFim: (id) => pres.agradecimentoFim(id), aguardandoAgradecimento: () => pres.aguardandoAgradecimento(), tchau: () => { J.tchauAte = performance.now() + 3600; }, pausa: (t) => comecaPausa(t), ajudantes: () => ajud.quantos(), agradeceuAjudante: (nomes) => ajud.agradeceu(nomes), ajudDbg: () => ajud.dbg(), malvo: () => malvo, malvoDbg: () => malvo.dbg(), solido: (x, z, r) => { solidos().push({ x, z, r }); },
+    irPara, moto: () => moto, festa: () => comecaFesta(true), agradecimentoFim: (id) => pres.agradecimentoFim(id), aguardandoAgradecimento: () => pres.aguardandoAgradecimento(), tchau: () => { J.tchauAte = performance.now() + 3600; }, pausa: (t) => comecaPausa(t), ajudantes: () => ajud.quantos(), agradeceuAjudante: (nomes) => ajud.agradeceu(nomes), ajudDbg: () => ajud.dbg(), ajudLista: () => ajud._lista && ajud._lista(), malvo: () => malvo, malvoDbg: () => malvo.dbg(), solido: (x, z, r) => { solidos().push({ x, z, r }); },
     tropecar: () => tropecar('teste'), ajuda: (n) => presente({ tipo: 'presente', nome: 'teste', valor: n, gift: 'Rose' }), atrapalha: () => presente({ tipo: 'presente', nome: 'teste', gift: 'GG' }), zera: () => { J.nivel = 1; J.feitos = 0; J.meta = metaDo(1); guarda(); desenhaCarga(); desenhaPilha(); placar(); } };
   return api;
 }

@@ -299,5 +299,6 @@ export function criaAjudantes(A) {
     for (const v of voos) { (v.R.tira || ((o) => scene.remove(o)))(v.o); v.R.libera(v.n); }
     lista.length = 0; fila.length = 0; voos.length = 0;
   }
-  return { foco, tapinha, vindo, montaCarrinho, update, chegam, chegaCarrinho, limpa, agradeceu, quantos: () => lista.length + fila.length, dbg: () => ({ fila: fila.length, l: lista.map(h => [h.estado, +h.pos.x.toFixed(1), +h.pos.z.toFixed(1), h.dNome || '']), clips: lista[0] && lista[0].acts ? Object.keys(lista[0].acts) : [], foco: (foco() || {}).estado || null }) };
+  const grupo = () => lista.filter(h => h.estado === 'danca' || h.estado === 'tchau'); // dançando ou dando tchau juntos
+  return { _lista: () => lista, foco, grupo, tapinha, vindo, montaCarrinho, update, chegam, chegaCarrinho, limpa, agradeceu, quantos: () => lista.length + fila.length, dbg: () => ({ fila: fila.length, l: lista.map(h => [h.estado, +h.pos.x.toFixed(1), +h.pos.z.toFixed(1), h.dNome || '']), clips: lista[0] && lista[0].acts ? Object.keys(lista[0].acts) : [], foco: (foco() || {}).estado || null }) };
 }

@@ -18,6 +18,7 @@
   #balao:after { content: ''; position: absolute; left: var(--cauda, 50%); bottom: calc(var(--b) * -5.6); margin-left: calc(var(--b) * -3); border: calc(var(--b) * 3) solid transparent; border-top: calc(var(--b) * 4) solid #1b1b1b; }
   .modo-jogo #balao { --b: calc(var(--u) * .6); width: calc(var(--b) * 82); }
   .modo-jogo #balao:after { display: none; }
+  .modo-jogo #balao { transition: transform .35s ease; } /* desliza quando desce pra não tampar o ajudante */
   #balao.some-cena { display: none !important; } /* fixo no canto: sem a pontinha */
   #balao.entra { animation: entra .35s cubic-bezier(.2,1.4,.4,1) both; }
   #balao.sai { animation: sai .3s ease-in both; }
@@ -73,6 +74,7 @@
   .modo-jogo #converse { top: calc(var(--u) * 12.6); }
   .modo-jogo #jogo-banner { top: calc(var(--u) * 44); }
   .modo-jogo #jogo-pops { top: calc(var(--u) * 58); }
+  .modo-jogo body.foco-ajud #jogo-pops { top: calc(var(--u) * 112); } /* câmera no ajudante: os avisos descem pra não tampar o nome */
   @keyframes converse { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.06); } }
   #placa { position: absolute; top: calc(var(--u) * 2.6); left: 50%; transform: translateX(-50%); background: #0f5132; color: #fff; border: calc(var(--u) * .55) solid #fff; border-radius: calc(var(--u) * 1.2); padding: calc(var(--u) * .8) calc(var(--u) * 2.6); font-size: calc(var(--u) * 3.6); letter-spacing: 1px; box-shadow: 0 3px 0 rgba(0,0,0,.4); z-index: 2; white-space: nowrap; }
   #status { position: absolute; bottom: calc(var(--u) * 2); left: calc(var(--u) * 2); color: #fff; font: 600 calc(var(--u) * 2.4) Arial; background: rgba(0,0,0,.55); padding: 5px 9px; border-radius: 8px; transition: opacity 1s; z-index: 4; }
