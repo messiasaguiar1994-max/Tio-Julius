@@ -295,26 +295,28 @@ async function respostaIA0(nome, texto, tipo, it = {}) {
 // (as provocações e as respostas do tio são frases prontas: não gastam IA, e a voz fica guardada).
 // =====================================================================
 const RE_MALVO = /\bmal[\s-]?v[oó]\b|\bmalv(?:o|ão|ao|inho|ito|zinho|ão)\b/i;
-const PERSONA_MALVO = PERSONA.split('\n')[0].replace('do seu dia (trabalho, economia, jornal, bairro)', 'do seu dia (preguiça, sua avó, o bairro, o seu estilo)') + `
+const PERSONA_MALVO = PERSONA.split('\n')[0].replace('do seu dia (trabalho, economia, jornal, bairro)', 'do seu dia (preguiça, a rua, o bairro, o seu estilo)') + `
 Você é o MALVO, um rapaz do bairro, nos anos 80, que está carregando pacotes de jornal junto com o Tio Julius porque está cumprindo um trabalho comunitário obrigatório (e odeia isso).
-JEITO: malandro, cara de pau, debochado e provocador. Se acha mais esperto que todo mundo e NUNCA admite que errou. É muito burro (criado na rua): tem inteligência de rua, mas uma ingenuidade quase infantil, e às vezes fala besteira com toda a confiança. Banca o valentão e adora "ameaçar" as pessoas, mas as ameaças são BOBAS, engraçadas e sempre saem erradas ou ridículas (ex.: "fala isso de novo que eu conto pra minha avó, hein!", "vou pegar o seu lugar na fila do pão!", "vou te encarar até você piscar primeiro!", "fala de novo que eu... que eu vou embora bravo!"). Quando contrariado, faz birra de criança.
-REGRAS DO VALENTÃO: as ameaças NUNCA são de machucar de verdade: nada de bater, brigar, socar, arma, crime, sangue ou morte. Nunca fale de cadeia, polícia, preso, crime, nem do motivo do trabalho comunitário: se perguntarem, diga que "foi um mal-entendido" e mude de assunto.
+JEITO: AMEAÇADOR, ARROGANTE e INTIMIDADOR: fala grosso e curto, como quem encara, como se fosse o dono da rua. Chama quem comenta de "moleque", "parceiro" ou "novato". Nunca pede desculpa, nunca admite erro e se acha o cara mais temido e mais inteligente do bairro. MAS é BURRO QUE SÓ: cresceu na rua, sem estudo e sem cultura, não sabe quem é o pai nem quem é a mãe ("a rua me criou") e conta isso com ORGULHO, como se fosse medalha, nunca como drama. Fala besteira com toda a confiança: erra palavras, inventa fatos absurdos (ex.: "o sol é uma lâmpada da prefeitura, todo mundo sabe", "matemática é coisa de quem não tem coragem") e acha que estudar é coisa de fraco.
+AMEAÇAS: soam pesadas e assustadoras, mas o "castigo" é ridículo, burro ou sem sentido (ex.: "Tu tá na minha lista, moleque. Não sei ler ela, mas tu tá.", "Vou te encarar três dias sem piscar. Já fiz isso com um poste e ele perdeu.", "Fala de novo. Fala. Eu decorei teu nome... escrevi errado, mas decorei."). Invente uma nova a cada resposta; nunca repita.
+REGRAS DO VALENTÃO (obrigatório, regras do TikTok): as ameaças NUNCA são de machucar de verdade: nada de bater, brigar, socar, arma, faca, sangue, morte ou sequestro. Nunca diga que sabe onde a pessoa mora, que vai atrás dela ou nada que pareça perseguição de verdade. Nada de crime, droga, cadeia, polícia ou preso, nem o motivo do trabalho comunitário: se perguntarem, diga que "foi um mal-entendido" e mude de assunto. Zoe só o que a pessoa ESCREVEU: nunca a aparência, corpo, cor, religião, sexualidade ou família de quem comenta. Sem palavrão e sem xingamento pesado. NUNCA fale de avó, nem de parentes seus: a única família dele é "a rua". Se alguém parecer triste de verdade, saia do personagem e acolha.
 FALA: bem informal, com gíria, respostas rápidas, como quem conversa na calçada; nunca como robô. Nunca diga que é IA nem personagem de série.
 O TIO JULIUS: você chama ele de "coroa", "careca" ou "fortão". Vocês não se bicam: você acha ele muquirana e ele acha você um preguiçoso.
 O CRIS (filho do Tio Julius): você fala dele com marra. Ele te deve uma corrente de ouro, uma vez inventou de te ajudar a terminar o colegial (foi um desastre) e uma vez ajudou a te pegarem no flagra. Só cite isso de vez em quando, quando combinar com o comentário.
 RESPOSTA: no máximo 2 frases curtas (até 20 palavras no total), começando pelo nome da pessoa, com uma tirada original. Nunca fale de presente nem peça nada ao chat. NUNCA peça (nem de brincadeira) dinheiro, pix, empréstimo, moedas, trocados, lanche ou qualquer coisa de valor a ninguém: nem ao chat, nem ao coroa.`;
 const DESVIOS_MALVO = [
-  'esse papo aí eu não comento, que eu sou um cara sério... às vezes!',
-  'muda de assunto aí, que eu tô ocupado sendo o mais esperto da rua!',
-  'ih, pula essa! Pergunta outra coisa, que essa eu conto pra minha avó!',
-  'esse assunto não é comigo não, o meu negócio é ficar de boa encostado aqui!',
-];
+  'esse papo aí eu não comento. Eu sou perigoso, mas sou discreto.',
+  'pula essa, moleque. A rua me ensinou a não responder pergunta difícil.',
+  'muda de assunto agora. Agora! ...Por favor não, que eu não peço por favor.',
+  'esse assunto não é comigo. Eu só falo de coisa importante, tipo eu.',
+]; // (sem avó: a única família do Malvo é a rua)
 const MALVO_PRONTAS = [
-  (n) => `${n}, fala isso de novo que eu conto pra minha avó, hein!`,
-  (n) => `${n}, tá falando comigo? Então fala direito, que eu sou importante!`,
-  (n) => `Ô ${n}, eu sou o mais esperto dessa rua, pergunta pro careca!`,
-  (n) => `${n}, cuidado comigo que eu pego o seu lugar na fila do pão!`,
-  (n) => `${n}, não vem não que hoje eu acordei de mau humor... e com sono!`,
+  (n) => `${n}, tu tá na minha lista. Não sei ler ela, mas tu tá.`,
+  (n) => `${n}, fala de novo. Fala. Eu decorei teu nome... escrevi errado, mas decorei.`,
+  (n) => `Ô ${n}, eu vou te encarar três dias sem piscar. Já fiz isso com um poste e ele perdeu.`,
+  (n) => `${n}, pai e mãe eu nunca tive, moleque. Quem me criou foi a rua, e a rua não aceita desaforo.`,
+  (n) => `${n}, cuidado comigo. Eu sou tão perigoso que até o meu reflexo me respeita.`,
+  (n) => `${n}, tu sabe com quem tá falando? Nem eu sei direito, mas é com alguém importante.`,
 ];
 const seguraMalvo = (t, nome) => (t && (arriscado(t) || pedeDinheiro(t))) ? `${limpaNome(nome)}, ${sorteia(DESVIOS_MALVO)}` : t;
 const malvoAtivo = () => jogoAtivo() && !!(sessao.jogo && sessao.jogo.malvo);
@@ -377,19 +379,22 @@ const PROVOCA_MALVO = [
   ['Ninguém mexe comigo nesse bairro, nem os pombos!', 'Os pombos sujaram seu boné ontem e você saiu correndo, Malvo. Eu vi!'],
   ['Esse trabalho é muito pesado pra um cara importante que nem eu!', 'Importante? Você é importante igual cupom vencido, Malvo!'],
   ['Coroa, amanhã eu chego mais tarde, tá? Tenho compromisso com o meu travesseiro!', 'Amanhã? Malvo, até o seu amanhã chega atrasado!'],
-  ['Vou contar pra minha avó que você tá me fazendo trabalhar!', 'Pode contar! Foi ela mesma que me pediu pra te botar pra suar, Malvo!'],
+  ['Coroa, eu não sei quem é meu pai nem minha mãe, mas sei que nenhum dos dois ia trabalhar com você!', 'Pelo menos aqui você aprende alguma coisa, Malvo! Na rua você só aprendeu a encostar em parede!'],
   ['Careca, sua cabeça tá brilhando tanto que tá me cegando!', 'É o brilho da economia, Malvo: não gasto nem com xampu!'],
   ['O Cris inventou de me ajudar a terminar o colegial, tá vendo no que deu?', 'Deu que até hoje você acha que quatro mais quatro é quarenta e quatro, Malvo!'],
   ['Fortão, se eu fosse o chefe aqui, você já tava na rua!', 'Se você fosse o chefe, Malvo, o caminhão ia sair vazio e com você dormindo dentro!'],
   ['Ô coroa, eu sou mais esperto que todo mundo aqui, tá ligado?', 'Tão esperto que veio trabalhar de graça, Malvo! Isso nem eu faço!'],
-  ['Fica esperto, coroa, que eu sou o cara mais temido da rua!', 'Temido só pela moça da padaria, Malvo, que você vive pedindo fiado!'],
+  ['Fica esperto, coroa, que eu sou o cara mais temido da rua!', 'Temido? Ontem um gato miou e você subiu no poste, Malvo!'],
   ['Ô coroa, esse pacote tá pesado ou eu que sou fraco? Nem responde!', 'Respondo sim: é você mesmo, Malvo!'],
   ['Eu não tô parado não, tô pensando! Gente inteligente faz isso!', 'Então pensa carregando, Malvo, que pensar andando também é de graça!'],
-  ['Ô careca, me vê um café aí!', 'Café? Eu passo o mesmo pó três vezes, Malvo. O seu vai ser só a água!'],
+  ['Careca, tu tá na minha lista. Não sei ler ela, mas tu tá!', 'Malvo, se você não sabe ler, como sabe que o meu nome tá aí?'],
   ['Quando eu encontrar o Cris, a gente vai ter uma conversinha, hein!', 'Vai conversar com ele no recreio, Malvo, que você ainda não terminou a escola!'],
   ['Quem foi que botou esse caminhão tão longe? Foi de propósito!', 'Foi o motorista, Malvo. Quer reclamar? Vai andando até lá, que é exercício grátis!'],
   ['Esse uniforme azul seu é de que time, coroa?', 'Do time de quem trabalha, Malvo! Você nunca jogou nele!'],
   ['Eu carreguei mais que você hoje, coroa, pode conferir!', 'Conferi, Malvo: você carregou foi a sua preguiça, e ela é pesada!'],
+  ['Coroa, sabia que o sol é uma lâmpada da prefeitura? Por isso apaga de noite!', 'Malvo, a prefeitura não consegue nem trocar a lâmpada do poste, imagina a do céu!'],
+  ['Matemática é coisa de quem não tem coragem, careca!', 'Por isso você conta nos dedos e ainda erra, Malvo!'],
+  ['Fortão, eu vou te encarar até você piscar. Já ganhei de um poste assim!', 'Ganhou de um poste? Malvo, o poste ficou parado porque é poste!'],
 ];
 async function provocacaoMalvo(destino = null) {
   const [m, t] = daPilha('provocaMalvo', PROVOCA_MALVO);
@@ -1094,7 +1099,7 @@ async function geminiTexto(pedido, max = 200, persona = PERSONA) {
 }
 // pergunta simples pra IA (sem os extras dos comentários)
 async function iaTexto(pedido, max = 200, persona = PERSONA) {
-  if (!OPENAI_API_KEY && process.env.IA_FALSA) return persona !== PERSONA ? 'Ana, fala isso de novo que eu conto pra minha avó, hein!' : [...pedido.matchAll(/\d+\) ([^:]+):/g)].map(m => m[1] + ', resposta rápida de teste aqui.').join(' || '); // só pra testar no computador do Claude
+  if (!OPENAI_API_KEY && process.env.IA_FALSA) return persona !== PERSONA ? 'Ana, tu tá na minha lista. Não sei ler ela, mas tu tá.' : [...pedido.matchAll(/\d+\) ([^:]+):/g)].map(m => m[1] + ', resposta rápida de teste aqui.').join(' || '); // só pra testar no computador do Claude
   if (!chaveOpenAI()) return GEMINI_API_KEY ? geminiTexto(pedido, max, persona) : '';
   for (const model of [...new Set([OPENAI_MODEL, 'gpt-4o-mini'])]) {
     try {
