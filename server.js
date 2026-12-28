@@ -1793,9 +1793,14 @@ function itemComentario(nome, fotoUrl, texto) {
   }
   return it;
 }
+// nomes com palavra ofensiva GRUDADA em outra (ex.: "BichinhaTutorias"): o nome inteiro some (tela: •••, voz: "Amigo")
+const RE_NOME_RUIM = /(bich(a|inha)|bixa|viad|gay|boiol|baitol|travec|sapatao|macac(o|a|os|as)(?!o)|pret[oa]|pretinh|negr[oa]|neguinh|criou?l|escrav|nazi|hitler|kkk|klux|macumb|porra|caralh|merda|buceta|piroca|punhet|xoxot|xerec|putari|putinh|filhodaput|fod[ae]r|fodid|fodas|goz[oa]|tesao|porn|nude|safad|tarad|estupr|maconh|cocain|suicid)/;
+const nomeRuim = (n) => RE_NOME_RUIM.test(normSeg(n).replace(/\s+/g, ''));
 function nomeDe(d) {
   const u = d.user || {};
-  return tarja(u.nickname || u.displayId || u.uniqueId || d.nickname || d.uniqueId || '');
+  const n = u.nickname || u.displayId || u.uniqueId || d.nickname || d.uniqueId || '';
+  if (nomeRuim(n)) { console.log('  (nome ofensivo escondido: vira "Amigo")'); return '•••'; }
+  return tarja(n);
 }
 function comentarioOk(nome, texto) {
   if (!texto || texto.length < 2) return false;
