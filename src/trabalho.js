@@ -685,11 +685,11 @@ export function criaTrabalho(C) {
     if (J.carregando && tio.estado !== 'andar') soltar();
     if (caminhao) caminhao.visible = !SEM_CAMINHAO && !tio.caminhao; // no basquete o caminhão saiu de cena (só o balde)
     // andando de costas ou de lado com a bola: as duas mãos seguram a bola na frente do peito
-    if (J.carregando && J.estado === 'livre' && atual !== 'correndo_com_caixa' && atual !== 'carregando_caixa' && osT.LeftArm && osT.RightArm && C.ikBraco) {
+    if (J.carregando && J.estado === 'livre' && osT.LeftArm && osT.RightArm && C.ikBraco) { // as duas mãos encostadas na bola
       osT.LeftArm.getWorldPosition(_w); osT.RightArm.getWorldPosition(_wo); const f = _wf.set(Math.sin(tio.yaw), 0, Math.cos(tio.yaw));
-      const m = _w.clone().add(_wo).multiplyScalar(.5).addScaledVector(f, .33); m.y -= .26; const l = new THREE.Vector3(f.z, 0, -f.x);
-      C.ikBraco([osT.LeftArm, osT.LeftForeArm, osT.LeftHand], m.clone().addScaledVector(l, .17), l.clone());
-      C.ikBraco([osT.RightArm, osT.RightForeArm, osT.RightHand], m.clone().addScaledVector(l, -.17), l.clone().negate());
+      const m = _w.clone().add(_wo).multiplyScalar(.5).addScaledVector(f, .3); m.y -= .3; const l = new THREE.Vector3(f.z, 0, -f.x);
+      C.ikBraco([osT.LeftArm, osT.LeftForeArm, osT.LeftHand], m.clone().addScaledVector(l, .13), l.clone());
+      C.ikBraco([osT.RightArm, osT.RightForeArm, osT.RightHand], m.clone().addScaledVector(l, -.13), l.clone().negate());
     }
     if (J.carregando && ossos.e && ossos.d) {
       ossos.e.getWorldPosition(_a); ossos.d.getWorldPosition(_b);
@@ -742,7 +742,7 @@ export function criaTrabalho(C) {
   });
   addEventListener('mouseup', () => { arrastando = null; });
   addEventListener('wheel', (e) => { if (!(e.target && e.target.tagName === 'CANVAS')) return; camUser.dist = Math.max(2.6, Math.min(11, camUser.dist * (1 + Math.sign(e.deltaY) * .08))); camUser.ate = performance.now() + 10000; }, { passive: true });
-  let camAlvoAnt = null, camAng = -.27, camLadoZ = 1, camT = performance.now(), cabecaYaw = 0;
+  let focoAnt = null, camAlvoAnt = null, camAng = -.27, camLadoZ = 1, camT = performance.now(), cabecaYaw = 0;
   function camera(cp, cl) {
     if (J.fase === 'moto' && moto && moto.M.ativo) return moto.camera(cp, cl);
     if (pres.camera(cp, cl)) return [cp, cl]; // câmera da cena do presente
@@ -754,10 +754,11 @@ export function criaTrabalho(C) {
     const mf = window.__verMalvo && malvo.pronto() ? malvo.M : null; // só pra teste: câmera só no Malvo (falando, a câmera mostra os dois juntos)
     if (mf) { const fx = Math.sin(mf.yaw), fz2 = Math.cos(mf.yaw); cp.set(Math.max(RUA - 3, mf.pos.x + fx * 3.4), mf.pos.y + 1.75, mf.pos.z + fz2 * 3.4); cl.set(mf.pos.x, mf.pos.y + 1.6, mf.pos.z); return [cp, cl]; }
     const fh = !J.fim && ajud.foco && ajud.foco();
+    if ((fh || null) !== focoAnt) { focoAnt = fh || null; window.__corteCam = true; } // corte seco ao mostrar/deixar o ajudante (a câmera não atravessa os prédios)
     if (fh && (fh.estado === 'vaiTio' || fh.estado === 'tapinha' || fh.comTio)) { // os dois no quadro: câmera de lado, pelo lado da rua
       const mx = (fh.pos.x + tio.pos.x) / 2, mz = (fh.pos.z + tio.pos.z) / 2; let px = -(fh.pos.z - tio.pos.z), pz = fh.pos.x - tio.pos.x; const pl = Math.hypot(px, pz) || 1; px /= pl; pz /= pl; if (px < 0) { px = -px; pz = -pz; } // pelo lado da calçada (do outro lado está o caminhão)
       cp.set(Math.min(RUA + 9.2, mx + px * 4.3), 1.85, mz + pz * 4.3); cl.set(mx, 1.15, mz); foraDoCaminhao(cp); return [cp, cl]; }
-    if (fh) { const fx = Math.sin(fh.yaw), fz2 = Math.cos(fh.yaw); cp.set(fh.pos.x + fx * 3.6, fh.pos.y + 1.75, fh.pos.z + fz2 * 3.6); cl.set(fh.pos.x, fh.pos.y + 1.7, fh.pos.z); foraDoCaminhao(cp); return [cp, cl]; } // quem mandou rosa se vê chegando
+    if (fh) { const fx = Math.sin(fh.yaw), fz2 = Math.cos(fh.yaw); cp.set(fh.pos.x + fx * 2.7, fh.pos.y + 1.65, fh.pos.z + fz2 * 2.7); cl.set(fh.pos.x, fh.pos.y + 1.45, fh.pos.z); /* zoom em quem mandou a rosa */ foraDoCaminhao(cp); return [cp, cl]; } // quem mandou rosa se vê chegando
     // câmera SEMPRE NA FRENTE dos dois (eles andam virados pra onde vão): quando eles viram pra voltar,
     // a câmera dá a volta devagar pelo lado da rua. Na hora do arremesso ela mostra a bola indo pro cesto.
     const agora = performance.now(), dt = Math.min(.1, (agora - camT) / 1000); camT = agora;

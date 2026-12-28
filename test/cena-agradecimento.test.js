@@ -35,7 +35,7 @@ test('fila de cenas espera o agradecimento (com timeout de segurança)', () => {
 });
 
 test('modo teste agradece/reclama só na tela de teste, com presente canônico', () => {
-  for (const gift of ['Finger Heart', 'Slow Motion', 'Tiny Dino', 'Capybara', 'Hat and Mustache']) {
+  for (const gift of ['Finger Heart', 'Slow Motion', 'Tiny Dino', 'Capybara']) { // (o Chapéu e Bigode saiu: virou ajudante)
     assert.match(jogo, new RegExp(`gift: '${gift}', qtd: 1, moedas: \\d+, teste: true`));
   }
   assert.match(presentes, /f\.cenaId = 'teste-'/); // id local p/ trava do agradecimento

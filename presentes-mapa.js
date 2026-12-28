@@ -7,8 +7,7 @@
 //   Finger Heart .... cafe (pastilha turbo)
 //   Tiny Dino ....... vento (ventania)
 //   Slow Motion ..... passaros (passarada)   [também "caracol"/"snail"]
-//   Capivara ........ carrinho (carrinho de mão)
-//   Chapéu e Bigode . empilhadeira
+//   Capivara ........ empilhadeira (a cena do carrinho de mão saiu; o Chapéu e Bigode virou ajudante normal)
 //   Rosa e o resto .. ajudante
 // Fora do modo jogo:
 //   Finger Heart .... garca (garça faz cocô na farda)
@@ -22,10 +21,9 @@ const RE_FINGER = /finger\s*heart|cora[çc][aã]o com os dedos/i;
 const RE_DINO = /tiny\s*din[oy]|mini\s*din[oy]/i;
 const RE_SLOW = /s(l|h)ow\s*-?\s*mo(tion)?|c[âa]mera\s*lenta|snail|caracol|lesma/i;
 const RE_CAPIVARA = /capybara|capivara/i;
-const RE_CHAPEU = /hat\s*(and|&|e)\s*mustache|chap[eé]u\s*e\s*bigode/i;
 
 // cenas do modo jogo (as que interrompem a fala e têm agradecimento no fim)
-export const CENAS_JOGO = new Set(['cafe', 'vento', 'passaros', 'carrinho', 'empilhadeira']);
+export const CENAS_JOGO = new Set(['cafe', 'vento', 'passaros', 'empilhadeira']);
 
 // presente -> cena do modo jogo (pelo nome; o que não tem cena vira ajudante)
 export function tipoJogoPresente(gift) {
@@ -34,8 +32,7 @@ export function tipoJogoPresente(gift) {
   if (RE_FINGER.test(g)) return 'cafe';
   if (RE_DINO.test(g)) return 'vento';
   if (RE_SLOW.test(g)) return 'passaros';
-  if (RE_CAPIVARA.test(g)) return 'carrinho';
-  if (RE_CHAPEU.test(g)) return 'empilhadeira';
+  if (RE_CAPIVARA.test(g)) return 'empilhadeira';
   return 'ajudante';
 }
 
@@ -56,8 +53,7 @@ export const IMG_CENA_JOGO = {
   cafe: 'img/coracao.png',        // Finger Heart
   vento: 'img/dino.png',          // Tiny Dino
   passaros: 'img/caracol.png',    // Slow Motion
-  carrinho: 'img/capivara.png',   // Capivara
-  empilhadeira: 'img/g_chapeu.png', // Chapéu e Bigode
+  empilhadeira: 'img/capivara.png', // Capivara
   ajudante: 'img/rosa.png',       // Rosa e os demais
 };
 

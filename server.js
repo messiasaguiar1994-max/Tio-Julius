@@ -714,8 +714,7 @@ const PRESENTE_TESTE_CENA = {
   cafe: { gift: 'Finger Heart', moedas: 5 },
   vento: { gift: 'Tiny Dino', moedas: 10 },
   passaros: { gift: 'Slow Motion', moedas: 1 },
-  carrinho: { gift: 'Capybara', moedas: 30 },
-  empilhadeira: { gift: 'Hat and Mustache', moedas: 99 },
+  empilhadeira: { gift: 'Capybara', moedas: 30 },
 };
 const AGRADECE_PEIXE = [
   (n) => `Valeu, ${n}! Chegou ajudante na peixaria! Só não leva peixe pra casa, que eu conto um por um.`,

@@ -16,11 +16,10 @@ const JOGO = [
   ['Câmera Lenta', 'passaros'],
   ['Snail', 'passaros'],
   ['Caracol', 'passaros'],
-  ['Capybara', 'carrinho'],
-  ['Capivara', 'carrinho'],
-  ['Hat and Mustache', 'empilhadeira'],
-  ['Hat & Mustache', 'empilhadeira'],
-  ['Chapéu e Bigode', 'empilhadeira'],
+  ['Capybara', 'empilhadeira'],
+  ['Capivara', 'empilhadeira'],
+  ['Hat and Mustache', 'ajudante'],
+  ['Chapéu e Bigode', 'ajudante'],
   ['Rose', 'ajudante'],
   ['Rosa', 'ajudante'],
   ['GG', 'ajudante'],
@@ -64,7 +63,7 @@ test('imagem de reserva é a do presente certo (Tiny Dino != Finger Heart)', () 
   assert.notEqual(imgDoPresente('Tiny Dino'), imgDoPresente('Finger Heart'));
   assert.equal(imgDoPresente('Slow Motion'), 'img/caracol.png');
   assert.equal(imgDoPresente('Capybara'), 'img/capivara.png');
-  assert.equal(imgDoPresente('Hat and Mustache'), 'img/g_chapeu.png');
+  assert.equal(imgDoPresente('Hat and Mustache'), 'img/rosa.png');
   assert.equal(imgDoPresente('Rose'), 'img/rosa.png');
   // nenhuma cena fica sem imagem, e as imagens das cenas são todas distintas
   const imgs = [...CENAS_JOGO].map(t => IMG_CENA_JOGO[t]);

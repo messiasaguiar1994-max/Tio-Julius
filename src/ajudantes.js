@@ -14,7 +14,7 @@ export function criaAjudantes(A) {
   //      novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, somJogar, restam, PACOTE }
   const { scene, J, RUA, PILHA, ENTREGA, CAMINHAO } = A; // (PILHA = as bolas no baú)
   const lista = [], fila = [];
-  let k = 0, ultimoK = -1, proxEntrada = 0, ultimoFoco = 0, ultimoFocoSai = 0;
+  let k = 0, ultimoK = -1, proxEntrada = 0, ultimoFoco = 0, ultimoFocoSai = 0, ultimoFocoEsq = 0;
   const chaoY = (x) => Math.abs(x - RUA) < 3.65 ? .02 : .16;
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _f = new THREE.Vector3(), _l = new THREE.Vector3();
 
@@ -25,15 +25,17 @@ export function criaAjudantes(A) {
   const rotaJornal = {
     fase: 'jornal', chao: (x) => chaoY(x),
     // o ajudante chega pelo mesmo caminho deles (vem lá do lado do cesto), pega a bola no baú, volta até a linha, arremessa e vai embora pelo caminho
-    inicio: () => new THREE.Vector3(RUA + 5.4 + Math.random() * 1.8, 0, A.LINHA_Z + 4 + Math.random() * 3),
+    // chega dobrando a esquina perto do balde (vem pela calçada da rua de lado) e vai embora dobrando a esquina do fundo, perto do cesto
+    inicio: () => new THREE.Vector3(RUA + 20 + Math.random() * 3, 0, TRASEIRA.z + 5.3 + Math.random() * 1.2),
+    esquina: () => new THREE.Vector3(RUA + 6.3 + Math.random() * 1.2, 0, TRASEIRA.z + 5.6),
     pega: (i) => { const a = Math.PI + ((i % 5) - 2) * .5; return new THREE.Vector3(TRASEIRA.x + Math.sin(a) * .95, 0, TRASEIRA.z + Math.cos(a) * .95); }, yawPega: 0, // em volta do balde, do lado do caminho
     origem: () => new THREE.Vector3(TRASEIRA.x + (Math.random() - .5) * .4, TRASEIRA.y + .72, TRASEIRA.z),
     objeto: () => A.novoPacote(), tira: (o) => A.tiraPacote(o),
     joga: (i) => new THREE.Vector3(ENTREGA.x - 1.6 + (i % 5) * .75, 0, A.LINHA_Z + .35 + (i % 2) * .55), yawJoga: Math.atan2(CESTO.x - ENTREGA.x, CESTO.z - ENTREGA.z), // na linha, virado pro cesto
     alvo: () => A.bocaMundo(new THREE.Vector3()).add(new THREE.Vector3((Math.random() - .5) * .7, 0, (Math.random() - .5) * .7)),
     chegou: (n) => A.chegouNoCaminhao(n),
-    volta: () => new THREE.Vector3(RUA + 6.6 + Math.random() * 1.4, 0, A.LINHA_Z - 1.5),
-    sai: () => new THREE.Vector3(RUA + 6.8 + Math.random() * 1.6, 0, A.LINHA_Z - 16),
+    volta: () => new THREE.Vector3(RUA + 7 + Math.random() * 1.2, 0, CESTO.z - 6.6), // a esquina do fundo
+    sai: () => new THREE.Vector3(RUA + 19 + Math.random() * 3, 0, CESTO.z - 6.9),     // e some dobrando a esquina
     restam: () => A.restam(), reserva: (n) => { J.voando += n; }, libera: (n) => { J.voando = Math.max(0, J.voando - n); },
     por: A.PACOTE,
   };
@@ -73,13 +75,13 @@ export function criaAjudantes(A) {
     const pressa = fila.length > 20 ? 1.35 : 1;
     const h = {
       R, g, mixer: pe.mixer, andar: acts.andar, ossos: A.ossosBraco(pe.inner), osCab, sp, alt: kit.alt, estado: 'entra', t: 0, n: item.n, nome: item.nome,
-      pos: R.inicio(i), pega: R.pega(i), corta: R.corta ? R.corta(i) : null, joga: R.joga(i), volta: R.volta(i), sai: R.sai(i),
+      pos: R.inicio(i), via: R.esquina ? R.esquina(i) : null, pega: R.pega(i), corta: R.corta ? R.corta(i) : null, joga: R.joga(i), volta: R.volta(i), sai: R.sai(i),
       vel, v: 1.55 * pressa, obj: null, obj0: null, yaw: Math.PI, braco: 0, golpes: 0, faca: null, acts, nasceu: performance.now(),
     };
     // a câmera mostra a chegada dele por uns 2 s (no máx. 1 a cada 6 s, pra não ficar pulando quando chovem rosas)
     if (h.nasceu - ultimoFoco > 6000) { h.foco = true; ultimoFoco = h.nasceu; }
     // o primeiro ajudante chega perto do tio pra ganhar o tapinha nas costas
-    if (h.foco && !item.carrinho && A.tio && R.fase === 'jornal' && (!A.vaiTerFolga || A.vaiTerFolga())) { /* só vai até o tio quando ele vai sentar e dar o tapinha */ const t = A.tio(); const a = Math.random() * Math.PI * 2;
+    if (h.foco && !item.carrinho && A.tio && R.fase !== 'jornal' && (!A.vaiTerFolga || A.vaiTerFolga())) { /* (no basquete ele vem andando pela esquina, nunca aparece do nada perto do tio) */ /* só vai até o tio quando ele vai sentar e dar o tapinha */ const t = A.tio(); const a = Math.random() * Math.PI * 2;
       h.pos.set(Math.max(RUA + 4.8, Math.min(RUA + 8.6, t.pos.x + Math.sin(a) * 3.6)), 0, Math.max(A.LINHA_Z, Math.min(TRASEIRA.z - 2, t.pos.z + Math.cos(a) * 3.6)));
       h.estado = 'vaiTio'; }
     if (item.carrinho) { // já chega com o carrinho cheio, direto pro caminhão
@@ -87,6 +89,7 @@ export function criaAjudantes(A) {
       if (R.fase === 'jornal') h.pos.set(TRASEIRA.x + 1 + Math.random() * .8, 0, TRASEIRA.z - 2.2);
       h.joga = R.joga(1).add(new THREE.Vector3(0, 0, .5));
     }
+    if (h.via) h.yaw = Math.atan2(h.via.x - h.pos.x, h.via.z - h.pos.z); // já chega virado pra onde vai (a câmera mostra o rosto)
     h.pos.y = R.chao(h.pos.x);
     h.andar.play();
     lista.push(h);
@@ -150,7 +153,7 @@ export function criaAjudantes(A) {
   function tapinha() { return lista.find(h => h.estado === 'tapinha') || null; }
   function vindo() { return lista.find(h => h.estado === 'vaiTio') || null; }
   let focoH = null;
-  function focoOk(h, a) { return (h.estado === 'entra' && (a - h.nasceu < 2300 || h.comTio)) || h.estado === 'vaiTio' || h.estado === 'tapinha' || (h.estado === 'danca' && h.t <= h.durDanca) || h.estado === 'tchau'; } // esperando o agradecimento: a câmera volta pro tio
+  function focoOk(h, a) { return (h.estado === 'entra' && ((h.foco && a - h.nasceu < 2800) || h.comTio)) || h.estado === 'vaiTio' || h.estado === 'tapinha' || (h.estado === 'danca' && h.t <= h.durDanca) || h.estado === 'tchau' || (h.estado === 'sai' && h.focoEsq && h.t < 2.6); } // chegando (2,8 s), dançando, tchau (3 s) e dobrando a esquina na saída // esperando o agradecimento: a câmera volta pro tio
   function foco() { const a = performance.now(); if (focoH && lista.includes(focoH) && focoOk(focoH, a)) return focoH; focoH = lista.find(h => focoOk(h, a)) || null; return focoH;
     return lista.find(h => (h.foco && a - h.nasceu < 2300 && h.estado === 'entra') || (h.foco && (h.estado === 'vaiTio' || h.estado === 'tapinha')) || (h.focoSai && h.estado === 'tchau')) || null; }
   function update(dt) {
@@ -170,7 +173,8 @@ export function criaAjudantes(A) {
         const c = window.__cam; if (c) vira(h, Math.atan2(c.position.x - h.pos.x, c.position.z - h.pos.z), dt); h.andar.timeScale = 0;
         if (h.t > 1.2 || !(A.folga && A.folga())) { h.estado = 'entra'; h.t = 0; }
       } else if (h.estado === 'entra') {
-        if (anda(h, h.pega, dt)) { h.estado = 'pega'; h.t = 0; }
+        if (h.via) { if (anda(h, h.via, dt)) h.via = null; } // primeiro dobra a esquina
+        else if (anda(h, h.pega, dt)) { h.estado = 'pega'; h.t = 0; }
       } else if (h.estado === 'pega') {
         vira(h, R.yawPega, dt);
         if (!h.obj) { h.obj = R.objeto(); h.obj0 = R.origem(); }
@@ -210,7 +214,7 @@ export function criaAjudantes(A) {
       } else if (h.estado === 'danca') { // jogou no caminhão: dancinha virado pra câmera, e vai embora
         const c = window.__cam; if (c) vira(h, Math.atan2(c.position.x - h.pos.x, c.position.z - h.pos.z), dt);
         if (h.t > h.durDanca && (foiAgradecido(h) || h.t > h.durDanca + 12)) { // acabou a dancinha (e o tio já agradeceu): tchauzinho pra câmera
-          if (h.dAct) h.dAct.fadeOut(.3); h.andar.reset().fadeIn(.3).play(); h.andar.timeScale = 0; h.estado = 'tchau'; h.t = 0; h.durTchau = fila.length + lista.length > 3 ? 1.0 : 2.1;
+          if (h.dAct) h.dAct.fadeOut(.3); h.andar.reset().fadeIn(.3).play(); h.andar.timeScale = 0; h.estado = 'tchau'; h.t = 0; h.durTchau = fila.length + lista.length > 3 ? 1.6 : 3.0; // 3 s de tchau com a câmera nele
           const a = performance.now(); if (a - ultimoFocoSai > 5000) { h.focoSai = true; ultimoFocoSai = a; }
         }
       } else if (h.estado === 'tchau') {
@@ -218,7 +222,7 @@ export function criaAjudantes(A) {
         h.andar.timeScale = 0;
         if (h.t > (h.durTchau || 2.1)) { h.andar.timeScale = 1; h.estado = 'volta'; h.t = 0; h.focoSai = false; }
       } else if (h.estado === 'volta') {
-        if (anda(h, h.volta, dt)) h.estado = 'sai';
+        if (anda(h, h.volta, dt)) { h.estado = 'sai'; h.t = 0; const a = performance.now(); if (a - ultimoFocoEsq > 5000) { h.focoEsq = true; ultimoFocoEsq = a; } } // chegou na esquina: a câmera mostra ele saindo
       } else if (h.estado === 'sai') {
         if (anda(h, h.sai, dt)) { tira(h); lista.splice(i, 1); continue; }
       }
