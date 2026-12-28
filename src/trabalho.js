@@ -648,6 +648,16 @@ export function criaTrabalho(C) {
   const malvo = criaMalvo({ scene, J, RUA, PILHA, PEGA, ENTREGA, BOCA, CAMINHAO, TRASEIRA, CESTO, CESTO_R, AX0, AX1, AZ0, AZ1, CAIXA: { x0: CX0, x1: CX1, z0: CZ0, z1: CZ1 }, tio: () => tio, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, restam, PACOTE, somJogar, ikBraco: C.ikBraco,
     emCena: () => !!(pres && pres.temCena()) || !!J.festaCam || !!window.__cenaAtual, colide: (p, mx, mz) => { tiraDosObjetos(p, mx, mz); tiraDoCaminhao(p); p.x = Math.max(AX0 + .3, Math.min(RUA + 9.6, p.x)); }, chaoY, relata });
   // ---------------- todo quadro (depois do esqueleto andar): pacote na mão, voos, caminhão
+  const _mq = new THREE.Quaternion(), _mv1 = new THREE.Vector3(), _mv2 = new THREE.Vector3(), _mv3 = new THREE.Vector3();
+  const maoNaBola = (mao, centro) => { // gira a mão pra os dedos abraçarem a bola (dedos pra frente, palma pra dentro)
+    if (!mao || !mao.children.length) return;
+    const dedo = mao.children.find(o => /Middle1$/.test(o.name)) || mao.children[0];
+    mao.getWorldPosition(_mv1); dedo.getWorldPosition(_mv2); const atual = _mv2.sub(_mv1).normalize();
+    _mv3.copy(centro).sub(_mv1); const r = _mv3.length(); _mv3.normalize(); // pulso → centro da bola
+    const fw = _mv1.set(Math.sin(tio.yaw), 0, Math.cos(tio.yaw)); const alvo = fw.clone().addScaledVector(_mv3, .55).normalize(); // dedos pra frente, curvando pra bola
+    _mq.setFromUnitVectors(atual, alvo); const pq = mao.parent.getWorldQuaternion(new THREE.Quaternion());
+    const wq = mao.getWorldQuaternion(new THREE.Quaternion()); wq.premultiply(_mq); mao.quaternion.copy(pq.invert().multiply(wq));
+  };
   const ossos = {};
   tio.obj.traverse(o => { if (o.isBone && /LeftHand$/.test(o.name)) ossos.e = o; if (o.isBone && /RightHand$/.test(o.name)) ossos.d = o; });
   const osT = {}; tio.obj.traverse(o => { if (o.isBone) { const n = o.name.replace(/^mixamorig:?/, ''); if (!osT[n]) osT[n] = o; } });
@@ -688,13 +698,18 @@ export function criaTrabalho(C) {
     if (J.carregando && J.estado === 'livre' && osT.LeftArm && osT.RightArm && C.ikBraco) { // as duas mãos encostadas na bola
       osT.LeftArm.getWorldPosition(_w); osT.RightArm.getWorldPosition(_wo); const f = _wf.set(Math.sin(tio.yaw), 0, Math.cos(tio.yaw));
       const m = _w.clone().add(_wo).multiplyScalar(.5).addScaledVector(f, .3); m.y -= .3; const l = new THREE.Vector3(f.z, 0, -f.x);
-      C.ikBraco([osT.LeftArm, osT.LeftForeArm, osT.LeftHand], m.clone().addScaledVector(l, .13), l.clone());
-      C.ikBraco([osT.RightArm, osT.RightForeArm, osT.RightHand], m.clone().addScaledVector(l, -.13), l.clone().negate());
-    }
+      J.bolaM = (J.bolaM || new THREE.Vector3()).copy(m); // a bola fica aqui; os pulsos ficam por fora, um de cada lado
+      const pe = m.clone().addScaledVector(l, RB + .045).addScaledVector(f, -.05), pd = m.clone().addScaledVector(l, -RB - .045).addScaledVector(f, -.05);
+      C.ikBraco([osT.LeftArm, osT.LeftForeArm, osT.LeftHand], pe, l.clone());
+      C.ikBraco([osT.RightArm, osT.RightForeArm, osT.RightHand], pd, l.clone().negate());
+      maoNaBola(osT.LeftHand, m); maoNaBola(osT.RightHand, m);
+    } else J.bolaM = null;
     if (J.carregando && ossos.e && ossos.d) {
-      ossos.e.getWorldPosition(_a); ossos.d.getWorldPosition(_b);
-      const c = J.carregando; c.position.copy(_a).add(_b).multiplyScalar(.5);
-      c.position.x += Math.sin(tio.yaw) * .06; c.position.z += Math.cos(tio.yaw) * .06; c.position.y += .02;
+      const c = J.carregando;
+      if (J.bolaM) c.position.copy(J.bolaM); else {
+        ossos.e.getWorldPosition(_a); ossos.d.getWorldPosition(_b); c.position.copy(_a).add(_b).multiplyScalar(.5);
+        c.position.x += Math.sin(tio.yaw) * .06; c.position.z += Math.cos(tio.yaw) * .06; c.position.y += .02;
+      }
       c.rotation.set(0, tio.yaw, 0);
     }
     for (let i = J.voos.length - 1; i >= 0; i--) {
