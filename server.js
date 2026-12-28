@@ -191,11 +191,15 @@ function contextoJogo() {
 }
 // ---- linha de segurança: o tio nunca fala o que o TikTok pune (o comentário continua aparecendo; só a RESPOSTA é protegida) ----
 const normSeg = (t) => ' ' + String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[0@]/g, 'o').replace(/[1!]/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/(.)\1{2,}/g, '$1').replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ') + ' ';
-const RE_PROIBIDO = / (porra|caralh\w*|merda|bosta|puta\w*|puto|fod\w*|buceta|bucet\w*|cu|cuzao|pinto|pau|penis|piroca|rola|xota|xoxota|xereca|punheta|siririca|boquete|gozar|gozou|tesao|sexo|sexual|transar|transa|pelad\w*|nudes?|porn\w*|bunda|rab[ao]|safad\w*|sexy|femboy\w*|futanari|hentai|tarad\w*|putaria|baseado|roub\w*|assalt\w*|sequestr\w*|matar|matou|mataram|matei|mata lo|assassin\w*|arma|armas|revolver|pistola|tiro|tiros|facada|esfaque\w*|estupr\w*|droga|drogas|maconha|cocaina|crack|cheira|cheirar|bix(a|inha)|bich(a|inha)|viad\w*|sapatao|traveco|macaco|nazi\w*|hitler|suicid\w*|gay|gays|gayzinho|baitola|boiola|goz[oa]|gozad\w*|macac[ao]s|macaquinh\w*|pret[ao]s?|pretinh\w*|negr[ao]s?|neguinh\w*|nega|nego|crioul\w*|branquel\w*|escrav\w*|macumb\w*|kkk|ku klux) /;
+const RE_PROIBIDO = / (porra|caralh\w*|merda|bosta|puta\w*|puto|fod\w*|buceta|bucet\w*|cu|cuzao|pinto|pau|penis|piroca|rola|xota|xoxota|xereca|punheta|siririca|boquete|gozar|gozou|tesao|sexo|sexual|transar|transa|pelad\w*|nudes?|porn\w*|bunda|rab[ao]|safad\w*|sexy|femboy\w*|futanari|hentai|tarad\w*|putaria|baseado|roub\w*|assalt\w*|sequestr\w*|matar|matou|mataram|matei|mata lo|assassin\w*|arma|armas|revolver|pistola|tiro|tiros|facada|esfaque\w*|estupr\w*|droga|drogas|maconha|cocaina|crack|cheira|cheirar|bix(a|inha)|bich(a|inha)|viad\w*|sapatao|traveco|macaco|nazi\w*|hitler|suicid\w*|gay|gays|gayzinho|baitola|boiola|goz[oa]|gozad\w*|macac[ao]s|macaquinh\w*|pretinh\w*|neguinh\w*|crioul\w*|branquel\w*|escrav\w*|macumb\w*|kkk|ku klux) /;
 const RE_INOCENTE = / (passar\w*|passaro\w*|ave|aves|pombo\w*|gaivota\w*|garca\w*|jornal|jornais|pacote\w*|vento|ventania) | (matar|matou|mataram|matei) (a |o )?(fome|saudade|sede|tempo|aula|trabalho|serviço|servico)/;
 // religião, raça e piada de sexo: o Tio e o Malvo NÃO comentam (desconversam), mas o comentário continua na tela
 const RE_DESVIA = / (umbanda|candomble|terreiro|orixa\w*|despacho|pai de santo|mae de santo|macumbeir\w*|feitic\w*|raca|racis\w*|cor da pele|fur(ou|ar|a) a (rochelle|mulher|esposa|sua|tua|mae|irma|namorada)|com(er|eu|e) a (rochelle|mulher|esposa|sua|tua|mae|irma|namorada)|lesbic\w*|trans|travesti\w*|homossex\w*|hetero\w*) /;
-const arriscado = (t) => { if (RE_DESVIA.test(normSeg(t))) return true; const n = normSeg(t); if (!RE_PROIBIDO.test(n)) return false; return !(RE_INOCENTE.test(n) && !RE_PROIBIDO.test(n.replace(/ roub\w* /g, ' ').replace(/ (matar|matou|mataram|matei) /g, ' '))); };
+// "preto"/"negro" só contam quando são sobre uma pessoa ou zoação ("carro preto" e "café preto" passam normais)
+const RE_COR_W = / (pret[ao]s?|negr[ao]s?|nega|nego) /;
+const RE_COR_ZOA = / (seu|sua|teu|tua|vc|voce|voces|tu|esse|essa|esses|essas|ele|ela|eh|e|sou|somos|cara de|tem cara|todo|toda|feio|feia|fedid\w*|sujo|suja|imund\w*|nojent\w*|lixo|safad\w*|macaco|macaca|burro|burra|tio|malvo|julius) (pret[ao]s?|negr[ao]s?|nega|nego) | (pret[ao]s?|negr[ao]s?|nego|nega) (feio|feia|fedid\w*|sujo|suja|imund\w*|nojent\w*|lixo|safad\w*|macaco|macaca|burro|burra|safado|ladrao|vagabund\w*|fdp) /;
+const corZoa = (t) => RE_COR_ZOA.test(normSeg(t));
+const arriscado = (t) => { if (RE_DESVIA.test(normSeg(t)) || corZoa(t)) return true; const n = normSeg(t); if (!RE_PROIBIDO.test(n)) return false; return !(RE_INOCENTE.test(n) && !RE_PROIBIDO.test(n.replace(/ roub\w* /g, ' ').replace(/ (matar|matou|mataram|matei) /g, ' '))); };
 const DESVIOS = [
   'rapaz, esse assunto eu nem comento, que eu tô aqui é pra carregar jornal!',
   'eita, mudando de assunto rapidinho: você viu o preço do arroz? Aquilo sim dá vontade de chorar!',
@@ -208,7 +212,8 @@ const DESVIOS = [
 // troca SÓ as palavras proibidas por •••, discreto (o resto do comentário/nome continua igual)
 function tarja(t) {
   t = String(t || ''); if (!t || !arriscado(t)) return t;
-  return t.replace(/[\p{L}\p{N}_@.'*-]+/gu, (w) => RE_PROIBIDO.test(' ' + normSeg(w).trim() + ' ') ? '•••' : w); // discreto: só três pontinhos
+  const zoa = corZoa(t);
+  return t.replace(/[\p{L}\p{N}_@.'*-]+/gu, (w) => { const n = ' ' + normSeg(w).trim() + ' '; return (RE_PROIBIDO.test(n) || (zoa && RE_COR_W.test(n))) ? '•••' : w; }); // discreto: só três pontinhos
 }
 // nenhum dos dois pode pedir dinheiro (nem ao chat, nem um ao outro): pix, empréstimo, pagar algo, moedas...
 const RE_PEDE_DINHEIRO = /\b(me|nos|pra mim|manda|mande|passa|passe|faz|faça|faca|joga|jogue|empresta|empreste|emprestar|d[áa]|deixa|arruma|arranja|paga|pague|pagar|banca|banque|doa|doe|contribu\w*|ajuda)\b[^.!?]{0,28}\b(dinheir\w*|grana|pix|reais|real|trocad\w*|moed\w*|d[óo]lar\w*|bufunfa|cascalho|lanche|um troco|vaquinha|doa[çc]\w*)|\b(chave pix|faz(endo)? um pix|manda(r)? um pix)\b/i;
