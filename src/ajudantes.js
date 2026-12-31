@@ -7,7 +7,7 @@
 // =====================================================================
 import * as THREE from 'three';
 
-const MAX = 12;
+const MAX = 60; // todos de uma vez (até 60 na tela); a câmera abre quando passa de 20
 
 export function criaAjudantes(A) {
   // A: { scene, turma:()=>turmaKit, clonaPessoa, ossosBraco, ikBraco, passo:()=>n, J, RUA, PILHA, ENTREGA, CAMINHAO,
@@ -153,8 +153,9 @@ export function criaAjudantes(A) {
   function update(dt) {
     if (J.fase !== faseDosAjudantes) { if (lista.length || fila.length || voos.length) limpa(); faseDosAjudantes = J.fase; }
     const agora = performance.now();
-    if (lista.length < MAX && fila.length && agora > proxEntrada && A.turma()) {
-      const it = fila[0]; if (novo(it)) { fila.shift(); proxEntrada = agora + (fila.length > 20 ? 260 : 420); } else if (!rotaDe(it.fase)) fila.shift();
+    const emCena = !!window.__cenaAtual || (window.__festaAte || 0) > agora; // durante uma cena os novos ajudantes esperam (entram quando a cena acaba)
+    if (!emCena && lista.length < MAX && fila.length && agora > proxEntrada && A.turma()) {
+      const it = fila[0]; if (novo(it)) { fila.shift(); proxEntrada = agora + 140; } // um atrás do outro, em fila, quase juntos else if (!rotaDe(it.fase)) fila.shift();
     }
     for (let i = lista.length - 1; i >= 0; i--) {
       const h = lista[i], R = h.R; h.t += dt;
@@ -292,5 +293,5 @@ export function criaAjudantes(A) {
     for (const v of voos) { (v.R.tira || ((o) => scene.remove(o)))(v.o); v.R.libera(v.n); }
     lista.length = 0; fila.length = 0; voos.length = 0;
   }
-  return { foco, tapinha, vindo, montaCarrinho, update, chegam, chegaCarrinho, limpa, agradeceu, quantos: () => lista.length + fila.length, dbg: () => ({ fila: fila.length, l: lista.map(h => [h.estado, +h.pos.x.toFixed(1), +h.pos.z.toFixed(1), h.dNome || '']), clips: lista[0] && lista[0].acts ? Object.keys(lista[0].acts) : [], foco: (foco() || {}).estado || null }) };
+  return { foco, tapinha, vindo, montaCarrinho, update, chegam, chegaCarrinho, limpa, agradeceu, quantos: () => lista.length + fila.length, naTela: () => lista.length, dbg: () => ({ fila: fila.length, l: lista.map(h => [h.estado, +h.pos.x.toFixed(1), +h.pos.z.toFixed(1), h.dNome || '']), clips: lista[0] && lista[0].acts ? Object.keys(lista[0].acts) : [], foco: (foco() || {}).estado || null }) };
 }

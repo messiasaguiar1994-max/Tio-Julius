@@ -492,12 +492,17 @@ export function criaPresentes(P) {
             tudo.push({ t: 0, update(d) { this.t += d; const k = Math.min(1, this.t / .3); car.updateMatrixWorld(true); const fim = car.localToWorld(para.clone()); pc.position.lerpVectors(ini, fim, k); pc.position.y += Math.sin(k * Math.PI) * .5; if (k >= 1) { car.attach(pc); return false; } return true; } });
             somPapel();
           }
-          if (te > cargaVis * .2 + .4) { est = 'leva'; te = 0; }
+          if (te > cargaVis * .2 + .4) { est = 'leva'; te = 0;
+            // o tio fica no caminho do carrinho (sem saber): vai levar um empurrão
+            const a0 = car.position, b0 = V(ENTREGA.x, 0, ENTREGA.z + 1.6); this.lugar = V(a0.x + (b0.x - a0.x) * .55 + .35, 0, a0.z + (b0.z - a0.z) * .55); }
         } else if (est === 'leva') { // empurra correndo até o caminhão
           const chegou = pe.rota('leva', V(ENTREGA.x, 0, ENTREGA.z + 1.6), 4.4, dt);
           if (!chegou) pe.toca(pe.pe.acts.correndo ? 'correndo' : 'andar', 2.2);
           const fr = _a.set(Math.sin(pe.yaw), 0, Math.cos(pe.yaw));
           car.position.copy(pe.g.position).addScaledVector(fr, .95); car.position.y = chaoY(car.position.x); car.rotation.y = pe.yaw;
+          if (!this.empurrou && pe.g.position.distanceTo(tio.pos) < 1.35) { // "sai da frente!": empurrão e o tio vai ao chão
+            this.empurrou = true; this.queda = 0; this.qdir = V(tio.pos.x - pe.g.position.x, 0, tio.pos.z - pe.g.position.z).normalize(); this.lugar = null;
+            P.pop('😵 ' + (f.nome || '').slice(0, 14) + ': sai da frente!', '#fca5a5'); if (P.efeito) P.efeito('sai_da_frente', 1); }
           if (chegou) { est = 'despeja'; te = 0; pe.toca('andar', 0); }
         } else if (est === 'despeja') {
           while (soltos < carga.length && te > soltos * .12) {
@@ -524,6 +529,12 @@ export function criaPresentes(P) {
         return t < 60;
       },
       tio(dt) { // sai do caminho e fica olhando a cena
+        if (this.queda != null) { // levou o empurrão do carrinho: cai de cara e levanta
+          this.queda += dt; const q = this.queda;
+          if (q < .45) { tio.pos.x += this.qdir.x * 2.6 * dt; tio.pos.z += this.qdir.z * 2.6 * dt; tio.pos.y = chaoY(tio.pos.x); }
+          if (q < .05) tio.yaw = Math.atan2(this.qdir.x, this.qdir.z);
+          if (q < 2.3) P.anim('caindo_de_cara', .08, 1.35); else if (q < 4.2) P.anim('levantando_do_chao', .15, 1.15); else this.queda = null;
+          return; }
         if (this.lugar) { const dx = this.lugar.x - tio.pos.x, dz = this.lugar.z - tio.pos.z, d = Math.hypot(dx, dz);
           if (d > .12) { const s2 = Math.min(d, 2.4 * dt); tio.pos.x += dx / d * s2; tio.pos.z += dz / d * s2; tio.pos.y = chaoY(tio.pos.x); tio.yaw = Math.atan2(dx, dz); P.anim('andar', .2); return; }
           this.lugar = null; }
@@ -739,7 +750,7 @@ export function criaPresentes(P) {
     el.innerHTML = '<div class="tt">🎉 CAMINHÃO CHEIO! · 🏆 TOP 5</div>' + (lista.length ? lista.map(([nome, d], i) =>
       `<div class="lin"><span class="md">${medalha[i]}</span>${d.foto ? `<img src="${/^https?:/.test(d.foto) ? 'foto?u=' + encodeURIComponent(d.foto) : esc(d.foto)}" onerror="this.style.visibility='hidden'">` : '<span class="sf">🙂</span>'}<span class="nm">${esc(nome.slice(0, 18))}</span><span class="qt">${d.d || 0} 💎</span></div>`).join('')
       : '<div class="lin"><span class="nm">O Tio carregou tudo sozinho hoje!</span></div>');
-    el.classList.add('mostra'); document.body.classList.add('na-festa'); clearTimeout(top3.t); top3.t = setTimeout(() => { el.classList.remove('mostra'); document.body.classList.remove('na-festa'); }, 9000);
+    el.classList.add('mostra'); document.body.classList.add('na-festa'); clearTimeout(top3.t); top3.t = setTimeout(() => { el.classList.remove('mostra'); document.body.classList.remove('na-festa'); }, 14000);
   }
   // z na calçada sem poste/hidrante/semáforo entre a câmera (na rua) e o tio, e longe do caminhão
   function zLivre(z) {
@@ -782,6 +793,7 @@ export function criaPresentes(P) {
   P.C.anima((dt) => {
     try { updateCafe(dt); } catch (e) { console.log('café:', e.message); }
     window.__cenaAtual = cena ? { tipo: cena.tipo, t: cena.t } : null;
+    { const estrela = !!cena && (cena.tipo === 'carrinho' || cena.tipo === 'empilhadeira'); if (estrela !== document.body.classList.contains('cena-estrela')) document.body.classList.toggle('cena-estrela', estrela); }
     if (cena) {
       cena.t += dt;
       let ok = true; try { ok = cena.update(dt); } catch (e) { console.log('cena:', e.message); ok = false; }

@@ -105,7 +105,7 @@ function shutterTex() {
     noise(g, w, h, .2, 700);
   });
 }
-const TAGS = ['FRESH', 'DEF', 'BX84', 'KING', 'BOOM', 'JULIUS', 'CREW', 'RAD', 'WILD', 'BEAT', 'DOPE', 'TIO', 'FUNK', 'JAM', 'SUPER'];
+const TAGS = ['FRESH', 'DEF', 'BX84', 'KING', 'BOOM', 'JULIUS', 'CREW', 'RAD', 'WILD', 'BEAT', 'COOL', 'TIO', 'FUNK', 'JAM', 'SUPER'];
 function graffitiTex() {
   return canvasTex(256, 128, (g, w, h) => {
     g.clearRect(0, 0, w, h);

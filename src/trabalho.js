@@ -683,7 +683,7 @@ export function criaTrabalho(C) {
     // câmera no mouse (clicar e arrastar / rodinha): fica onde você deixou enquanto joga; parado ~10 s, volta pra frente do tio
     if (controlando && camUser.ate > agora) camUser.ate = Math.max(camUser.ate, agora + 10000);
     const mouse = agora < camUser.ate;
-    if (!mouse) { let d = alvo - camAng; d = Math.atan2(Math.sin(d), Math.cos(d)); camAng += d * Math.min(1, dt * 2.8); camUser.pitch += (.2 - camUser.pitch) * Math.min(1, dt * 2); camUser.dist += (5.4 - camUser.dist) * Math.min(1, dt * 2); }
+    if (!mouse) { let d = alvo - camAng; d = Math.atan2(Math.sin(d), Math.cos(d)); camAng += d * Math.min(1, dt * 2.8); camUser.pitch += (.2 - camUser.pitch) * Math.min(1, dt * 2); const multidao = Math.max(0, ((ajud.naTela && ajud.naTela()) || 0) - 20); camUser.dist += (5.4 + Math.min(7, multidao * .3) - camUser.dist) * Math.min(1, dt * 1.5); /* mais de 20 ajudantes: a câmera abre pra caber todo mundo */ }
     else camAlvoAnt = null;
     // o Chris corre do lado do pai: a câmera mira no meio dos dois e se afasta um pouco pra caber os dois
     let cx = tio.pos.x, cz = tio.pos.z, abre = 0; const cv = chris.pronto() && J.fase === 'jornal' ? chris.M.pos : null;

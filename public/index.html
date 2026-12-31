@@ -50,6 +50,10 @@
     background: rgba(17,24,39,.86); border: calc(var(--u) * .45) solid #fbbf24; border-radius: calc(var(--u) * 3); padding: calc(var(--u) * 1.2) calc(var(--u) * 2.4); min-width: 56%; box-shadow: 0 0 calc(var(--u) * 4) rgba(251,191,36,.5);
     color: #fff; font: 800 calc(var(--u) * 2.55) Arial, sans-serif; }
   .na-festa #converse { opacity: 0; transition: .4s; }
+  .na-festa #balao { opacity: 0 !important; } #top3 { z-index: 60 !important; } /* o Top 5 da festa fica por cima de tudo */
+  /* cena da capivara / do chapéu: o palco é de quem mandou — some todo o resto */
+  body.cena-estrela #placa, body.cena-estrela #converse, body.cena-estrela #rosa-aj, body.cena-estrela #cardapio, body.cena-estrela #jogo-pops, body.cena-estrela #cont-baloes, body.cena-estrela #barra-baloes, body.cena-estrela #recado { opacity: 0 !important; transition: opacity .4s; }
+  body.cena-estrela #balao { scale: 1.3; transform-origin: top left; }
   #top3.mostra { opacity: 1; transform: translate(-50%, 0) scale(1); }
   .na-festa #rosa-aj { opacity: 0; transition: .4s; }
   /* cena rolando (ajudante da rosa ou qualquer outra): a cena fica por cima do
