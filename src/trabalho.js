@@ -665,7 +665,7 @@ export function criaTrabalho(C) {
       cp.set(cx, tio.pos.y + 3.6, tio.pos.z + 5.6); cl.set(cx - .3, 1.05, tio.pos.z - 2.6); return [cp, cl];
     }
     if (J.festaCam) { cp.copy(J.festaCam.cp); cl.copy(J.festaCam.cl); return [cp, cl]; } // caminhão cheio: câmera parada mostrando o tio e a turma
-    const mf = malvo.foco() || chris.foco() || (window.__verMalvo && malvo.pronto() ? malvo.M : null); // o Malvo está falando: a câmera vai pra frente dele (__verMalvo: só pra teste)
+    const mf = malvo.foco() || (window.__verMalvo && malvo.pronto() ? malvo.M : null); // o Malvo está falando: a câmera vai pra frente dele (__verMalvo: só pra teste)
     if (mf) { const fx = Math.sin(mf.yaw), fz2 = Math.cos(mf.yaw); cp.set(Math.max(RUA - 3, mf.pos.x + fx * 3.4), mf.pos.y + 1.75, mf.pos.z + fz2 * 3.4); cl.set(mf.pos.x, mf.pos.y + 1.6, mf.pos.z); return [cp, cl]; }
     const fh = !J.fim && ajud.foco && ajud.foco();
     if (fh && (fh.estado === 'vaiTio' || fh.estado === 'tapinha' || fh.comTio)) { // os dois no quadro: câmera de lado, pelo lado da rua

@@ -220,7 +220,7 @@ function tarja(t) {
 const RE_PEDE_DINHEIRO = /\b(me|nos|pra mim|manda|mande|passa|passe|faz|faça|faca|joga|jogue|empresta|empreste|emprestar|d[áa]|deixa|arruma|arranja|paga|pague|pagar|banca|banque|doa|doe|contribu\w*|ajuda)\b[^.!?]{0,28}\b(dinheir\w*|grana|pix|reais|real|trocad\w*|moed\w*|d[óo]lar\w*|bufunfa|cascalho|lanche|um troco|vaquinha|doa[çc]\w*)|\b(chave pix|faz(endo)? um pix|manda(r)? um pix)\b/i;
 const pedeDinheiro = (t) => !!t && RE_PEDE_DINHEIRO.test(t);
 // também trocadas: soar como ir atrás de alguém de verdade, ou insinuar fumar/beber/droga
-const RE_FALA_RUIM = /\b(se eu te (encontr|ach|peg|ver)\w*|te (encontr|ach|peg)\w* (na|l[aá])|vou (atr[aá]s|te buscar|na sua casa)|sei onde (tu|voc[eê]) mora|na sa[ií]da (eu|te)|fumar alguma coisa|fumo (um|uma|unzinho)|vou (fumar|encher a cara)|eu (fumo|bebo|cheiro)\b|bora fumar|bora beber (?!(á|a)gua|suco|refri|caf)|vou beber (?!(á|a)gua|suco|refri|caf))/i;
+const RE_FALA_RUIM = /\b(se eu te (encontr|ach|peg|ver)\w*|te (encontr|ach|peg)\w* (na|l[aá])|vou (atr[aá]s|te buscar|na sua casa)|sei onde (tu|voc[eê]) mora|na sa[ií]da (eu|te)|t[oô] de olho( em (tu|voc[eê]|ti))?|tu vai ver|vai se arrepender|cuidado comigo|fumar alguma coisa|fumo (um|uma|unzinho)|vou (fumar|encher a cara)|eu (fumo|bebo|cheiro)\b|bora fumar|bora beber (?!(á|a)gua|suco|refri|caf)|vou beber (?!(á|a)gua|suco|refri|caf))/i;
 const falaRuim = (t) => !!t && RE_FALA_RUIM.test(t);
 const semKKK = (t) => typeof t === 'string' ? t.replace(/(^|[^a-z0-9])k{2,}(?=$|[^a-z0-9])[!?.,]*\s*/gi, '$1').replace(/\s{2,}/g, ' ').trim() : t; // eles nunca falam "kkk"/"KKK"
 const seguraFala = (t0, nome) => { const t = semKKK(t0); return segura1(t, nome); };

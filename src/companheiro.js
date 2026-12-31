@@ -155,7 +155,7 @@ export function criaCompanheiro(A, O = {}) {
     M.fantasma = Math.max(0, (M.fantasma || 0) - dt);
     // empacou? (poste, hidrante...): olha se está chegando mais perto do lugar dele a cada segundo
     M.progT = (M.progT || 0) + dt; if (M.progT > .8) { const ant = M.dAnt == null ? d : M.dAnt; M.semAvanco = (d > .8 && ant - d < .2) ? (M.semAvanco || 0) + M.progT : 0; M.dAnt = d; M.progT = 0; }
-    M.preso = M.semAvanco || 0; if (M.preso > 2.6) { M.fantasma = 1.6; M.semAvanco = 0; }
+    M.preso = M.semAvanco || 0; if (M.preso > 1.6) { M.fantasma = 2.4; M.semAvanco = 0; }
     if (d > .35) vira(Math.atan2(dx, dz), dt, 7); else if (t) vira(t.yaw, dt, 6); // anda virado pra onde vai (igual o tio)
     const fx = Math.sin(M.yaw), fz = Math.cos(M.yaw), ps = passoDe((dx * fx + dz * fz) / d, (-dx * fz + dz * fx) / d, !!M.obj);
     // só troca o tipo de passo (frente/lado/costas) se a direção nova durar um pouquinho: sem trocar de animação a cada quadro
@@ -223,7 +223,8 @@ export function criaCompanheiro(A, O = {}) {
         else { M.estado = 'folgaCurta'; M.t = 0; toca('sim_sarcastico', .2, 1); }
       }
       // o tio arremessou: ele arremessa também (se estiver com bola e perto do cesto)
-      else if (M.obj && (t.__estadoJ === 'jogar' || (parado && !t.__carregando)) && Math.abs(M.pos.z - A.ENTREGA.z) < 2.2) { M.estado = 'joga'; M.t = 0; toca(JOGA, .12, 1.4); }
+      // joga: junto com o tio, ou assim que o tio já jogou o dele (nunca volta com o pacote na mão)
+      else if (M.obj && t.__estadoJ !== 'pegar' && (t.__estadoJ === 'jogar' || !t.__carregando) && (Math.abs(M.pos.z - A.ENTREGA.z) < 2.6 || !t.__carregando)) { M.estado = 'joga'; M.t = 0; toca(JOGA, .12, 1.4); }
       else if (parado) { // parado do lado do tio: faz pose, se achando
         if (!M.clipFolga || M.t > M.dur) { M.clipFolga = FOLGA_P.filter(n => M.acts[n])[Math.floor(Math.random() * FOLGA_P.length)] || PARADO; M.dur = 5 + Math.random() * 6; M.t = 0; }
         toca(M.obj ? PARADO : (t.__andando ? PARADO : M.clipFolga), .35, 1);
@@ -249,7 +250,7 @@ export function criaCompanheiro(A, O = {}) {
     if (M.braco > .02 && M.estado !== 'joga') { const p = M.obj ? M.obj.position : frente(_c); maos(new THREE.Vector3().copy(M.pos).setY(p.y - .35).lerp(p, M.braco)); }
     // pacote voando pro caminhão
     for (let i = M.voos.length - 1; i >= 0; i--) {
-      const v = M.voos[i]; v.t += dt / (O.arcoT || 1.3); const k = Math.min(1, v.t);
+      const v = M.voos[i]; v.dur = v.dur || Math.max(O.arcoT || 1.3, Math.min(1.6, v.de.distanceTo(v.para) / 9)); v.t += dt / v.dur; const k = Math.min(1, v.t);
       v.o.position.lerpVectors(v.de, v.para, k); v.o.position.y += Math.sin(k * Math.PI) * (O.arcoH || 5.5); v.o.rotation.z += dt * 8;
       if (k >= 1) { M.voos.splice(i, 1); A.tiraPacote(v.o); J.voando = Math.max(0, J.voando - v.n); A.chegouNoCaminhao(v.n); }
     }
