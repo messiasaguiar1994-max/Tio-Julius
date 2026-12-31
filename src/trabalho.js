@@ -649,7 +649,7 @@ export function criaTrabalho(C) {
     emCena: () => !!(pres && pres.temCena()) || !!J.festaCam || !!window.__cenaAtual, colide: (p, mx, mz) => { tiraDosObjetos(p, mx, mz); tiraDoCaminhao(p); p.x = Math.max(AX0 + .3, Math.min(RUA + 9.6, p.x)); }, chaoY, relata };
   const malvo = criaMalvo(A_TRAB);
   // ---------------- o Chris (filho do tio): trabalha junto, sempre do lado do pai mais longe do Malvo (morre de medo dele)
-  const chris = criaMalvo(A_TRAB, { modelo: 'models/chris.glb', nome: 'CHRIS', cor: '#7dd3fc', altura: 1.5, lado: -1, dist: 1.25, placaY: .45,
+  const chris = criaMalvo(A_TRAB, { modelo: 'models/chris.glb', nome: 'CHRIS', semPlaca: true, cor: '#7dd3fc', altura: 1.5, lado: -1, dist: 1.25, placaY: .45,
     evita: () => (malvo.pronto() && J.fase === 'jornal' ? malvo.M.pos : null), folga: ['olhando_em_volta', 'trocando_peso_de_perna', 'entediado'], fala: ['conversando', 'apontando', 'nao_irritado'] });
   // ---------------- todo quadro (depois do esqueleto andar): pacote na mão, voos, caminhão
   const _mq = new THREE.Quaternion(), _mv1 = new THREE.Vector3(), _mv2 = new THREE.Vector3(), _mv3 = new THREE.Vector3();
