@@ -54,6 +54,7 @@ export function criaCompanheiro(A, O = {}) {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); sp.scale.set(.5, .14, 1); sp.renderOrder = 5; scene.add(sp); sp.visible = false;
     return sp;
   })();
+  if (O.semPlaca) placa.material.visible = false; // o Chris não usa nome em cima da cabeça
   // sombra redonda
   { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const gr = x.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
     const sh = new THREE.Mesh(new THREE.CircleGeometry(.55, 20), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: .45, depthWrite: false }));
