@@ -2515,7 +2515,12 @@ function loop() {
   if (perf.t > 1) { // confere a cada 1 s (reage rápido, antes de engasgar)
     const fps = perf.n / perf.t; perf.n = 0; perf.t = 0;
     perf.hist.push(fps); if (perf.hist.length > 30) perf.hist.shift();
-    const teto = Math.max(...perf.hist) >= 45 ? 60 : 30; // OBS limita em 30
+    // teto de quadros: 60 no navegador, 30 no OBS... ou o que o OBS estiver usando (20, 24, 25).
+    // Se o jogo roda PARADINHO num número abaixo de 30 (sem oscilar), é o OBS que limita, não o PC travando:
+    // aí NÃO baixa a nitidez (antes ficava em 60% a live inteira com o OBS em 20 FPS).
+    const mxH = Math.max(...perf.hist), ultH = perf.hist.slice(-10);
+    const estavel = ultH.length >= 8 && Math.max(...ultH) - Math.min(...ultH) < 2.5;
+    const teto = mxH >= 45 ? 60 : (mxH >= 27 || !estavel) ? 30 : Math.max(15, Math.round(Math.max(...ultH)));
     const agoraP = performance.now();
     // momento pesado (cena, festa ou muitos ajudantes): alivia ANTES de engasgar, pra placa de vídeo sobrar pro OBS
     let pesado = false; try { pesado = !!window.__cenaAtual || (window.__festaAte || 0) > agoraP || (trabalho && trabalho.ajudantes && trabalho.ajudantes() >= 5); } catch { }
