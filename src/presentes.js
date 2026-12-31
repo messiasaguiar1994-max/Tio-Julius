@@ -507,7 +507,7 @@ export function criaPresentes(P) {
           car.position.copy(pe.g.position).addScaledVector(fr, .95); car.position.y = chaoY(car.position.x); car.rotation.y = pe.yaw;
           if (!this.empurrou && pe.g.position.distanceTo(tio.pos) < 1.35) { // "sai da frente!": empurrão e o tio vai ao chão
             this.empurrou = true; this.queda = 0; this.qdir = V(tio.pos.x - pe.g.position.x, 0, tio.pos.z - pe.g.position.z).normalize(); this.lugar = null;
-            P.pop('😵 ' + (f.nome || '').slice(0, 14) + ': sai da frente!', '#fca5a5'); if (P.efeito) P.efeito('sai_da_frente', 1); }
+            P.pop('😵 ' + (f.nome || '').slice(0, 14) + ': sai da frente!', '#fca5a5'); tocar('sons/sai_da_frente.mp3', 1); }
           if (chegou) { est = 'despeja'; te = 0; pe.toca('andar', 0); }
         } else if (est === 'despeja') {
           while (soltos < carga.length && te > soltos * .12) {
@@ -548,7 +548,7 @@ export function criaPresentes(P) {
         if (alvo) tio.yaw = Math.atan2(alvo.x - tio.pos.x, alvo.z - tio.pos.z);
       },
       cam(cp, cl) {
-        if (est === 'chega' && carro) { cp.set(RUA - 2.6, 1.8, zPara + 6 * this.lado * -1 + (this.lado > 0 ? 0 : 0)); cp.z = this.lado > 0 ? Math.min(carro.position.z + 6, zPara + 6) : Math.max(carro.position.z - 6, zPara - 6); cl.set(carro.position.x, .9, carro.position.z); return true; }
+        if (est === 'chega' && carro) { cp.set(RUA - 5.2, 2.3, /* da calçada do outro lado: nenhum carro da rua passa na frente da câmera */ zPara + 6 * this.lado * -1 + (this.lado > 0 ? 0 : 0)); cp.z = this.lado > 0 ? Math.min(carro.position.z + 6, zPara + 6) : Math.max(carro.position.z - 6, zPara - 6); cl.set(carro.position.x, .9, carro.position.z); return true; }
         if ((est === 'parou' || est === 'danca1') && carro) { const v = this.var; cp.set(X + v.cx, v.cy, zPara + v.cz); cl.set(X + 1.6, 1.15, zPara + .1); return true; }
         if (pe && car && est === 'vaiCarrinho' && pe.g.position.distanceTo(car.position) > 3.2) { cp.copy(pe.g.position).add(_b.set(-2.9, 2.0, 2.6 * (this.var.cz > 3.5 ? 1 : -1))); cl.copy(pe.g.position).add(_b.set(0, 1.0, 0)); return true; }
         if (pe && car && ((est === 'vaiCarrinho' && pe.g.position.distanceTo(car.position) < 3.2) || est === 'enche')) { // juntando os jornais no carrinho
