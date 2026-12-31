@@ -527,7 +527,7 @@ const fila = []; let tocando = false;
 // esconder o balão da cena nem mexer na fila
 let seguidasPres = 0;
 let falaGen = 0, falaAtual = null, cancelaFala = null, vozSrc = null, balaoCenaSeq = 0, seguraFilaAte = 0;
-function soltaMalvo() { if (tio.falaOutro) { tio.falaOutro = false; try { trabalho && trabalho.malvo && trabalho.malvo().falando(false); } catch { } } }
+function soltaMalvo() { if (tio.falaOutro) { const q = tio.falaOutro; tio.falaOutro = false; try { trabalho && trabalho[q] && trabalho[q]().falando(false); } catch { } } } // Malvo ou Chris terminou de falar
 function encerraFala(f) { soltaMalvo(); if (f && !f.__done) { f.__done = true; try { f.onDone && f.onDone(); } catch { } if (f.prioridadeCena && f.cenaId && trabalho && trabalho.agradecimentoFim) try { trabalho.agradecimentoFim(f.cenaId); } catch { } } }
 function interrompeFalaAtual(forca) {
   // presente novo chegando não corta o agradecimento/reclamação da cena
@@ -769,7 +769,7 @@ async function tocarProxima() {
   if (cancelada()) return; // interrompida antes de começar: a fila segue quando a cena deixar
   const f = fila.shift(); falaAtual = f; balaoCenaSeq++; // o balão agora é desta fala
   // fala do Malvo: quem fala é ele (a câmera vai pra ele e a boca do tio fica fechada)
-  soltaMalvo(); if (f.quem === 'malvo' && trabalho && trabalho.malvo && trabalho.malvo().pronto()) { tio.falaOutro = 'malvo'; try { trabalho.malvo().falando(true); } catch { } }
+  soltaMalvo(); if ((f.quem === 'malvo' || f.quem === 'chris') && trabalho && trabalho[f.quem] && trabalho[f.quem]().pronto()) { tio.falaOutro = f.quem; try { trabalho[f.quem]().falando(true); } catch { } }
   if (CFG.jogo && f.tipo === 'presente') { try { trabalho && trabalho.agradeceuAjudante && trabalho.agradeceuAjudante([f.nome, ...((f.pessoas || []).map(p => p.nome))]); } catch { } } // o ajudante dessa pessoa já pode ir embora
   seguidasPres = f.tipo === 'presente' ? seguidasPres + 1 : (f.festa ? seguidasPres : 0);
   if (f.prioridadeCena) seguraFilaAte = 0;
@@ -2642,6 +2642,8 @@ function botoesTeste() {
     bt('🌙 Dia / noite', () => window.__trocaNoite());
     bt('😠 Pergunta pro Malvo', () => window.__sock && window.__sock.emit('testeMalvo', 'pergunta'));
     bt('😤 Malvo provoca o tio', () => window.__sock && window.__sock.emit('testeMalvo', 'provoca'));
+    bt('🧒 Pergunta pro Chris', () => window.__sock && window.__sock.emit('testeMalvo', 'chris'));
+    bt('💬 Chris e Malvo juntos', () => window.__sock && window.__sock.emit('testeMalvo', 'juntos'));
   }
   document.getElementById('palco').appendChild(box);
 }
@@ -2660,7 +2662,7 @@ export function iniciar(cfg) {
   sock.on('jogoCtrl', (d) => { if (trabalho) trabalho.controleRemoto(d); });
   sock.on('torcida', (d) => { if (trabalho) trabalho.torcida(d); });
   sock.on('jogoPresente', (f) => { if (trabalho) try { trabalho.presente(f); } catch (e) { relata('presente no jogo: ' + e.message); } }); // jornais voam na hora
-  if (CFG.jogo) setInterval(() => { if (trabalho && sock.connected) { const J = trabalho.estado; sock.emit('jogoEstado', { noite: !!window.__noite, malvo: !!(trabalho.malvo && trabalho.malvo().pronto()), fase: J.fase, nivel: J.nivel, feitos: J.feitos, meta: J.meta, entregas: J.entregas, metaE: J.metaE, carregando: !!J.carregando, piloto: !!J.piloto, ajudantes: trabalho.ajudantes ? trabalho.ajudantes() : 0, caes: 0 }); } }, 5000);
+  if (CFG.jogo) setInterval(() => { if (trabalho && sock.connected) { const J = trabalho.estado; sock.emit('jogoEstado', { noite: !!window.__noite, malvo: !!(trabalho.malvo && trabalho.malvo().pronto()), chris: !!(trabalho.chris && trabalho.chris().pronto()), fase: J.fase, nivel: J.nivel, feitos: J.feitos, meta: J.meta, entregas: J.entregas, metaE: J.metaE, carregando: !!J.carregando, piloto: !!J.piloto, ajudantes: trabalho.ajudantes ? trabalho.ajudantes() : 0, caes: 0 }); } }, 5000);
   sock.on('status', (s) => setStatus(s.texto, s.ok));
   sock.on('fala', (f) => { f.onDone = () => sock.emit('tocou', f.id); receberFala(f); });
   sock.on('seguiu', novoSeguidor);

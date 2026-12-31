@@ -10,6 +10,7 @@ import { criaPresentes, tipoDoPresente } from './presentes.js'; // presentes do 
 import { criaAjudantes } from './ajudantes.js';
 import { criaRotulos } from './rotulos.js';
 import { criaMalvo } from './malvo.js';
+import { criaCompanheiro } from './companheiro.js';
 
 // animações da biblioteca (Mixamo) que o tio usa no trabalho
 const ANIMS = ['correndo', 'correndo_com_caixa', 'carregando_caixa', 'parado', 'pegando_objeto', 'arremessando', 'pulo', 'tropecando', 'comemorando',
@@ -275,6 +276,7 @@ export function criaTrabalho(C) {
   }
   function viraPara(p) { tio.yawAlvo = Math.atan2(p.x - tio.pos.x, p.z - tio.pos.z); }
   function pegar(doChao) {
+    tio.__pegarId = (tio.__pegarId || 0) + 1; // o Chris pega junto
     J.estado = 'pegar'; J.t = 0; J.doChao = doChao; viraPara(doChao ? doChao.position : PILHA);
     anim('pegando_objeto', .15, J.cafe && J.cafe.fase === 'turbo' ? 2.3 : 1.6);
   }
@@ -521,6 +523,7 @@ export function criaTrabalho(C) {
     if (pedeAcao) { pedeAcao = false; acaoBotao(); }
     const k = Math.hypot(ix, iz);
     const livre = J.estado === 'livre' || J.estado === 'pular';
+    tio.__andando = livre && k > .01 && !J.fim;
     if (livre && k > .01 && !J.fim) {
       ix /= k; iz /= k;
       // anda normal; segurando SHIFT, corre (o piloto automático corre)
@@ -560,6 +563,10 @@ export function criaTrabalho(C) {
   // ---------------- o Malvo: carrega jornal junto com o tio (trabalho comunitário), devagar e se achando
   const malvo = criaMalvo({ scene, J, RUA, PILHA, ENTREGA, BOCA, CAMINHAO, tio: () => tio, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, restam, PACOTE, somJogar, ikBraco: C.ikBraco,
     emCena: () => !!(pres && pres.temCena()) || !!J.festaCam || !!window.__cenaAtual, colide: (p, mx, mz) => { tiraDosObjetos(p, mx, mz); tiraDoCaminhao(p); p.x = Math.max(AX0 + .3, Math.min(RUA + 9.6, p.x)); }, chaoY, relata });
+  // ---------------- o Chris (filho do tio): corre do lado do pai, pega e joga pacote junto, sempre longe do Malvo (morre de medo dele)
+  const chris = criaCompanheiro({ ...({ scene, J, RUA, PILHA, ENTREGA, BOCA, CAMINHAO, tio: () => tio, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, restam, PACOTE, somJogar, ikBraco: C.ikBraco,
+    emCena: () => !!(pres && pres.temCena()) || !!J.festaCam || !!window.__cenaAtual, colide: (p, mx, mz) => { tiraDosObjetos(p, mx, mz); tiraDoCaminhao(p); p.x = Math.max(AX0 + .3, Math.min(RUA + 9.6, p.x)); }, chaoY, relata }), PEGA, ENTREGA, CAIXA: { x0: CX0, x1: CX1, z0: CZ0, z1: CZ1 } }, { modelo: 'models/chris.glb', nome: 'CHRIS', cor: '#7dd3fc', altura: 1.5, lado: -1, dist: 1.25, placaY: .45, arcoT: .65, arcoH: 1.15,
+    evita: () => (malvo.pronto() && J.fase === 'jornal' ? malvo.M.pos : null), folga: ['olhando_em_volta', 'trocando_peso_de_perna', 'entediado'], fala: ['conversando', 'apontando', 'nao_irritado'] });
   // ---------------- todo quadro (depois do esqueleto andar): pacote na mão, voos, caminhão
   const ossos = {};
   tio.obj.traverse(o => { if (o.isBone && /LeftHand$/.test(o.name)) ossos.e = o; if (o.isBone && /RightHand$/.test(o.name)) ossos.d = o; });
@@ -567,7 +574,9 @@ export function criaTrabalho(C) {
   const _w = new THREE.Vector3(), _wo = new THREE.Vector3(), _wf = new THREE.Vector3();
   C.anima((dt) => {
     try { ajud.update(dt); } catch (e) { relata('ajudantes: ' + e.message); }
+    tio.__estadoJ = J.estado; tio.__carregando = !!J.carregando;
     try { malvo.update(dt); } catch (e) { relata('Malvo: ' + e.message); }
+    try { chris.update(dt); } catch (e) { relata('Chris: ' + e.message); }
     // tchau (pelo painel): braço direito levantado, abanando
     if (J.fase === 'jornal' && J.tchauAte > performance.now() && !J.carregando && osT.RightArm && C.ikBraco) {
       const a = performance.now(); osT.RightArm.getWorldPosition(_wo);
@@ -656,7 +665,7 @@ export function criaTrabalho(C) {
       cp.set(cx, tio.pos.y + 3.6, tio.pos.z + 5.6); cl.set(cx - .3, 1.05, tio.pos.z - 2.6); return [cp, cl];
     }
     if (J.festaCam) { cp.copy(J.festaCam.cp); cl.copy(J.festaCam.cl); return [cp, cl]; } // caminhão cheio: câmera parada mostrando o tio e a turma
-    const mf = malvo.foco() || (window.__verMalvo && malvo.pronto() ? malvo.M : null); // o Malvo está falando: a câmera vai pra frente dele (__verMalvo: só pra teste)
+    const mf = malvo.foco() || chris.foco() || (window.__verMalvo && malvo.pronto() ? malvo.M : null); // o Malvo está falando: a câmera vai pra frente dele (__verMalvo: só pra teste)
     if (mf) { const fx = Math.sin(mf.yaw), fz2 = Math.cos(mf.yaw); cp.set(Math.max(RUA - 3, mf.pos.x + fx * 3.4), mf.pos.y + 1.75, mf.pos.z + fz2 * 3.4); cl.set(mf.pos.x, mf.pos.y + 1.6, mf.pos.z); return [cp, cl]; }
     const fh = !J.fim && ajud.foco && ajud.foco();
     if (fh && (fh.estado === 'vaiTio' || fh.estado === 'tapinha' || fh.comTio)) { // os dois no quadro: câmera de lado, pelo lado da rua
@@ -676,9 +685,13 @@ export function criaTrabalho(C) {
     const mouse = agora < camUser.ate;
     if (!mouse) { let d = alvo - camAng; d = Math.atan2(Math.sin(d), Math.cos(d)); camAng += d * Math.min(1, dt * 2.8); camUser.pitch += (.2 - camUser.pitch) * Math.min(1, dt * 2); camUser.dist += (5.4 - camUser.dist) * Math.min(1, dt * 2); }
     else camAlvoAnt = null;
-    const D = camUser.dist, hz = Math.cos(camUser.pitch) * D, ox = Math.sin(camAng) * hz, oz = Math.cos(camAng) * hz;
-    cp.set(mouse ? Math.max(RUA - 8.8, Math.min(RUA + 9.4, tio.pos.x + ox)) : Math.max(RUA - 3.2, tio.pos.x + ox), Math.max(.4, tio.pos.y + 1.25 + Math.sin(camUser.pitch) * D), tio.pos.z + oz);
-    cl.set(tio.pos.x - ox * .08, tio.pos.y + 1.25, tio.pos.z - oz * .08);
+    // o Chris corre do lado do pai: a câmera mira no meio dos dois e se afasta um pouco pra caber os dois
+    let cx = tio.pos.x, cz = tio.pos.z, abre = 0; const cv = chris.pronto() && J.fase === 'jornal' ? chris.M.pos : null;
+    if (cv) { const dd = Math.hypot(cv.x - tio.pos.x, cv.z - tio.pos.z); if (dd < 5) { cx = (cx + cv.x) / 2; cz = (cz + cv.z) / 2; abre = dd; } }
+    J.camCx = J.camCx == null ? cx : J.camCx + (cx - J.camCx) * Math.min(1, dt * 4); J.camCz = J.camCz == null ? cz : J.camCz + (cz - J.camCz) * Math.min(1, dt * 4); cx = J.camCx; cz = J.camCz;
+    const D = camUser.dist + (mouse ? 0 : abre * .9), hz = Math.cos(camUser.pitch) * D, ox = Math.sin(camAng) * hz, oz = Math.cos(camAng) * hz;
+    cp.set(mouse ? Math.max(RUA - 8.8, Math.min(RUA + 9.4, cx + ox)) : Math.max(RUA - 3.2, cx + ox), Math.max(.4, tio.pos.y + 1.25 + Math.sin(camUser.pitch) * D), cz + oz);
+    cl.set(cx - ox * .08, tio.pos.y + 1.2, cz - oz * .08);
     // trava: se a câmera fosse ficar dentro do caminhão (ou rente a ele), sai pelo lado da rua
     if (caminhao && caminhao.visible && cp.x > CX0 - .8 && cp.x < CX1 + .8 && cp.z > CZ0 - .8 && cp.z < CZ1 + 1.2) cp.x = CX0 - .8;
     return [cp, cl];
@@ -696,7 +709,7 @@ export function criaTrabalho(C) {
   setTimeout(() => aviso(`📰 DIA ${J.nivel}<small>carregar o caminhão do jornal</small>`, 4000), 1500);
   if (qs.get('piloto') === '1') setTimeout(() => piloto(true), 2500);
   const api = { depoisRender: (r) => { if (moto) moto.pip(r); }, mover, camera, presente, torcida, controleRemoto, piloto, naArea, ruaLivre, estado: J, RUA, AZ0, AZ1, AX0, AX1,
-    irPara, moto: () => moto, festa: () => comecaFesta(true), agradecimentoFim: (id) => pres.agradecimentoFim(id), aguardandoAgradecimento: () => pres.aguardandoAgradecimento(), tchau: () => { J.tchauAte = performance.now() + 3600; }, pausa: (t) => comecaPausa(t), ajudantes: () => ajud.quantos(), agradeceuAjudante: (nomes) => ajud.agradeceu(nomes), ajudDbg: () => ajud.dbg(), malvo: () => malvo, malvoDbg: () => malvo.dbg(), solido: (x, z, r) => { solidos().push({ x, z, r }); },
+    irPara, moto: () => moto, festa: () => comecaFesta(true), agradecimentoFim: (id) => pres.agradecimentoFim(id), aguardandoAgradecimento: () => pres.aguardandoAgradecimento(), tchau: () => { J.tchauAte = performance.now() + 3600; }, pausa: (t) => comecaPausa(t), ajudantes: () => ajud.quantos(), agradeceuAjudante: (nomes) => ajud.agradeceu(nomes), ajudDbg: () => ajud.dbg(), malvo: () => malvo, chris: () => chris, malvoDbg: () => malvo.dbg(), solido: (x, z, r) => { solidos().push({ x, z, r }); },
     tropecar: () => tropecar('teste'), ajuda: (n) => presente({ tipo: 'presente', nome: 'teste', valor: n, gift: 'Rose' }), atrapalha: () => presente({ tipo: 'presente', nome: 'teste', gift: 'GG' }), zera: () => { J.nivel = 1; J.feitos = 0; J.meta = metaDo(1); guarda(); desenhaCarga(); desenhaPilha(); placar(); } };
   return api;
 }
