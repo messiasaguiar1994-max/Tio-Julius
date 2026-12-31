@@ -565,7 +565,7 @@ export function criaTrabalho(C) {
     emCena: () => !!(pres && pres.temCena()) || !!J.festaCam || !!window.__cenaAtual, colide: (p, mx, mz) => { tiraDosObjetos(p, mx, mz); tiraDoCaminhao(p); p.x = Math.max(AX0 + .3, Math.min(RUA + 9.6, p.x)); }, chaoY, relata });
   // ---------------- o Chris (filho do tio): corre do lado do pai, pega e joga pacote junto, sempre longe do Malvo (morre de medo dele)
   const chris = criaCompanheiro({ ...({ scene, J, RUA, PILHA, ENTREGA, BOCA, CAMINHAO, tio: () => tio, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, restam, PACOTE, somJogar, ikBraco: C.ikBraco,
-    emCena: () => !!(pres && pres.temCena()) || !!J.festaCam || !!window.__cenaAtual, colide: (p, mx, mz) => { tiraDosObjetos(p, mx, mz); tiraDoCaminhao(p); p.x = Math.max(AX0 + .3, Math.min(RUA + 9.6, p.x)); }, chaoY, relata }), PEGA, ENTREGA, CAIXA: { x0: CX0, x1: CX1, z0: CZ0, z1: CZ1 }, solidoEm: (x, z, r) => solidos().some(o => Math.hypot(o.x - x, o.z - z) < o.r + r) }, { modelo: 'models/chris.glb', nome: 'CHRIS', semPlaca: true, cor: '#7dd3fc', altura: 1.5, lado: -1, dist: 1.25, placaY: .45, arcoT: .65, arcoH: 1.15,
+    emCena: () => !!(pres && pres.temCena()) || !!J.festaCam || !!window.__cenaAtual, colide: (p, mx, mz) => { tiraDosObjetos(p, mx, mz); tiraDoCaminhao(p); p.x = Math.max(AX0 + .3, Math.min(RUA + 9.6, p.x)); }, chaoY, relata }), PEGA, ENTREGA, CAIXA: { x0: CX0, x1: CX1, z0: CZ0, z1: CZ1 }, solidoEm: (x, z, r) => solidos().some(o => Math.hypot(o.x - x, o.z - z) < o.r + r) }, { modelo: 'models/chris.glb', nome: 'CHRIS', semPlaca: true, cor: '#7dd3fc', altura: 1.5, lado: -1, dist: 1.05, placaY: .45, arcoT: .65, arcoH: 1.15,
     evita: () => (malvo.pronto() && J.fase === 'jornal' ? malvo.M.pos : null), folga: ['olhando_em_volta', 'trocando_peso_de_perna', 'entediado'], fala: ['conversando', 'apontando', 'nao_irritado'] });
   // ---------------- todo quadro (depois do esqueleto andar): pacote na mão, voos, caminhão
   const ossos = {};
@@ -687,9 +687,9 @@ export function criaTrabalho(C) {
     else camAlvoAnt = null;
     // o Chris corre do lado do pai: a câmera mira no meio dos dois e se afasta um pouco pra caber os dois
     let cx = tio.pos.x, cz = tio.pos.z, abre = 0; const cv = chris.pronto() && J.fase === 'jornal' ? chris.M.pos : null;
-    if (cv) { const dd = Math.hypot(cv.x - tio.pos.x, cv.z - tio.pos.z); if (dd < 5) { cx = (cx + cv.x) / 2; cz = (cz + cv.z) / 2; abre = dd; } }
+    if (cv) { const dd = Math.hypot(cv.x - tio.pos.x, cv.z - tio.pos.z); if (dd < 3) { cx += (cv.x - cx) * .3; cz += (cv.z - cz) * .3; abre = dd; } // o tio continua no centro; só puxa um pouco pro lado do Chris quando ele está perto }
     J.camCx = J.camCx == null ? cx : J.camCx + (cx - J.camCx) * Math.min(1, dt * 4); J.camCz = J.camCz == null ? cz : J.camCz + (cz - J.camCz) * Math.min(1, dt * 4); cx = J.camCx; cz = J.camCz;
-    const D = camUser.dist + (mouse ? 0 : abre * .9), hz = Math.cos(camUser.pitch) * D, ox = Math.sin(camAng) * hz, oz = Math.cos(camAng) * hz;
+    /* o mesmo zoom de antes do Chris (só mira no meio dos dois) */ const D = camUser.dist, hz = Math.cos(camUser.pitch) * D, ox = Math.sin(camAng) * hz, oz = Math.cos(camAng) * hz;
     cp.set(mouse ? Math.max(RUA - 8.8, Math.min(RUA + 9.4, cx + ox)) : Math.max(RUA - 3.2, cx + ox), Math.max(.4, tio.pos.y + 1.25 + Math.sin(camUser.pitch) * D), cz + oz);
     cl.set(cx - ox * .08, tio.pos.y + 1.2, cz - oz * .08);
     // trava: se a câmera fosse ficar dentro do caminhão (ou rente a ele), sai pelo lado da rua
