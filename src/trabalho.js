@@ -645,8 +645,12 @@ export function criaTrabalho(C) {
   // ---------------- ajudantes (cada rosa traz um)
   const ajud = criaAjudantes({ tio: () => tio, folga: () => !!(J.pausa && J.pausa.tipo === 'folga'), vaiTerFolga: () => !!((J.reacaoAjud && J.reacaoAjud.tipo === 'folga') || (J.pausa && J.pausa.tipo === 'folga')), rotaPeixe: () => moto && moto.rotaAjudante, seguraCutelo: (...a) => moto && moto.seguraCutelo && moto.seguraCutelo(...a), somTac: () => moto && moto.somTac && moto.somTac(), rotulos, scene, turma: () => (C.turma && C.turma()), clonaPessoa: C.clonaPessoa, ossosBraco: C.ossosBraco, ikBraco: C.ikBraco, passo: () => tio.passo || 1.5, J, RUA, PILHA, ENTREGA, CAMINHAO, TRASEIRA, CESTO, CESTO_R, LINHA_Z, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, somJogar, restam, PACOTE });
   // ---------------- o Malvo: carrega jornal junto com o tio (trabalho comunitário), devagar e se achando
-  const malvo = criaMalvo({ scene, J, RUA, PILHA, PEGA, ENTREGA, BOCA, CAMINHAO, TRASEIRA, CESTO, CESTO_R, AX0, AX1, AZ0, AZ1, CAIXA: { x0: CX0, x1: CX1, z0: CZ0, z1: CZ1 }, tio: () => tio, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, restam, PACOTE, somJogar, ikBraco: C.ikBraco,
-    emCena: () => !!(pres && pres.temCena()) || !!J.festaCam || !!window.__cenaAtual, colide: (p, mx, mz) => { tiraDosObjetos(p, mx, mz); tiraDoCaminhao(p); p.x = Math.max(AX0 + .3, Math.min(RUA + 9.6, p.x)); }, chaoY, relata });
+  const A_TRAB = { scene, J, RUA, PILHA, PEGA, ENTREGA, BOCA, CAMINHAO, TRASEIRA, CESTO, CESTO_R, AX0, AX1, AZ0, AZ1, CAIXA: { x0: CX0, x1: CX1, z0: CZ0, z1: CZ1 }, tio: () => tio, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, restam, PACOTE, somJogar, ikBraco: C.ikBraco,
+    emCena: () => !!(pres && pres.temCena()) || !!J.festaCam || !!window.__cenaAtual, colide: (p, mx, mz) => { tiraDosObjetos(p, mx, mz); tiraDoCaminhao(p); p.x = Math.max(AX0 + .3, Math.min(RUA + 9.6, p.x)); }, chaoY, relata };
+  const malvo = criaMalvo(A_TRAB);
+  // ---------------- o Chris (filho do tio): trabalha junto, sempre do lado do pai mais longe do Malvo (morre de medo dele)
+  const chris = criaMalvo(A_TRAB, { modelo: 'models/chris.glb', nome: 'CHRIS', cor: '#7dd3fc', altura: 1.5, lado: -1, dist: 1.25, placaY: .45,
+    evita: () => (malvo.pronto() && J.fase === 'jornal' ? malvo.M.pos : null), folga: ['olhando_em_volta', 'trocando_peso_de_perna', 'entediado'], fala: ['conversando', 'apontando', 'nao_irritado'] });
   // ---------------- todo quadro (depois do esqueleto andar): pacote na mão, voos, caminhão
   const _mq = new THREE.Quaternion(), _mv1 = new THREE.Vector3(), _mv2 = new THREE.Vector3(), _mv3 = new THREE.Vector3();
   const maoNaBola = (mao, centro) => { // gira a mão pra os dedos abraçarem a bola (dedos pra frente, palma pra dentro)
@@ -666,6 +670,7 @@ export function criaTrabalho(C) {
     try { ajud.update(dt); } catch (e) { relata('ajudantes: ' + e.message); }
     tio.__estadoJ = J.estado; tio.__carregando = !!J.carregando;
     try { malvo.update(dt); } catch (e) { relata('Malvo: ' + e.message); }
+    try { chris.update(dt); } catch (e) { relata('Chris: ' + e.message); }
     // tchau (pelo painel): braço direito levantado, abanando
     if (J.fase === 'jornal' && J.tchauAte > performance.now() && !J.carregando && osT.RightArm && C.ikBraco) {
       const a = performance.now(); osT.RightArm.getWorldPosition(_wo);
@@ -798,8 +803,10 @@ export function criaTrabalho(C) {
     const agora = performance.now(), dt = Math.min(.1, (agora - camT) / 1000); camT = agora;
     let mx = tio.pos.x, mz = tio.pos.z;
     const mv = malvo.pronto() && J.fase === 'jornal' ? malvo.M.pos : null;
-    let abre = 0; if (mv && Math.hypot(mv.x - tio.pos.x, mv.z - tio.pos.z) < 8) { abre = Math.hypot(mv.x - tio.pos.x, mv.z - tio.pos.z); mx = (mx + mv.x) / 2; mz = (mz + mv.z) / 2; }
-    if (J.estado === 'jogar' || (malvo.M.estado === 'joga')) { if (!(agora < (J.camArremesso || 0))) window.__corteCam = true; J.camArremesso = agora + 1700; } // corte seco pro arremesso
+    const cv = chris.pronto() && J.fase === 'jornal' ? chris.M.pos : null;
+    let abre = 0; { const ps = [tio.pos]; for (const q of [mv, cv]) if (q && Math.hypot(q.x - tio.pos.x, q.z - tio.pos.z) < 8) ps.push(q);
+      if (ps.length > 1) { let sx = 0, sz = 0; ps.forEach(q => { sx += q.x; sz += q.z; }); mx = sx / ps.length; mz = sz / ps.length; ps.forEach(q => { abre = Math.max(abre, 2 * Math.hypot(q.x - mx, q.z - mz)); }); } }
+    if (J.estado === 'jogar' || (malvo.M.estado === 'joga') || (chris.M.estado === 'joga')) { if (!(agora < (J.camArremesso || 0))) window.__corteCam = true; J.camArremesso = agora + 1700; } // corte seco pro arremesso
     else if (J.camArremesso && agora > J.camArremesso) { J.camArremesso = 0; window.__corteCam = true; } // e corte seco de volta pra frente deles
     if (agora < (J.camArremesso || 0)) { // arremesso: por trás deles, vendo a bola cair no cesto
       cp.set(mx + 1.1, 2.4, mz + 4.6); cl.set(mx * .55 + CESTO.x * .45, 1.9, mz - 5);
@@ -833,7 +840,7 @@ export function criaTrabalho(C) {
   setTimeout(() => aviso(`🏀 DIA ${J.nivel}<small>encher a cesta gigante</small>`, 4000), 1500);
   if (qs.get('piloto') === '1') setTimeout(() => piloto(true), 2500);
   const api = { depoisRender: (r) => { if (moto) moto.pip(r); }, mover, camera, presente, torcida, controleRemoto, piloto, naArea, ruaLivre, estado: J, RUA, AZ0, AZ1, AX0, AX1,
-    irPara, moto: () => moto, festa: () => comecaFesta(true), agradecimentoFim: (id) => pres.agradecimentoFim(id), aguardandoAgradecimento: () => pres.aguardandoAgradecimento(), tchau: () => { J.tchauAte = performance.now() + 3600; }, pausa: (t) => comecaPausa(t), ajudantes: () => ajud.quantos(), agradeceuAjudante: (nomes) => ajud.agradeceu(nomes), ajudDbg: () => ajud.dbg(), ajudLista: () => ajud._lista && ajud._lista(), malvo: () => malvo, malvoDbg: () => malvo.dbg(), solido: (x, z, r) => { solidos().push({ x, z, r }); },
+    irPara, moto: () => moto, festa: () => comecaFesta(true), agradecimentoFim: (id) => pres.agradecimentoFim(id), aguardandoAgradecimento: () => pres.aguardandoAgradecimento(), tchau: () => { J.tchauAte = performance.now() + 3600; }, pausa: (t) => comecaPausa(t), ajudantes: () => ajud.quantos(), agradeceuAjudante: (nomes) => ajud.agradeceu(nomes), ajudDbg: () => ajud.dbg(), ajudLista: () => ajud._lista && ajud._lista(), malvo: () => malvo, chris: () => chris, malvoDbg: () => malvo.dbg(), solido: (x, z, r) => { solidos().push({ x, z, r }); },
     tropecar: () => tropecar('teste'), ajuda: (n) => presente({ tipo: 'presente', nome: 'teste', valor: n, gift: 'Rose' }), atrapalha: () => presente({ tipo: 'presente', nome: 'teste', gift: 'GG' }), zera: () => { J.nivel = 1; J.feitos = 0; J.meta = metaDo(1); guarda(); desenhaCarga(); desenhaPilha(); placar(); } };
   return api;
 }

@@ -22,12 +22,16 @@ const ALTURA = 1.8;          // um pouco mais alto que o tio (1,78)
 const VEL = 1.05;            // anda devagar, sem pressa nenhuma (o tio corre)
 const HIP_BIB = 103.4;       // altura do quadril nas animações da biblioteca (cm)
 
-export function criaMalvo(A) {
+// O (opcional): outro personagem com o mesmo jeito de trabalhar (ex.: o Chris)
+//   { modelo, nome, cor, altura, lado, dist, evita:()=>pos, folga:[...], fala:[...] }
+export function criaMalvo(A, O = {}) {
+  const ALT = O.altura || ALTURA, NOME = O.nome || 'MALVO', DIST = O.dist || 1.35;
+  const FOLGA_P = O.folga || FOLGA, FALA_P = O.fala || FALA;
   // A: { scene, J, RUA, PILHA, ENTREGA, BOCA, CAMINHAO, tio:()=>tio, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao,
   //      restam, PACOTE, somJogar, ikBraco, emCena:()=>bool, colide:(p,mx,mz)=>void, chaoY:(x)=>y, relata }
   const { scene, J, RUA, PILHA, ENTREGA } = A;
   const M = {
-    pronto: false, pos: new THREE.Vector3(RUA + 2.6, .16, (A.TRASEIRA ? A.TRASEIRA.z : PILHA.z) - 3.5), yaw: 0, estado: 'segue', t: 0, dur: 4, lado: 1, // lado +1: do lado da calçada (o tio fica mais perto da câmera, que vem pelo lado da rua)
+    pronto: false, pos: new THREE.Vector3(RUA + 2.6, .16, (A.TRASEIRA ? A.TRASEIRA.z : PILHA.z) - 3.5), yaw: 0, estado: 'segue', t: 0, dur: 4, lado: O.lado || 1, // lado +1: do lado da calçada (o tio fica mais perto da câmera, que vem pelo lado da rua)
     acts: {}, atual: '', obj: null, n: 0, braco: 0, falando: false, falaClip: '', vel: 1.4, voos: [], viagens: 0,
   };
   // onde ele pega (do lado da pilha que dá pra câmera, longe de onde o tio pega) e onde joga (ao lado do tio)
@@ -43,7 +47,7 @@ export function criaMalvo(A) {
   const placa = (() => {
     const c = document.createElement('canvas'); c.width = 256; c.height = 72; const x = c.getContext('2d');
     x.fillStyle = 'rgba(17,17,17,.78)'; const r = 30; x.beginPath(); x.moveTo(r, 4); x.arcTo(252, 4, 252, 68, r); x.arcTo(252, 68, 4, 68, r); x.arcTo(4, 68, 4, 4, r); x.arcTo(4, 4, 252, 4, r); x.fill();
-    x.fillStyle = '#fde047'; x.font = 'bold 40px Arial Black, Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('MALVO', 128, 38);
+    x.fillStyle = O.cor || '#fde047'; x.font = 'bold 40px Arial Black, Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(NOME, 128, 38);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); sp.scale.set(.5, .14, 1); sp.renderOrder = 5; scene.add(sp); sp.visible = false;
     return sp;
@@ -55,24 +59,25 @@ export function criaMalvo(A) {
 
   // ---------------- modelo + animações (as da biblioteca, convertidas pro esqueleto dele)
   const L = new GLTFLoader();
-  L.load('models/malvo.glb', (gl) => {
+  L.load(O.modelo || 'models/malvo.glb', (gl) => {
     const root = gl.scene;
     root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; if (o.material) { o.material.metalness = 0; o.material.roughness = .78; } } if (o.isBone && /Head$/.test(o.name)) cabeca = o; });
     root.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(root, true);
-    esc = ALTURA / Math.max(.1, box.max.y - box.min.y);
+    esc = ALT / Math.max(.1, box.max.y - box.min.y);
     root.scale.setScalar(esc); root.position.y = -box.min.y * esc; g.add(root);
     let hip = null; root.traverse(o => { if (o.isBone && /Hips$/.test(o.name)) hip = o; });
     const hipY = hip ? hip.position.y : .54, K = hipY / HIP_BIB;
-    const nomes = new Set(); root.traverse(o => { if (o.isBone) nomes.add(o.name); });
+    const nomes = new Set(), porChave = {}; root.traverse(o => { if (o.isBone) { nomes.add(o.name); porChave[o.name.replace(/^mixamorig:?/, '')] = o.name; } }); // "mixamorig:Hips" ou "mixamorigHips": tanto faz
     const B = (re) => { let b = null; root.traverse(o => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; };
     ossos = { Lup: B(/LeftArm$/), Lfo: B(/LeftForeArm$/), Lha: B(/LeftHand$/), Rup: B(/RightArm$/), Rfo: B(/RightForeArm$/), Rha: B(/RightHand$/) };
     if (!ossos.Lup || !ossos.Rup || !ossos.Lfo || !ossos.Rfo || !ossos.Lha || !ossos.Rha) ossos = null;
     mixer = new THREE.AnimationMixer(root);
     let faltam = TODAS.length;
-    const fim = () => { if (--faltam > 0) return; M.pronto = !!M.acts[ANDAR] && !!M.acts[PARADO]; g.visible = placa.visible = M.pronto; toca(PARADO, 0); console.log('Malvo pronto', Object.keys(M.acts).length, 'animações'); };
+    const fim = () => { if (--faltam > 0) return; M.pronto = !!M.acts[ANDAR] && !!M.acts[PARADO]; g.visible = placa.visible = M.pronto; toca(PARADO, 0); console.log(NOME + ' pronto', Object.keys(M.acts).length, 'animações'); };
     for (const nome of TODAS) L.load('models/jogo/' + nome + '.glb', (ga) => {
       const clip = ga.animations[0]; if (!clip) return fim();
+      for (const t of clip.tracks) { const i = t.name.indexOf('.'), o = t.name.slice(0, i); if (!nomes.has(o)) { const n = porChave[o.replace(/^mixamorig:?/, '')]; if (n) t.name = n + t.name.slice(i); } }
       clip.tracks = clip.tracks.filter(t => nomes.has(t.name.split('.')[0])); // só os ossos que ele tem (o modelo dele não tem dedos)
       for (const t of clip.tracks) if (/Hips\.position$/.test(t.name)) {
         const v = t.values;
@@ -109,6 +114,7 @@ export function criaMalvo(A) {
   }
   // não atravessa o tio: se chegar muito perto, dá um passo pro lado
   function desviaTio() {
+    const ev = O.evita && O.evita(); if (ev) { const dx = M.pos.x - ev.x, dz = M.pos.z - ev.z, d = Math.hypot(dx, dz); if (d < .8 && d > 1e-3) { M.pos.x = ev.x + dx / d * .8; M.pos.z = ev.z + dz / d * .8; } }
     const t = A.tio && A.tio(); if (!t) return;
     const dx = M.pos.x - t.pos.x, dz = M.pos.z - t.pos.z, d = Math.hypot(dx, dz);
     if (d < .85 && d > 1e-3) { M.pos.x = t.pos.x + dx / d * .85; M.pos.z = t.pos.z + dz / d * .85; }
@@ -132,7 +138,7 @@ export function criaMalvo(A) {
   }
   function comecaFolga(onde) {
     M.estado = onde ? 'vaiFolga' : 'folga'; M.t = 0; M.dur = 6 + Math.random() * 9;
-    M.clipFolga = FOLGA.filter(n => M.acts[n])[Math.floor(Math.random() * FOLGA.length)] || PARADO;
+    M.clipFolga = FOLGA_P.filter(n => M.acts[n])[Math.floor(Math.random() * FOLGA_P.length)] || PARADO;
     if (onde) alvoFolga = cantoFolga();
   }
 
@@ -157,8 +163,13 @@ export function criaMalvo(A) {
     // fica sempre do mesmo lado da rua (M.lado = +1: do lado da calçada), mesmo quando os dois viram pra voltar
     let rx = -Math.cos(t.yaw), rz = Math.sin(t.yaw); if (rx < 0) { rx = -rx; rz = -rz; } // (rx, rz) aponta pro lado da calçada
     if (M.preso > 1.2) { M.lado = -M.lado; M.preso = 0; } // empacou (poste, hidrante...): troca de lado
-    for (const s of [M.lado, -M.lado]) { const x = t.pos.x + s * 1.35 * rx, z = t.pos.z + s * 1.35 * rz; if (livre(x, z)) { M.lado = s; return _alvo.set(x, 0, z); } }
-    return _alvo.set(t.pos.x + M.lado * 1.35 * rx, 0, t.pos.z + M.lado * 1.35 * rz);
+    const ev = O.evita && O.evita();
+    if (ev && M.preso <= 1.2) { // tem medo de alguém: fica do lado do tio mais longe dele
+      const dA = Math.hypot(t.pos.x + DIST * rx - ev.x, t.pos.z + DIST * rz - ev.z), dB = Math.hypot(t.pos.x - DIST * rx - ev.x, t.pos.z - DIST * rz - ev.z);
+      const s0 = dA >= dB ? 1 : -1; if (Math.abs(dA - dB) > .4) M.lado = s0;
+    }
+    for (const s of [M.lado, -M.lado]) { const x = t.pos.x + s * DIST * rx, z = t.pos.z + s * DIST * rz; if (livre(x, z)) { M.lado = s; return _alvo.set(x, 0, z); } }
+    return _alvo.set(t.pos.x + M.lado * DIST * rx, 0, t.pos.z + M.lado * DIST * rz);
   }
   function update(dt) {
     if (!M.pronto) return;
@@ -199,7 +210,7 @@ export function criaMalvo(A) {
       // o tio arremessou: ele arremessa também (se estiver com bola e perto do cesto)
       else if (M.obj && (t.__estadoJ === 'jogar' || (parado && !t.__carregando)) && Math.abs(M.pos.z - A.ENTREGA.z) < 2.2) { M.estado = 'joga'; M.t = 0; toca(JOGA, .12, 1.4); }
       else if (parado) { // parado do lado do tio: faz pose, se achando
-        if (!M.clipFolga || M.t > M.dur) { M.clipFolga = FOLGA.filter(n => M.acts[n])[Math.floor(Math.random() * FOLGA.length)] || PARADO; M.dur = 5 + Math.random() * 6; M.t = 0; }
+        if (!M.clipFolga || M.t > M.dur) { M.clipFolga = FOLGA_P.filter(n => M.acts[n])[Math.floor(Math.random() * FOLGA_P.length)] || PARADO; M.dur = 5 + Math.random() * 6; M.t = 0; }
         toca(M.obj ? PARADO : (t.__andando ? PARADO : M.clipFolga), .35, 1);
       }
     }
@@ -228,11 +239,11 @@ export function criaMalvo(A) {
       if (k >= 1) { M.voos.splice(i, 1); A.tiraPacote(v.o); J.voando = Math.max(0, J.voando - v.n); A.chegouNoCaminhao(v.n); }
     }
     // nome em cima da cabeça
-    if (cabeca) cabeca.getWorldPosition(_a); else _a.copy(M.pos).setY(M.pos.y + ALTURA - .1);
-    placa.position.set(_a.x, _a.y + .52, _a.z);
+    if (cabeca) cabeca.getWorldPosition(_a); else _a.copy(M.pos).setY(M.pos.y + ALT - .1);
+    placa.position.set(_a.x, _a.y + (O.placaY || .52), _a.z);
   }
   function falando(on) {
-    if (on && !M.falando) { const ops = FALA.filter(n => M.acts[n] && n !== M.falaClip); M.falaClip = ops[Math.floor(Math.random() * ops.length)] || 'conversando'; }
+    if (on && !M.falando) { const ops = FALA_P.filter(n => M.acts[n] && n !== M.falaClip); M.falaClip = ops[Math.floor(Math.random() * ops.length)] || 'conversando'; }
     M.falando = !!on;
     if (!on) { M.estado = 'segue'; M.t = 0; } // terminou de falar: volta pro lado do tio
   }

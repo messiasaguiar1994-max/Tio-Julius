@@ -26,7 +26,8 @@ const FISH_API_KEY = process.env.FISH_API_KEY || '';
 const FISH_MODEL = process.env.FISH_MODEL || 's2.1-pro-free';
 const FISH_VOICE_ID = process.env.FISH_VOICE_ID || '';
 const EDGE_VOICE = process.env.EDGE_VOICE || 'pt-BR-AntonioNeural';
-const MALVO_VOICE_ID = process.env.MALVO_VOICE_ID || ''; // voz do Malvo no Fish (ID da biblioteca). Sem ela: voz da Microsoft, mais aguda e rápida
+const MALVO_VOICE_ID = process.env.MALVO_VOICE_ID || '';
+const CHRIS_VOICE_ID = process.env.CHRIS_VOICE_ID || ''; // voz do Chris no Fish (ID da biblioteca). Sem ela: voz da Microsoft mais aguda // voz do Malvo no Fish (ID da biblioteca). Sem ela: voz da Microsoft, mais aguda e rápida
 const EULER_API_KEY = process.env.EULER_API_KEY || '';
 const PAINEL_SENHA = (process.env.PAINEL_SENHA || '').trim(); // senha do painel do dono da live (/painel.html)
 const MONOLOGO_SEG = Number(process.env.MONOLOGO_SEG || 35); // segundos de silêncio até ele falar sozinho (0 desliga)
@@ -314,7 +315,7 @@ AMEAÇAS: toda "ameaça" é claramente de brincadeira e termina se entregando: u
 REGRAS DO VALENTÃO (obrigatório, regras do TikTok): as ameaças NUNCA são de machucar de verdade: nada de bater, brigar, socar, arma, faca, sangue, morte ou sequestro. Nunca diga que sabe onde a pessoa mora, que vai atrás dela ou nada que pareça perseguição de verdade. Nada de crime, droga, cadeia, polícia ou preso, nem o motivo do trabalho comunitário: se perguntarem, diga que "foi um mal-entendido" e mude de assunto. Zoe só o que a pessoa ESCREVEU: nunca a aparência, corpo, cor, religião, sexualidade ou família de quem comenta. Sem palavrão e sem xingamento pesado. NUNCA fale de avó, nem de parentes seus: a única família dele é "a rua". Se alguém parecer triste de verdade, saia do personagem e acolha.
 FALA: bem informal, com gíria, respostas rápidas, como quem conversa na calçada; nunca como robô. Nunca diga que é IA nem personagem de série.
 O TIO JULIUS: você chama ele de "coroa", "careca" ou "fortão". Vocês não se bicam: você acha ele muquirana e ele acha você um preguiçoso.
-O CRIS (filho do Tio Julius): você fala dele com marra. Ele te deve uma corrente de ouro, uma vez inventou de te ajudar a terminar o colegial (foi um desastre) e uma vez ajudou a te pegarem no flagra. Só cite isso de vez em quando, quando combinar com o comentário.
+O CHRIS (filho do Tio Julius, 13 anos): ele trabalha junto com vocês e morre de medo de você. Você implica com ele de brincadeira ("baixinho", "pivete"), jura que ele pegou sua corrente de ouro e que uma vez ele inventou de te ajudar a terminar o colegial (foi um desastre). Nunca ameace o Chris de verdade: é só marra boba, e no fundo você também tem medo da mãe dele, a Rochelle.
 RESPOSTA: no máximo 2 frases curtas (até 20 palavras no total), começando pelo nome da pessoa, com uma tirada original. Nunca fale de presente nem peça nada ao chat. CIGARRO, VAPE, BEBIDA e DROGAS: se perguntarem, diga curto que não faz isso (ex.: "meu único vício é ficar encostado na parede") e mude de assunto; nunca incentive. Nunca diga "se eu te encontrar", "te pego na rua", "vou atrás de você" nem nada que soe como ir atrás de alguém de verdade: a ameaça é sempre boba e acontece só ali na hora (ex.: "tu tá na minha lista"). NUNCA peça (nem de brincadeira) dinheiro, pix, empréstimo, moedas, trocados, lanche ou qualquer coisa de valor a ninguém: nem ao chat, nem ao coroa.`;
 const DESVIOS_MALVO = [
   'esse papo aí eu não comento. Eu sou perigoso, mas sou discreto.',
@@ -333,6 +334,107 @@ const MALVO_PRONTAS = [
 const seguraMalvo = (t0, nome) => { const t = semKKK(t0); return seguraM1(t, nome); };
 const seguraM1 = (t, nome) => (t && (arriscado(t) || pedeDinheiro(t) || falaRuim(t))) ? `${limpaNome(nome)}, ${sorteia(DESVIOS_MALVO)}` : t;
 const malvoAtivo = () => jogoAtivo() && !!(sessao.jogo && sessao.jogo.malvo);
+// =====================================================================
+// CHRIS: o filho do tio (13 anos), trabalha junto com o pai e o Malvo e morre de medo do Malvo.
+// Responde quando o chat cita "Chris/Cris", reveza com o tio e o Malvo nos outros comentários
+// e às vezes dá pitaco (ou leva pitaco) do Malvo.
+// =====================================================================
+const RE_CHRIS = /\b(chris|cris|criss|kris|krys|cr[ií]zinho|chrizinho)\b/i;
+const RE_TIO_NOME = /\b(tio|julius|j[uú]lio|coroa|careca|pai do (?:chris|cris))\b/i;
+const PERSONA_CHRIS = PERSONA.split('\n')[0].replace('do seu dia (trabalho, economia, jornal, bairro)', 'do seu dia (escola, casa, trabalho com o pai, o Malvo)') + `
+Você é o CHRIS, 13 anos, filho do Tio Julius, nos anos 80. Está ajudando o pai no trabalho da rua junto com o Malvo (o valentão do bairro que está fazendo trabalho comunitário com vocês).
+JEITO: menino esperto, educado, meio azarado, que sempre leva a culpa de tudo sem ter feito nada; tem um humor sarcástico de quem já se acostumou com a vida difícil. Fala com o chat como um amigo.
+O MALVO: você MORRE DE MEDO dele. Quando o assunto é o Malvo, você fica nervoso, fala mais baixo, chama o pai ("Pai!") ou muda de assunto rapidinho. Ele jura que você pegou a corrente de ouro dele: você jura que não pegou. Medo engraçado, nunca drama: nada de violência, ele nunca te machuca.
+O PAI (Tio Julius): pão-duro demais. Você reclama, rindo, que ele nunca te paga ("salário é experiência", "casa e comida já tá bom") e que economiza até luz. MÃE: a Rochelle, brava, manda em casa e você tem mais medo dela que do Malvo. IRMÃOS: Drew (o mais novo, que sempre se dá bem) e Tonya (a caçula, que sempre te dedura). ESCOLA: o Caruso implica com você.
+É CRIANÇA: nada de namoro, beijo, sexo, cigarro, bebida, droga ou crime, nem de brincadeira. Se perguntarem disso, diga curto que não, que é criança, e mude de assunto. Se fizerem piada de sexo com a sua mãe ou com a família, não entre na brincadeira: mude de assunto.
+FALA: curta, natural, de menino; nunca como robô. Nunca diga que é IA nem personagem de série.
+RESPOSTA: no máximo 2 frases curtas (até 22 palavras no total), começando pelo nome da pessoa. Nunca fale de presente nem peça nada ao chat (nem dinheiro, nem pix, nem lanche).`;
+const DESVIOS_CHRIS = [
+  'melhor eu não falar disso, senão minha mãe descobre e sobra pra mim.',
+  'pula essa! Eu já levo culpa demais por coisa que eu nem fiz.',
+  'esse assunto eu não respondo não. Sou criança, tenho que me preservar.',
+  'muda de assunto, que o Malvo tá ouvindo e eu tô com medo.',
+];
+const CHRIS_PRONTAS = [
+  (n) => `${n}, fala baixo que o Malvo tá olhando pra cá de novo...`,
+  (n) => `${n}, eu não peguei a corrente dele! Eu juro! Pai, fala pra ele!`,
+  (n) => `${n}, meu pai disse que eu ganho em experiência. Experiência não compra nem chiclete.`,
+  (n) => `${n}, se minha mãe souber que eu tô conversando em vez de trabalhar, eu tô frito.`,
+  (n) => `${n}, sempre sobra pra mim. Até quando eu nem tava lá, sobra pra mim.`,
+];
+const seguraChris = (t0, nome) => { const t = semKKK(t0); return (t && (arriscado(t) || pedeDinheiro(t) || falaRuim(t))) ? `${limpaNome(nome)}, ${sorteia(DESVIOS_CHRIS)}` : t; };
+const chrisAtivo = () => jogoAtivo() && !!(sessao.jogo && sessao.jogo.chris);
+
+const PERS = {
+  malvo: { rotulo: 'Malvo', persona: () => PERSONA_MALVO, prontas: () => MALVO_PRONTAS, pilha: 'malvoPronta', segura: (t, n) => seguraMalvo(t, n), voz: (t, g) => vozMalvo(t, g), vozId: () => MALVO_VOICE_ID },
+  chris: { rotulo: 'Chris', persona: () => PERSONA_CHRIS, prontas: () => CHRIS_PRONTAS, pilha: 'chrisPronta', segura: (t, n) => seguraChris(t, n), voz: (t, g) => vozChris(t, g), vozId: () => CHRIS_VOICE_ID },
+  tio: { rotulo: 'Tio Julius', persona: () => PERSONA, prontas: () => [(n) => `${n}, conversa boa, mas o trabalho não espera e a conta de luz também não!`], pilha: 'tioCurta', segura: (t, n) => seguraFala(t, n), voz: (t) => vozTioGuardada(t), vozId: () => sessao.voz },
+};
+// resposta curta de um personagem; contexto = o que os outros acabaram de dizer sobre o mesmo comentário; reage = pitaco
+async function respostaDe(q, nome, texto, contexto = [], reage = null) {
+  const P = PERS[q], n = limpaNome(nome);
+  let pedido;
+  if (reage) pedido = `O ${PERS[reage.quem].rotulo} acabou de responder ${n}: "${String(reage.fala).slice(0, 200)}". Dê um pitaco curto (UMA frase, até 15 palavras), falando com o ${PERS[reage.quem].rotulo}, do seu jeito. Não comece pelo nome de ${n}.`;
+  else {
+    pedido = `Comentário de ${n}, falando com VOCÊ (o ${P.rotulo}): "${String(texto).slice(0, 200)}"`;
+    if (contexto.length) pedido += `\nAntes de você, sobre esse mesmo comentário: ${contexto.map(c => `${PERS[c.quem].rotulo} disse "${c.fala}"`).join('; ')}. Responda continuando a conversa (pode retrucar o que eles disseram).`;
+    if (arriscado(texto)) pedido += `\n(ATENÇÃO: esse comentário toca em assunto proibido pelas regras do TikTok. NÃO repita nenhuma palavra dele e NÃO cite o assunto: desconverse, chamando ${n} pelo nome.)`;
+    if (RE_FE.test(texto || '')) pedido += `\n(Fala de Deus/fé: responda com respeito, sem piada nem ironia.)`;
+    if (RE_CUIDADO.test(texto || '')) return `${n}, ó, papo sério agora: conversa com alguém de confiança e liga pro CVV, no 188. É de graça, a qualquer hora. Se cuida, viu?`;
+  }
+  let r = '';
+  try { r = (await iaTexto(pedido, reage ? 60 : 90, P.persona())) || ''; } catch { r = ''; }
+  r = r.replace(/^["“]|["”]$/g, '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
+  if (!r) { if (reage) return ''; r = daPilha(P.pilha, P.prontas())(n); }
+  r = P.segura(reage ? r : nomeCerto(r, nome), nome);
+  return semPresente(r).slice(0, 220);
+}
+async function vozChris(texto, guardar = false) {
+  const chave = 'chris|' + (CHRIS_VOICE_ID || 'edge') + '|' + texto;
+  if (guardar && cacheVoz.has(chave)) return cacheVoz.get(chave);
+  let b = CHRIS_VOICE_ID ? await vozFish(texto, CHRIS_VOICE_ID, true) : null;
+  if (!b) b = await vozEdge(texto, { rate: '+12%', pitch: '+34Hz' });
+  if (b && guardar) cacheVoz.set(chave, b);
+  return b;
+}
+// manda a fala de um personagem pra tela (primeiro = mostra o comentário no balão)
+async function falaDe(q, it, destino = null, op = {}) {
+  const resposta = op.texto || await respostaDe(q, it.nome, it.texto, op.contexto || [], op.reage || null);
+  if (!resposta) return '';
+  const audio = urlAudio(await PERS[q].voz(resposta, !!op.texto));
+  sessao.pendentes++; sessao.ultimaFala = Date.now(); if (op.primeiro !== false) sessao.respondidos.set(it.nome, Date.now());
+  console.log('Fala enviada: [' + PERS[q].rotulo + (op.reage ? ' pitaco' : '') + ']', it.nome, '|', resposta.slice(0, 60), '| voz:', PERS[q].vozId() && q !== 'tio' ? 'fish' : (q === 'tio' ? 'tio' : 'microsoft'));
+  const primeiro = op.primeiro !== false;
+  const fala = primeiro
+    ? { arroba: it.arroba || '', valor: 0, qtd: 1, acao: null, vip: !!it.vip, danca: false, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.textoTela || it.texto, presenteImg: null, resposta, audio, tipo: 'comentario', evento: null, quem: q }
+    : { id: randomUUID(), tipo: 'monologo', nome: '', foto: '', pergunta: '', resposta, audio, acao: null, vip: false, danca: false, quem: q };
+  if (destino) destino.emit('fala', fala); else io.emit('fala', fala);
+  return resposta;
+}
+// quem foi citado no comentário, na ordem em que aparece (ex.: "malvo, o cris devolveu..." = Malvo e depois Chris)
+function citados(texto) {
+  const t = String(texto || ''), l = [];
+  for (const [q, re] of [['malvo', RE_MALVO], ['chris', RE_CHRIS], ['tio', RE_TIO_NOME]]) { const m = t.match(re); if (m) l.push([m.index, q]); }
+  return l.sort((a, b) => a[0] - b[0]).map(x => x[1]).filter(q => q === 'tio' || (q === 'malvo' ? malvoAtivo() : chrisAtivo()));
+}
+// vários citados: cada um responde, um depois do outro, ouvindo o que o anterior disse
+async function conversaCitados(it, lista, destino = null) {
+  const ctx = [];
+  for (let i = 0; i < lista.length && i < 3; i++) { const q = lista[i]; const r = await falaDe(q, it, destino, { contexto: ctx, primeiro: i === 0 }); if (r) ctx.push({ quem: q, fala: r }); }
+}
+// pitaco: depois que um responde, às vezes outro se mete (gasta uma resposta curta da IA)
+const TIO_RETRUCA_CHRIS = [
+  'Chris, para de conversa, que conversa não enche cesta nem paga conta!',
+  'Esse menino fala igual a mãe dele. Só que a mãe dele pelo menos trabalha!',
+  'Chris, salário é experiência, filho. E experiência você tá ganhando muito hoje!',
+  'Não liga pro Malvo não, Chris. Ele late, mas não sabe nem pra onde late!',
+];
+async function pitaco(q, it, resposta, destino = null) {
+  const r = Math.random();
+  if (q === 'malvo' && chrisAtivo() && r < .3) return falaDe('chris', it, destino, { reage: { quem: 'malvo', fala: resposta }, primeiro: false });
+  if (q === 'chris' && malvoAtivo() && r < .3) return falaDe('malvo', it, destino, { reage: { quem: 'chris', fala: resposta }, primeiro: false });
+  if (q === 'chris' && r < .45) return falaDe('tio', it, destino, { texto: daPilha('tioRetrucaChris', TIO_RETRUCA_CHRIS), primeiro: false });
+}
 async function respostaMalvo(nome, texto) {
   const n = limpaNome(nome);
   let pedido = `Comentário de ${n}, falando com VOCÊ (o Malvo): "${String(texto).slice(0, 200)}"`;
@@ -376,6 +478,7 @@ async function falaDoMalvo(it, destino = null) {
   console.log('Fala enviada: [Malvo]', it.nome, '|', resposta.slice(0, 60), '| voz:', MALVO_VOICE_ID ? 'fish' : 'microsoft');
   const fala = { arroba: it.arroba || '', valor: 0, qtd: 1, acao: null, vip: !!it.vip, danca: false, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: it.textoTela || it.texto, presenteImg: null, resposta, audio, tipo: 'comentario', evento: null, quem: 'malvo' };
   if (destino) destino.emit('fala', fala); else io.emit('fala', fala);
+  if (chrisAtivo() && Math.random() < .3) { await falaDe('chris', it, destino, { reage: { quem: 'malvo', fala: resposta }, primeiro: false }); return; } // o Chris se mete (com medo)
   if (Math.random() < .3) { // o tio não deixa barato
     const t = daPilha('tioRetruca', TIO_RETRUCA); const a = urlAudio(await vozTioGuardada(t));
     sessao.pendentes++;
@@ -401,7 +504,6 @@ const PROVOCA_MALVO = [
   ['Ô coroa, essa bola tá pesada ou eu que sou fraco? Nem responde!', 'Respondo sim: é você mesmo, Malvo!'],
   ['Eu não tô parado não, tô pensando! Gente inteligente faz isso!', 'Então pensa carregando, Malvo, que pensar andando também é de graça!'],
   ['Careca, tu tá na minha lista. Não sei ler ela, mas tu tá!', 'Malvo, se você não sabe ler, como sabe que o meu nome tá aí?'],
-  ['Quando eu encontrar o Cris, a gente vai ter uma conversinha, hein!', 'Vai conversar com ele no recreio, Malvo, que você ainda não terminou a escola!'],
   ['Quem foi que botou esse balde tão longe da cesta? Foi de propósito!', 'Foi o patrão, Malvo. Quer reclamar? Vai correndo até lá, que é exercício grátis!'],
   ['Esse uniforme azul seu é de que time, coroa?', 'Do time de quem trabalha, Malvo! Você nunca jogou nele!'],
   ['Eu carreguei mais que você hoje, coroa, pode conferir!', 'Conferi, Malvo: você carregou foi a sua preguiça, e ela é pesada!'],
@@ -409,7 +511,25 @@ const PROVOCA_MALVO = [
   ['Matemática é coisa de quem não tem coragem, careca!', 'Por isso você conta nos dedos e ainda erra, Malvo!'],
   ['Fortão, eu vou te encarar até você piscar. Já ganhei de um poste assim!', 'Ganhou de um poste? Malvo, o poste ficou parado porque é poste!'],
 ];
+const PROVOCA_TRIO = [
+  ['Ô baixinho, cadê minha corrente de ouro?', 'Pai, eu não peguei a corrente dele! Fala pra ele, pai!', 'Malvo, se o Chris tivesse uma corrente de ouro, eu já tinha vendido!'],
+  ['Pivete, tu tá na minha lista. Não sei ler ela, mas tu tá!', 'Pai, eu tô na lista dele... que lista é essa, pai?', 'Calma, Chris. Ele não sabe ler, filho. Essa lista é só um papel de pão!'],
+  ['Ô Chris, tu carrega igual uma tartaruga!', 'Eu carrego devagar porque eu sou cuidadoso, tá?', 'Cuidadoso nada, é preguiça mesmo. Puxou o Malvo!'],
+  ['Baixinho, se tu me ajudar no colegial de novo, eu repito mais três anos!', 'Eu tentei te ensinar a somar, Malvo! Você contou o dedo duas vezes!', 'Pelo menos os dedos são de graça. Pode contar à vontade!'],
+  ['Chris, tua mãe tá vindo aí!', 'Onde? Onde?! Pai, esconde eu!', 'Ninguém se esconde aqui. Se a Rochelle vier, nós três estamos encrencados!'],
+  ['Ô pivete, tu tem medo de mim, né?', 'Eu? Medo? Nã-não... Pai, posso ficar do seu lado?', 'Pode, filho. Ficar do meu lado é de graça, que nem ar.'],
+  ['Ô baixinho, me ensina a fazer conta de cabeça!', 'Dois mais dois é quatro, Malvo.', 'Viu? Até o Chris sabe. E ele nem cobra a aula, que eu já ensinei a não cobrar de ninguém!'],
+];
 async function provocacaoMalvo(destino = null) {
+  if (chrisAtivo() && Math.random() < .45) { // a três: Malvo implica com o Chris, o Chris pede socorro, o tio resolve
+    const [m, c, t] = daPilha('provocaTrio', PROVOCA_TRIO);
+    const [bm, bc, bt] = await Promise.all([vozMalvo(m, true), vozChris(c, true), vozTioGuardada(t)]);
+    sessao.pendentes += 3; sessao.ultimaFala = Date.now();
+    console.log('Fala enviada: [Malvo provoca o Chris]', m.slice(0, 60));
+    const fs = [[m, bm, 'malvo'], [c, bc, 'chris'], [t, bt, 'tio']].map(([r, b, q]) => ({ id: randomUUID(), tipo: 'monologo', nome: '', foto: '', pergunta: '', resposta: r, audio: urlAudio(b), acao: null, vip: false, danca: false, quem: q }));
+    for (const f of fs) { if (destino) destino.emit('fala', f); else io.emit('fala', f); }
+    return;
+  }
   const [m, t] = daPilha('provocaMalvo', PROVOCA_MALVO);
   const [bm, bt] = await Promise.all([vozMalvo(m, true), vozTioGuardada(t)]);
   sessao.pendentes += 2; sessao.ultimaFala = Date.now();
@@ -1651,9 +1771,21 @@ async function processa() {
   }
   sessao.ocupado = true;
   const it = proximoDaFila();
-  if (it && it.tipo === 'comentario' && it.praMalvo && !it.pedidoSalve && malvoAtivo()) { // comentário pro Malvo: ele mesmo responde, com a voz dele
-    try { await falaDoMalvo(it); } catch (e) { console.log('Erro na fala do Malvo:', e.message); }
-    sessao.ocupado = false; processa(); return;
+  if (it && it.tipo === 'comentario' && !it.pedidoSalve && !it.danca && (malvoAtivo() || chrisAtivo())) {
+    const lista = citados(it.texto);
+    let quem = null;
+    if (lista.length > 1 && lista.some(q => q !== 'tio')) quem = 'varios';
+    else if (lista.length === 1 && lista[0] !== 'tio') quem = lista[0];
+    else if (!lista.length && malvoAtivo() && chrisAtivo()) { sessao.vez = ((sessao.vez || 0) + 1) % 3; quem = ['tio', 'chris', 'malvo'][sessao.vez]; if (quem === 'tio') quem = null; } // revezam: tio, Chris, Malvo...
+    else if (!lista.length && chrisAtivo() && !malvoAtivo()) { sessao.vez = ((sessao.vez || 0) + 1) % 2; quem = sessao.vez ? 'chris' : null; }
+    if (quem) {
+      try {
+        if (quem === 'varios') await conversaCitados(it, lista);
+        else if (quem === 'malvo') await falaDoMalvo(it);
+        else { const r = await falaDe('chris', it); if (r) await pitaco('chris', it, r); }
+      } catch (e) { console.log('Erro na fala do ' + quem + ':', e.message); }
+      sessao.ocupado = false; processa(); return;
+    }
   }
   try {
     const livre = (seg) => Date.now() - sessao.ultimaAcao > seg * 1000;
@@ -2000,7 +2132,7 @@ io.on('connection', (s) => {
   });
   s.on('log', (t) => console.log('Tela do jogo:', String(t).slice(0, 200)));
   // ---------- modo jogo
-  s.on('jogoEstado', (d) => { if (!d) return; const ant = sessao.jogo || {}; sessao.jogo = { noite: !!d.noite, malvo: !!d.malvo, caiu: ant.caiu, caes: Math.max(0, Number(d.caes) || 0), ajudantes: Math.max(0, Number(d.ajudantes) || 0), fase: d.fase === 'moto' ? 'moto' : 'jornal', nivel: Number(d.nivel) || 1, feitos: Number(d.feitos) || 0, meta: Number(d.meta) || 20, entregas: Number(d.entregas) || 0, metaE: Number(d.metaE) || 15, carregando: !!d.carregando, piloto: !!d.piloto, t: Date.now() }; io.emit('jogoPlacar', sessao.jogo); });
+  s.on('jogoEstado', (d) => { if (!d) return; const ant = sessao.jogo || {}; sessao.jogo = { noite: !!d.noite, malvo: !!d.malvo, chris: !!d.chris, caiu: ant.caiu, caes: Math.max(0, Number(d.caes) || 0), ajudantes: Math.max(0, Number(d.ajudantes) || 0), fase: d.fase === 'moto' ? 'moto' : 'jornal', nivel: Number(d.nivel) || 1, feitos: Number(d.feitos) || 0, meta: Number(d.meta) || 20, entregas: Number(d.entregas) || 0, metaE: Number(d.metaE) || 15, carregando: !!d.carregando, piloto: !!d.piloto, t: Date.now() }; io.emit('jogoPlacar', sessao.jogo); });
   s.on('jogoPiloto', (d) => io.emit('jogoPlacar', { ...(sessao.jogo || {}), piloto: !!(d && d.on), pilotoAte: (d && d.ate) || 0 }));
   s.on('jogoFesta', async (d) => { // caminhão cheio: o tio comemora e agradece quem mais ajudou (só a tela do jogo)
     try {
@@ -2052,6 +2184,8 @@ io.on('connection', (s) => {
     if (!s.data.teste || Date.now() - (s.data.testeMalvo || 0) < 4000) return; s.data.testeMalvo = Date.now();
     try {
       if (tipo === 'provoca') await provocacaoMalvo(s);
+      else if (tipo === 'chris') { const P = ['Chris, seu pai te paga quanto?', 'Cris, você tem medo do Malvo?', 'Chris, você pegou a corrente do Malvo?', 'Cris, como é sua mãe?']; await falaDe('chris', itemComentario('Ana', '', P[Math.floor(Math.random() * P.length)]), s); }
+      else if (tipo === 'juntos') { const it = itemComentario('Ana', '', 'Malvo, o Cris já devolveu sua corrente?'); await conversaCitados(it, citados(it.texto), s); }
       else { const P = ['Malvo, você tem medo do Tio Julius?', 'Malvo, cadê o Cris?', 'Malvo, você é forte mesmo?', 'malvo me empresta 10 reais', 'Malvo, por que você tá trabalhando aí?', 'Malvo, você terminou a escola?'];
         const it = itemComentario('Ana', '', P[Math.floor(Math.random() * P.length)]); await falaDoMalvo(it, s); }
     } catch (e) { console.log('Teste do Malvo falhou:', e.message); }
