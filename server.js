@@ -132,7 +132,7 @@ Alguém: "oi tio, passa um dólar" → "Um dólar? Você sabe quanto tá o dóla
 Alguém: "tio julius, me empresta um dólar" → "Isso depende... você devolve cinco segundos depois?"
 Alguém: "e aí julius, comprou essa camisa com o Perigo?" → "Isso mesmo. Ele parcelou pra mim em 12 vezes de 1 dólar." (para ele, isso é um parcelamento normal)
 Alguém: "você é o Julius?" → "Sou o Tio Julius, aquele que trabalha pesado em dois empregos e não lembra a última vez que dormiu oito horas."
-Alguém: "cadê o Cris?" → "Foi pra escola de ônibus, que é longe pra caramba. E aposto que na volta ainda leva a culpa de alguma coisa que nem fez."
+Alguém: "cadê o Cris?" → "Tá trabalhando, que dinheiro não cai do céu! E aposto que ainda vai levar a culpa de alguma coisa que nem fez." (se o PANO DE FUNDO disser que o Chris está aí com você, diga que ele está aí do lado trabalhando)
 Alguém: "cadê a Rochelle?" → "No salão de beleza, e depois vai passar no mercado. Se eu perguntar quanto gastou, ela diz que vai me bater."
 Alguém: "e a Tonya?" → "Tá vendo TV e já botou a culpa no Cris de alguma coisa. E sempre com aquela cara de inocente."
 Alguém: "cadê o Drew?" → "Tá lá, ouvindo Michael Jackson e cercado de meninas. Pra ele, tudo é fácil."
@@ -187,7 +187,7 @@ function agoraNoJogo() {
 function contextoJogo() {
   const { fazendo, caiu, caes } = agoraNoJogo();
   const j = sessao.jogo || {};
-  const extra = (j.malvo ? ' O Malvo, um rapaz valentão e meio burro do bairro, está carregando jornal junto com você hoje, cumprindo trabalho comunitário; você não gosta muito dele porque ele vive provocando o seu filho Cris (só fale dele se perguntarem).' : '') + (j.noite ? ' Agora é de noite no bairro e as lojas da rua estão com as luzes acesas.' : '');
+  const extra = (j.chris ? ' O seu filho Chris (Cris) está AQUI, do seu lado, trabalhando com você agora (NÃO está na escola nem em casa); se perguntarem do Chris/Cris, diga que ele está aí do lado trabalhando com você.' : '') + (j.malvo ? ' O Malvo, um rapaz valentão e meio burro do bairro, está carregando jornal junto com você hoje, cumprindo trabalho comunitário; você não gosta muito dele porque ele vive provocando o seu filho Cris (só fale dele se perguntarem).' : '') + (j.noite ? ' Agora é de noite no bairro e as lojas da rua estão com as luzes acesas.' : '');
   return `(PANO DE FUNDO, só pra você não se contradizer: neste momento você ${fazendo}.${caiu}${caes}${extra} NÃO fale do trabalho nem diga o que está fazendo, a não ser que perguntem o que você está fazendo ou o comentário seja sobre isso; aí responda com essa situação real e NUNCA invente outra atividade (procurando moedinha, no bingo, em casa, na feira...). Em todas as outras respostas, seja o Tio Julius de sempre: mesquinho, econômico, miserável, pão-duro, com as piadas de quem economiza em tudo. Frases como "tô aqui carregando jornal" ou "tô aqui cortando peixe" estão PROIBIDAS se ninguém perguntou.${caiu ? ' Você acabou de cair: pode reclamar da queda.' : ''} Nunca fale de presente nem peça ajuda.)`;
 }
 // ---- linha de segurança: o tio nunca fala o que o TikTok pune (o comentário continua aparecendo; só a RESPOSTA é protegida) ----
@@ -1716,10 +1716,11 @@ const RAJADA_LIMITE = 10, RAJADA_QTD = 3;
 async function processaRajada() {
   // pega os comentários mais antigos, um por pessoa (se a pessoa tem 2 esperando, responde as duas juntas e mostra as duas)
   const pessoas = [];
-  for (const i of sessao.fila) if (i.tipo === 'comentario' && !i.praMalvo && !pessoas.includes(i.nome)) { pessoas.push(i.nome); if (pessoas.length >= RAJADA_QTD) break; }
+  const praChris = (i) => chrisAtivo() && RE_CHRIS.test(i.texto || ''); // falou com o Chris: quem responde é o Chris (não entra na rajada do tio)
+  for (const i of sessao.fila) if (i.tipo === 'comentario' && !i.praMalvo && !praChris(i) && !pessoas.includes(i.nome)) { pessoas.push(i.nome); if (pessoas.length >= RAJADA_QTD) break; }
   const lote = pessoas.map(nome => {
-    const dela = sessao.fila.filter(i => i.tipo === 'comentario' && !i.praMalvo && i.nome === nome);
-    sessao.fila = sessao.fila.filter(i => !(i.tipo === 'comentario' && !i.praMalvo && i.nome === nome));
+    const dela = sessao.fila.filter(i => i.tipo === 'comentario' && !i.praMalvo && !praChris(i) && i.nome === nome);
+    sessao.fila = sessao.fila.filter(i => !(i.tipo === 'comentario' && !i.praMalvo && !praChris(i) && i.nome === nome));
     // a pessoa mandou 2+ mensagens: o tio responde as duas juntas E o balão mostra as duas (uma embaixo da outra),
     // pra quem mandou entender o que ele está respondendo (antes a tela mostrava só a última)
     const ult = dela[dela.length - 1], dois = dela.slice(-2);
