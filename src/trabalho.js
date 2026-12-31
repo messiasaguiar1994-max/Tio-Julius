@@ -687,7 +687,7 @@ export function criaTrabalho(C) {
     else camAlvoAnt = null;
     // o Chris corre do lado do pai: a câmera mira no meio dos dois e se afasta um pouco pra caber os dois
     let cx = tio.pos.x, cz = tio.pos.z, abre = 0; const cv = chris.pronto() && J.fase === 'jornal' ? chris.M.pos : null;
-    if (cv) { const dd = Math.hypot(cv.x - tio.pos.x, cv.z - tio.pos.z); if (dd < 3) { cx += (cv.x - cx) * .3; cz += (cv.z - cz) * .3; abre = dd; } // o tio continua no centro; só puxa um pouco pro lado do Chris quando ele está perto }
+    if (cv) { const dd = Math.hypot(cv.x - tio.pos.x, cv.z - tio.pos.z); if (dd < 3) { cx += (cv.x - cx) * .3; cz += (cv.z - cz) * .3; abre = dd; } /* o tio continua no centro; só puxa um pouco pro lado do Chris quando ele está perto */ }
     J.camCx = J.camCx == null ? cx : J.camCx + (cx - J.camCx) * Math.min(1, dt * 4); J.camCz = J.camCz == null ? cz : J.camCz + (cz - J.camCz) * Math.min(1, dt * 4); cx = J.camCx; cz = J.camCz;
     /* o mesmo zoom de antes do Chris (só mira no meio dos dois) */ const D = camUser.dist, hz = Math.cos(camUser.pitch) * D, ox = Math.sin(camAng) * hz, oz = Math.cos(camAng) * hz;
     cp.set(mouse ? Math.max(RUA - 8.8, Math.min(RUA + 9.4, cx + ox)) : Math.max(RUA - 3.2, cx + ox), Math.max(.4, tio.pos.y + 1.25 + Math.sin(camUser.pitch) * D), cz + oz);
