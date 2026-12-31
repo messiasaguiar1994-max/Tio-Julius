@@ -179,7 +179,7 @@ function agoraNoJogo() {
   const j = sessao.jogo || {}; const c = j.caiu && Date.now() - j.caiu.t < 14e3 ? j.caiu : null;
   const fazendo = j.fase === 'moto'
     ? `está atrás da bancada da peixaria do mercado, cortando peixe com um cutelo e jogando num balde transparente enorme (já cortou ${j.entregas || 0} de ${j.metaE || 200} peixes hoje)${j.ajudantes ? `, com ${j.ajudantes} ajudante${j.ajudantes > 1 ? 's' : ''} cortando peixe junto` : ''}`
-    : `está pegando bolas de basquete num balde, correndo o quarteirão e arremessando dentro de um cesto transparente gigante, na calçada (já fez ${j.feitos || 0} de ${j.meta || 1000} pontos na cesta hoje)${j.carregando ? ', com uma bacote nos braços agora' : ''}${j.ajudantes ? `, e tem ${j.ajudantes} ajudante${j.ajudantes > 1 ? 's' : ''} carregando jornal junto com ele agora` : ''}`;
+    : `está pegando bolas de basquete num balde, correndo o quarteirão e arremessando dentro de um cesto transparente gigante, na calçada (já fez ${j.feitos || 0} de ${j.meta || 2000} pontos na cesta hoje)${j.carregando ? ', com uma bacote nos braços agora' : ''}${j.ajudantes ? `, e tem ${j.ajudantes} ajudante${j.ajudantes > 1 ? 's' : ''} carregando jornal junto com ele agora` : ''}`;
   const caiu = c ? (c.tipo === 'mordida' ? ' Neste instante você ACABOU de ser derrubado da mobilete por um cachorro e está se levantando do chão, todo dolorido.' : ' Neste instante você ACABOU de cair da mobilete (buraco ou batida) e está se levantando do chão, todo dolorido.') : '';
   const caes = j.caes ? ` Tem ${j.caes} cachorro${j.caes > 1 ? 's' : ''} correndo atrás de você agora.` : '';
   return { fazendo, caiu, caes };
@@ -1380,7 +1380,7 @@ const GRITOS_JOGO = {
   pausaAlonga: ['Ai, minhas costas... esse emprego ainda me mata.', 'Deixa eu esticar aqui, que a coluna já tá rangendo.', 'Uff... alongamento é de graça, pelo menos isso.'],
   pausaTchau: ['Ô pessoal da live! Tão me vendo trabalhar, né? Ajuda aí!', 'Oi, chat! Tô aqui no batente, ó!', 'Alô, alô, quem chegou agora? Bem-vindo!'],
   pausaComemora: ['Isso! Mais uma na cesta! Tô voando hoje!', 'Olha a produtividade! Quero aumento!'],
-  pausaBravo: ['Mil pontos! Quem inventou essa cesta tão grande?!', 'Essa cesta não enche nunca! Que absurdo!', 'E o salário que é bom, nada! Só trabalho!'],
+  pausaBravo: ['Dois mil pontos! Quem inventou essa cesta tão grande?!', 'Essa cesta não enche nunca! Que absurdo!', 'E o salário que é bom, nada! Só trabalho!'],
   ventoLevou2: ['Pronto... agora vou ter que arremessar tudo de novo. Que prejuízo!', 'Lá se foram minhas bolas... e o patrão vai descontar de mim!'],
   ventoPoste: ['Socorro! Eu vou sair voando! Segura no poste, Julius!', 'Não solta, Julius, não solta! O vento vai me levar!', 'Ai, minhas bolas! Tão voando tudo!'],
   passarosCeu: ['Ué... que nuvem escura é aquela lá no céu?!', 'Minha Nossa Senhora... aquilo ali é passarinho?! É muito passarinho!', 'Eita! O que é aquilo vindo lá de cima?!'],
@@ -2139,12 +2139,12 @@ io.on('connection', (s) => {
       const nomes = (Array.isArray(d && d.nomes) ? d.nomes : []).slice(0, 5).map(n => limpaNome(String(n || '').slice(0, 30))).filter(Boolean);
       const lista = nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : (nomes[0] || '');
       const opcoes = lista ? [
-        `Cesta cheia! Mil pontos! Obrigado, ${lista}! Minhas costas vão dormir sorrindo hoje!`,
+        `Cesta cheia! Dois mil pontos! Obrigado, ${lista}! Minhas costas vão dormir sorrindo hoje!`,
         `Encheu a cesta! ${lista}, muito obrigado! Sem vocês eu ia arremessar até o ano que vem!`,
-        `Mil pontos na cesta! Valeu, ${lista}! Hoje eu economizei força pra semana inteira!`,
+        `Dois mil pontos na cesta! Valeu, ${lista}! Hoje eu economizei força pra semana inteira!`,
         `Acabou! Cesta cheinha! Obrigado, ${lista}! O patrão nem vai acreditar, e o salário continua o mesmo!`,
       ] : [
-        'Cesta cheia! Mil pontos! Arremessei tudo sozinho... minhas costas que o digam!',
+        'Cesta cheia! Dois mil pontos! Arremessei tudo sozinho... minhas costas que o digam!',
         'Encheu a cesta! Agora eu mereço um descanso. Daqueles de graça, bem demorado!',
       ];
       const resposta = opcoes[Math.floor(Math.random() * opcoes.length)];
