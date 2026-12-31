@@ -148,8 +148,11 @@ export function criaMalvo(A, O = {}) {
     const t = A.tio && A.tio();
     if (d < .12) { if (t && t.__andando) vira(t.yaw, dt, 6); else praCamera(dt); return true; } // parado do lado do tio: olha pra onde ele olha (ou pra câmera)
     const v = Math.min(vmax, Math.max(.9, d * 2.6)), p = Math.min(d, v * dt), mx = dx / d * p, mz = dz / d * p;
-    const x0 = M.pos.x, z0 = M.pos.z; M.pos.x += mx; M.pos.z += mz; if (A.colide) A.colide(M.pos, mx, mz);
-    M.preso = d > .8 && Math.hypot(M.pos.x - x0, M.pos.z - z0) < p * .3 ? (M.preso || 0) + dt : 0;
+    M.pos.x += mx; M.pos.z += mz; if (A.colide && !(M.fantasma > 0)) A.colide(M.pos, mx, mz); // empacado há muito tempo: passa por cima e segue
+    M.fantasma = Math.max(0, (M.fantasma || 0) - dt);
+    // empacou? (poste, hidrante...): olha se está chegando mais perto do lugar dele a cada segundo
+    M.progT = (M.progT || 0) + dt; if (M.progT > .8) { const ant = M.dAnt == null ? d : M.dAnt; M.semAvanco = (d > .8 && ant - d < .2) ? (M.semAvanco || 0) + M.progT : 0; M.dAnt = d; M.progT = 0; }
+    M.preso = M.semAvanco || 0; if (M.preso > 2.6) { M.fantasma = 1.6; M.semAvanco = 0; }
     if (d > .35) vira(Math.atan2(dx, dz), dt, 7); else if (t) vira(t.yaw, dt, 6); // anda virado pra onde vai (igual o tio)
     const fx = Math.sin(M.yaw), fz = Math.cos(M.yaw), ps = passoDe((dx * fx + dz * fz) / d, (-dx * fz + dz * fx) / d, !!M.obj);
     toca(M.acts[ps.nome] ? ps.nome : ANDAR, .22, Math.min(2.2, v / ps.v));
@@ -158,7 +161,7 @@ export function criaMalvo(A, O = {}) {
   // o lugar dele: do lado do tio (do lado que tiver espaço), quase na mesma linha
   const _alvo = new THREE.Vector3();
   function lugarDoLado(t) {
-    const livre = (x, z) => { if (x < A.RUA - 3.4 || x > A.RUA + 9.4) return false; if (A.CESTO && Math.hypot(x - A.CESTO.x, z - A.CESTO.z) < (A.CESTO_R || 1.2) + .55) return false; const c = A.CAIXA; if (c && x > c.x0 - .45 && x < c.x1 + .45 && z > c.z0 - .45 && z < c.z1 + .45) return false; return true; };
+    const livre = (x, z) => { if (x < A.RUA - 3.4 || x > A.RUA + 9.4) return false; if (A.solidoEm && A.solidoEm(x, z, .5)) return false; if (A.CESTO && Math.hypot(x - A.CESTO.x, z - A.CESTO.z) < (A.CESTO_R || 1.2) + .55) return false; const c = A.CAIXA; if (c && x > c.x0 - .45 && x < c.x1 + .45 && z > c.z0 - .45 && z < c.z1 + .45) return false; return true; };
     // do lado do tio, olhando pra onde ele olha (a direita dele é (-cos, sin))
     // fica sempre do mesmo lado da rua (M.lado = +1: do lado da calçada), mesmo quando os dois viram pra voltar
     let rx = -Math.cos(t.yaw), rz = Math.sin(t.yaw); if (rx < 0) { rx = -rx; rz = -rz; } // (rx, rz) aponta pro lado da calçada
