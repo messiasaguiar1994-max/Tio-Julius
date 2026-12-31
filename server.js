@@ -424,7 +424,7 @@ async function conversaCitados(it, lista, destino = null) {
 }
 // pitaco: depois que um responde, às vezes outro se mete (gasta uma resposta curta da IA)
 const TIO_RETRUCA_CHRIS = [
-  'Chris, para de conversa, que conversa não enche cesta nem paga conta!',
+  'Chris, para de conversa, que conversa não enche caminhão nem paga conta!',
   'Esse menino fala igual a mãe dele. Só que a mãe dele pelo menos trabalha!',
   'Chris, salário é experiência, filho. E experiência você tá ganhando muito hoje!',
   'Não liga pro Malvo não, Chris. Ele late, mas não sabe nem pra onde late!',
@@ -789,11 +789,11 @@ const AGRADECE_EMPILHADEIRA = [
 ];
 const AGRADECE_CAFE = [ // a "pastilha turbo" (Finger Heart)
   (n) => `${n}, que pastilha foi essa?! Me deu um poder que eu voei! E o melhor: foi de graça! Obrigado!`,
-  (n) => `Ô ${n}, essa pastilha é das boas! Carreguei tudo num piscar de olho! Pode mandar outra, hein?`,
+  (n) => `Ô ${n}, essa pastilha é das boas! Carreguei tudo num piscar de olho! Até o caminhão ficou assustado!`,
   (n) => `${n}, valeu pela pastilha! Vou guardar o papelzinho de lembrança. Olha a velocidade que eu fiquei!`,
   (n) => `Obrigado, ${n}! Pastilha de graça é a melhor pastilha do mundo. Me senti com vinte anos!`,
   (n) => `${n}, essa pastilha me deixou mais rápido que o caminhão do patrão! Muito obrigado!`,
-  (n) => `${n}! Uma pastilha só e eu virei um foguete! Imagina se fosse o pacote inteiro!`,
+  (n) => `${n}! Uma pastilha só e eu virei um foguete! O patrão nem acreditou!`,
 ]
 // agradece NA HORA, fora da fila: o chat ouve o obrigado enquanto o ajudante está trabalhando
 const AGRADECEU_JOGO = new Map();
