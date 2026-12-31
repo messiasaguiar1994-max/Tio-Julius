@@ -835,17 +835,35 @@ function soltaGrupo(destino, lista) {
   const pessoas = itens.map(x => ({ nome: x.nome, arroba: x.arroba || x.nome, foto: x.foto || '' }));
   return enviaAgradece({ ...itens[0], qtd: itens.length }, resposta, destino, pessoas);
 }
+// às vezes quem agradece o ajudante é o Chris ou o Malvo, cada um do seu jeito (frases prontas: grátis)
+const AGRADECE_CHRIS = [
+  (ns) => `${ns}, valeu pela ajuda! Agora meu pai não tem desculpa pra me fazer carregar tudo sozinho.`,
+  (ns) => `Obrigado, ${ns}! Com você aqui, o Malvo fica com menos tempo pra me olhar torto.`,
+  (ns) => `${ns}, brigado! Meu pai disse que vai te pagar em experiência, igual ele me paga.`,
+  (ns) => `Valeu, ${ns}! Se minha mãe perguntar, foi você que carregou o mais pesado, tá?`,
+  (ns) => `${ns}, obrigado! Fica perto de mim, que com você aqui o Malvo não implica comigo.`,
+];
+const AGRADECE_MALVO = [
+  (ns) => `${ns}, aí sim, parceiro! Agora eu posso descansar com a consciência tranquila.`,
+  (ns) => `Valeu, ${ns}! Tu entrou pra minha lista boa. Eu não sei ler ela também, mas é a boa.`,
+  (ns) => `${ns}, chegou na hora certa, moleque! Eu já tava cansado só de olhar o coroa trabalhar.`,
+  (ns) => `Respeito, ${ns}! Tu trabalha melhor que o baixinho ali, e olha que eu nem tô reclamando.`,
+  (ns) => `${ns}, valeu, parceiro! Com você aqui, eu fico só supervisionando. Supervisor é cargo importante.`,
+];
 async function enviaAgradece(it, resposta, destino, pessoas) {
   try {
-    let buf = null, qual = 'fish';
-    const geraVoz = (async () => { let b = null; try { b = await vozFish(resposta, sessao.voz); } catch { } if (!b) { qual = 'microsoft'; try { b = await vozEdge(resposta); } catch { } } return b; })();
+    let quem = 'tio';
+    if (!CENAS_JOGO.has(it.evJogo) && !it.depoisDoTurbo && jogoAtivo()) { const r = Math.random(); if (chrisAtivo() && r < .2) quem = 'chris'; else if (malvoAtivo() && r < .35) quem = 'malvo'; }
+    if (quem !== 'tio') { const nomes = (pessoas && pessoas.length ? pessoas : [it]).map(x => limpaNome(x.nome)); const ns = nomes.length === 1 ? nomes[0] : nomes.length === 2 ? `${nomes[0]} e ${nomes[1]}` : `${nomes[0]}, ${nomes[1]} e ${nomes[2]}`; resposta = daPilha('agr_' + quem, quem === 'chris' ? AGRADECE_CHRIS : AGRADECE_MALVO)(ns); if (nomes.length > 1) resposta = resposta.replace(/\bvocê\b/g, 'vocês').replace(/\bTu trabalha\b/g, 'Vocês trabalham').replace(/\bTu entrou\b/g, 'Vocês entraram').replace(/\bparceiro\b/g, 'parceiros').replace(/\bmoleque\b/g, 'molecada'); }
+    let buf = null, qual = quem === 'tio' ? 'fish' : quem;
+    const geraVoz = (async () => { let b = null; if (quem === 'chris') return vozChris(resposta, true); if (quem === 'malvo') return vozMalvo(resposta, true); try { b = await vozFish(resposta, sessao.voz); } catch { } if (!b) { qual = 'microsoft'; try { b = await vozEdge(resposta); } catch { } } return b; })();
     buf = await Promise.race([geraVoz, new Promise(r => setTimeout(() => r(null), 12000))]);
     if (!buf) qual = 'texto';
     let audio = null;
     if (buf) { const id = randomUUID(); audios.set(id, { buf, t: Date.now() }); audio = '/audio/' + id; }
     if (!destino) sessao.ultimaFala = Date.now(); // agradecimento NÃO trava os comentários: a tela intercala 3 agradecimentos + 1 comentário
     console.log('Fala enviada: [agradece na hora' + (destino ? ' · teste' : '') + ']', it.nome, '|', resposta.slice(0, 60), '| voz:', qual);
-    const fala = { arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: null, vip: false, danca: false, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: '', presenteImg: it.giftImg || IMG_CENA_JOGO[it.evJogo] || IMG_CENA_JOGO.ajudante, resposta, audio, tipo: 'presente', evento: null, gift: it.gift || '', moedas: it.moedas || 1, jornaisJa: true, urgente: true, prioridadeCena: !!it.depoisDoTurbo, evJogo: it.evJogo || null, cenaId: it.cenaId || null, teste: !!destino, prioridade: false, pessoas: pessoas || null };
+    const fala = { quem, arroba: it.arroba || '', valor: it.valor || 0, qtd: it.qtd || 1, acao: null, vip: false, danca: false, id: randomUUID(), nome: it.nome, foto: it.foto, pergunta: '', presenteImg: it.giftImg || IMG_CENA_JOGO[it.evJogo] || IMG_CENA_JOGO.ajudante, resposta, audio, tipo: 'presente', evento: null, gift: it.gift || '', moedas: it.moedas || 1, jornaisJa: true, urgente: true, prioridadeCena: !!it.depoisDoTurbo, evJogo: it.evJogo || null, cenaId: it.cenaId || null, teste: !!destino, prioridade: false, pessoas: pessoas || null };
     if (!destino) { FALAS_PRESENTE.add(fala.id); if (FALAS_PRESENTE.size > 500) FALAS_PRESENTE.clear(); }
     if (destino) destino.emit('fala', fala); else io.emit('fala', fala);
   } catch (e) { console.log('Erro no agradecimento na hora:', e.message); }

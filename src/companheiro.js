@@ -158,23 +158,32 @@ export function criaCompanheiro(A, O = {}) {
     M.preso = M.semAvanco || 0; if (M.preso > 2.6) { M.fantasma = 1.6; M.semAvanco = 0; }
     if (d > .35) vira(Math.atan2(dx, dz), dt, 7); else if (t) vira(t.yaw, dt, 6); // anda virado pra onde vai (igual o tio)
     const fx = Math.sin(M.yaw), fz = Math.cos(M.yaw), ps = passoDe((dx * fx + dz * fz) / d, (-dx * fz + dz * fx) / d, !!M.obj);
-    toca(M.acts[ps.nome] ? ps.nome : ANDAR, .22, Math.min(2.2, v / ps.v));
+    // só troca o tipo de passo (frente/lado/costas) se a direção nova durar um pouquinho: sem trocar de animação a cada quadro
+    if (ps.nome !== M.psNome) { M.psT = (M.psT || 0) + dt; if (!M.psNome || M.psT > .35) { M.psNome = ps.nome; M.psV = ps.v; M.psT = 0; } } else M.psT = 0;
+    const nomeP = M.acts[M.psNome] ? M.psNome : ANDAR; toca(nomeP, .3, Math.min(2.2, v / (M.psV || ps.v)));
     return false;
   }
   // o lugar dele: do lado do tio (do lado que tiver espaço), quase na mesma linha
   const _alvo = new THREE.Vector3();
-  function lugarDoLado(t) {
+  const _alvoS = new THREE.Vector3(); let temAlvoS = false;
+  function lugarDoLado(t) { const a = lugarBruto(t); if (!temAlvoS || _alvoS.distanceTo(a) > 3) { _alvoS.copy(a); temAlvoS = true; } else _alvoS.lerp(a, .12); return _alvoS; }
+  function lugarBruto(t) {
     const livre = (x, z) => { if (x < A.RUA - 3.4 || x > A.RUA + 9.4) return false; if (A.solidoEm && A.solidoEm(x, z, .5)) return false; if (A.CESTO && Math.hypot(x - A.CESTO.x, z - A.CESTO.z) < (A.CESTO_R || 1.2) + .55) return false; const c = A.CAIXA; if (c && x > c.x0 - .45 && x < c.x1 + .45 && z > c.z0 - .45 && z < c.z1 + .45) return false; return true; };
     // do lado do tio, olhando pra onde ele olha (a direita dele é (-cos, sin))
     // fica sempre do mesmo lado da rua (M.lado = +1: do lado da calçada), mesmo quando os dois viram pra voltar
     let rx = -Math.cos(t.yaw), rz = Math.sin(t.yaw); if (rx < 0) { rx = -rx; rz = -rz; } // (rx, rz) aponta pro lado da calçada
-    if (M.preso > 1.2) { M.lado = -M.lado; M.preso = 0; } // empacou (poste, hidrante...): troca de lado
+    if (M.preso > 1.2) { M.lado = -M.lado; M.preso = 0; M.semAvanco = 0; M.trocouLado = performance.now(); } // empacou (poste, hidrante...): troca de lado
     const ev = O.evita && O.evita();
     if (ev && M.preso <= 1.2) { // tem medo de alguém: fica do lado do tio mais longe dele
       const dA = Math.hypot(t.pos.x + DIST * rx - ev.x, t.pos.z + DIST * rz - ev.z), dB = Math.hypot(t.pos.x - DIST * rx - ev.x, t.pos.z - DIST * rz - ev.z);
-      const s0 = dA >= dB ? 1 : -1; if (Math.abs(dA - dB) > .4) M.lado = s0;
+      const s0 = dA >= dB ? 1 : -1, ag = performance.now();
+      if (s0 !== M.lado && Math.abs(dA - dB) > 1.6 && ag - (M.trocouLado || 0) > 4000) { M.lado = s0; M.trocouLado = ag; } // só troca de lado com folga e de vez em quando (senão fica indo e voltando)
     }
-    for (const s of [M.lado, -M.lado]) { const x = t.pos.x + s * DIST * rx, z = t.pos.z + s * DIST * rz; if (livre(x, z)) { M.lado = s; return _alvo.set(x, 0, z); } }
+    // o lado dele está ocupado (parede, poste, balde)? só muda depois de um tempinho ocupado, senão fica pulando de um lado pro outro
+    { const x = t.pos.x + M.lado * DIST * rx, z = t.pos.z + M.lado * DIST * rz; if (livre(x, z)) { M.bloqT = 0; return _alvo.set(x, 0, z); } }
+    M.bloqT = (M.bloqT || 0) + 1 / 60;
+    { const x = t.pos.x - M.lado * DIST * rx, z = t.pos.z - M.lado * DIST * rz; if (livre(x, z) && M.bloqT > .6 && performance.now() - (M.trocouLado || 0) > 1500) { M.lado = -M.lado; M.bloqT = 0; M.trocouLado = performance.now(); return _alvo.set(x, 0, z); } }
+    { const x = t.pos.x + M.lado * DIST * rx * .6, z = t.pos.z + M.lado * DIST * rz * .6; if (livre(x, z)) return _alvo.set(x, 0, z); } // aperta um pouco mais perto do tio
     return _alvo.set(t.pos.x + M.lado * DIST * rx, 0, t.pos.z + M.lado * DIST * rz);
   }
   function update(dt) {
