@@ -278,9 +278,9 @@ export function criaTrabalho(C) {
   function pegar(doChao) {
     tio.__pegarId = (tio.__pegarId || 0) + 1; // o Chris pega junto
     J.estado = 'pegar'; J.t = 0; J.doChao = doChao; viraPara(doChao ? doChao.position : PILHA);
-    anim('pegando_objeto', .15, J.cafe && J.cafe.fase === 'turbo' ? 2.3 : 1.6);
+    anim('pegando_objeto', .15, J.cafe && J.cafe.fase === 'turbo' ? (J.cafe.dobro ? 3.4 : 2.3) : 1.6);
   }
-  function jogar() { J.estado = 'jogar'; J.t = 0; viraPara(BOCA); anim('arremessando', .15, J.cafe && J.cafe.fase === 'turbo' ? 1.95 : 1.35); }
+  function jogar() { J.estado = 'jogar'; J.t = 0; viraPara(BOCA); anim('arremessando', .15, J.cafe && J.cafe.fase === 'turbo' ? (J.cafe.dobro ? 2.9 : 1.95) : 1.35); }
   function pular() { J.estado = 'pular'; J.t = 0; anim('pulo', .1, 1.05); }
   function soltar() {
     const c = J.carregando; if (!c) return; J.carregando = null;
@@ -458,7 +458,7 @@ export function criaTrabalho(C) {
     if (J.cafe && J.cafe.fase === 'bebe') { // tomando o café: parado, de frente pra câmera
       anim(J.carregando ? 'carregando_caixa' : 'parado', .2); tio.yawAlvo = 0; let d = -tio.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); tio.yaw += d * Math.min(1, dt * 10); return; }
     const turbo = !!(J.cafe && J.cafe.fase === 'turbo');
-    if (turbo) J.t += dt * 1.4; // pega e joga bem mais rápido
+    if (turbo) J.t += dt * (J.cafe.dobro ? 2.8 : 1.4); // pega e joga bem mais rápido (no dobro com mais de 2 pastilhas)
     // volta pra área do trabalho se uma cena levou ele pra longe
     if (tio.pos.x < AX0 - .3 || tio.pos.x > AX1 + .3 || tio.pos.z < AZ0 - .3 || tio.pos.z > AZ1 + .3) { tio.pos.x = clampX(tio.pos.x); tio.pos.z = clampZ(tio.pos.z); tio.pos.y = .16; }
     let ix = 0, iz = 0;
@@ -528,7 +528,7 @@ export function criaTrabalho(C) {
       ix /= k; iz /= k;
       // anda normal; segurando SHIFT, corre (o piloto automático corre)
       const corre = turbo || tecla.shift || remoto.shift || (J.piloto && !manual);
-      const vel = (J.carregando ? (corre ? 2.7 : 1.7) : (corre ? 3.6 : 1.9)) * (agora < J.boost ? 1.3 : 1) * (turbo ? 3.2 : 1);
+      const vel = (J.carregando ? (corre ? 2.7 : 1.7) : (corre ? 3.6 : 1.9)) * (agora < J.boost ? 1.3 : 1) * (turbo ? (J.cafe.dobro ? 6.4 : 3.2) : 1);
       tio.pos.x = clampX(tio.pos.x + ix * vel * dt); tio.pos.z = clampZ(tio.pos.z + iz * vel * dt); tiraDoCaminhao(tio.pos); tiraDosObjetos(tio.pos, ix, iz); tio.pos.y = Math.abs(tio.pos.x - RUA) < 3.65 ? .02 : .16; // no asfalto ou na calçada (o meio-fio começa antes dos 4 m)
       tio.yawAlvo = Math.atan2(ix, iz);
       if (J.estado === 'livre') {

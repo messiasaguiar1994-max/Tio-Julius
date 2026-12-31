@@ -528,7 +528,7 @@ const fila = []; let tocando = false;
 let seguidasPres = 0;
 let falaGen = 0, falaAtual = null, cancelaFala = null, vozSrc = null, balaoCenaSeq = 0, seguraFilaAte = 0;
 function soltaMalvo() { if (tio.falaOutro) { const q = tio.falaOutro; tio.falaOutro = false; try { trabalho && trabalho[q] && trabalho[q]().falando(false); } catch { } } } // Malvo ou Chris terminou de falar
-function encerraFala(f) { soltaMalvo(); if (f && !f.__done) { f.__done = true; try { f.onDone && f.onDone(); } catch { } if (f.prioridadeCena && f.cenaId && trabalho && trabalho.agradecimentoFim) try { trabalho.agradecimentoFim(f.cenaId); } catch { } } }
+function encerraFala(f) { if (f && f.tipo === 'comentario' && !f.__contou) { f.__contou = true; window.__respostasTio = (window.__respostasTio || 0) + 1; } soltaMalvo(); if (f && !f.__done) { f.__done = true; try { f.onDone && f.onDone(); } catch { } if (f.prioridadeCena && f.cenaId && trabalho && trabalho.agradecimentoFim) try { trabalho.agradecimentoFim(f.cenaId); } catch { } } }
 function interrompeFalaAtual(forca) {
   // presente novo chegando não corta o agradecimento/reclamação da cena
   // anterior: ele termina de falar e só então a próxima cena começa

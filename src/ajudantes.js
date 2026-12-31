@@ -50,7 +50,7 @@ export function criaAjudantes(A) {
       const pe = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .38, 6), ferro); pe.position.set(x * .8, .2, -.15); g.add(pe);
     }
     const carga = new THREE.Group(); g.add(carga);
-    for (let i = 0; i < Math.min(10, nPac); i++) { const pc = A.novoPacote(); scene.remove(pc); pc.position.set(((i % 2) - .5) * .26, .52 + Math.floor(i / 4) * .2, -.08 + (Math.floor(i / 2) % 2) * .3); pc.scale.setScalar(.85); carga.add(pc); }
+    for (let i = 0; i < Math.min(10, nPac); i++) { const pc = A.novoPacote(); scene.remove(pc); pc.scale.setScalar(.58); pc.position.set(((i % 2) - .5) * .2, .79 + Math.floor(i / 4) * .155, -.08 + (Math.floor(i / 2) % 2) * .3); pc.scale.setScalar(.85); carga.add(pc); }
     g.userData = { roda, carga, maos: [new THREE.Vector3(-.24, .74, -.66), new THREE.Vector3(.24, .74, -.66)] };
     return g;
   }

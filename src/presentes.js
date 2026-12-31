@@ -97,7 +97,11 @@ export function criaPresentes(P) {
     esperandoAgradecimento.ids.delete(id);
     if (!esperandoAgradecimento.ids.size) liberaAgradecimento();
   }
+  let esperaResp = null; // depois de uma cena: a próxima só começa quando o tio responder pelo menos um comentário (ou 30 s sem comentário)
   function proxima() {
+    if (fila.length && esperaResp && (window.__respostasTio || 0) <= esperaResp.base && performance.now() < esperaResp.ate) {
+      if (!proxima.respT) proxima.respT = setTimeout(() => { proxima.respT = 0; if (!cena && !esperandoAgradecimento) proxima(); }, 400); return; }
+    if (fila.length) esperaResp = null;
     // a cena tem prioridade na fila, mas NUNCA entra no meio de uma fala: espera a resposta/agradecimento terminar
     if (fila.length && tio.falando) {
       if (proxima.esperando) return;
@@ -122,6 +126,7 @@ export function criaPresentes(P) {
     const sock = window.__sock;
     if (itens.length && sock) try { sock.emit('jogoAgradece', { tipo: c.tipo, itens, nomes: itens.map(i => i.nome) }); } catch { }
     cena = null; musica(null);
+    esperaResp = { base: window.__respostasTio || 0, ate: performance.now() + 30000 }; // a próxima cena espera uma resposta do tio
     // segura a próxima cena até agradecer/reclamar com todos os remetentes
     // (café que estendeu o turbo pode ter vários em c.mais). Sem socket
     // conectado (demo/sem servidor) não há fala para esperar: segue o jogo.
@@ -159,10 +164,10 @@ export function criaPresentes(P) {
     const n = Math.max(1, Math.min(25, pacotes));
     soma(f.nome, f.foto, n * PACOTE);
     // café chegando no meio do turbo: só aumenta o turbo
-    if (J.cafe && J.cafe.fase === 'turbo') { J.cafe.falta += n; P.pop('☕ +' + n + ' pacotes no turbo', '#fde68a'); if (cena && cena.tipo === 'cafe') { (cena.mais = cena.mais || []).push(f); if (P.mostraCena) try { P.mostraCena(f); } catch { } } return; }
+    if (J.cafe && J.cafe.fase === 'turbo') { J.cafe.falta += n; J.cafe.total = (J.cafe.total || 0) + n; if (J.cafe.total > 10) J.cafe.dobro = true; P.pop('☕ +' + n + ' pacotes no turbo', '#fde68a'); if (cena && cena.tipo === 'cafe') { (cena.mais = cena.mais || []).push(f); if (P.mostraCena) try { P.mostraCena(f); } catch { } } return; }
     
     poeNaFila({ tipo: 'cafe', agradece: nomeDe(f), presente: f, prendeTio: false,
-      inicio() { J.cafe = { fase: 'espera', t: 0, falta: n, quem: [nomeDe(f)], nome: f.nome }; },
+      inicio() { J.cafe = { fase: 'espera', t: 0, falta: n, total: n, dobro: n > 10, quem: [nomeDe(f)], nome: f.nome }; }, // mais de 2 pastilhas: corre no dobro
       update() { return !!J.cafe; }, // acaba quando o turbo termina
       cam(cp, cl) { // zoom de 2 s no rosto dele quando a luz desce
         const c = J.cafe; if (!c || c.fase !== 'bebe' || c.t < 1.0 || c.t > 3.2) return false;
@@ -486,8 +491,8 @@ export function criaPresentes(P) {
           if (pe.rota('car', V(car.position.x, 0, car.position.z + 1.05), 3.4, dt)) { est = 'enche'; te = 0; pe.yaw = Math.PI; pe.toca('andar', 0); }
         } else if (est === 'enche') { // enche o carrinho rapidinho (barulho de papel)
           while (carga.length < cargaVis && te > carga.length * .2) {
-            const pc = P.novoPacote(); pc.scale.setScalar(.85); const i = carga.length; carga.push(pc);
-            const para = V(((i % 2) - .5) * .26, .52 + Math.floor(i / 4) * .2, -.08 + (Math.floor(i / 2) % 2) * .3);
+            const pc = P.novoPacote(); pc.scale.setScalar(.58); const i = carga.length; carga.push(pc);
+            const para = V(((i % 2) - .5) * .2, .79 + Math.floor(i / 4) * .155, .02 + (Math.floor(i / 2) % 2) * .24); // empilhados em cima da borda, nunca atravessando o carrinho
             const ini = PILHA.clone().add(V(-.2, 1, 0));
             tudo.push({ t: 0, update(d) { this.t += d; const k = Math.min(1, this.t / .3); car.updateMatrixWorld(true); const fim = car.localToWorld(para.clone()); pc.position.lerpVectors(ini, fim, k); pc.position.y += Math.sin(k * Math.PI) * .5; if (k >= 1) { car.attach(pc); return false; } return true; } });
             somPapel();
