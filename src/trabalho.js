@@ -71,10 +71,10 @@ export function criaTrabalho(C) {
     carregando: null, estado: 'livre', t: 0, chao: [], voos: [], fim: false,
     piloto: 0, boost: 0, prontoAnim: false,
   };
-  // ao todo: 1000 jornais pra carregar no caminhão e 1000 pra entregar de moto. Cada pacote que o tio leva = 5 jornais.
+  // ao todo: 2000 jornais pra carregar no caminhão e 1000 pra entregar de moto. Cada pacote que o tio leva = 5 jornais.
   const PACOTE = 5;
   const rotulos = criaRotulos(scene);
-  const metaDo = () => 1000;
+  const metaDo = () => 2000; // com o Chris ajudando, a carga dobrou
   const metaEDo = () => 1000; // fase 2: 1000 peixes cortados no balde
   // quanto cada presente vale em jornais (por unidade): 1 moeda = 5, até 5 = 10, até 10 = 20, até 30 = 30, acima = 1 por moeda
   const jornaisPorUnidade = (m) => m <= 1 ? 5 : m <= 5 ? 10 : m <= 10 ? 20 : m <= 30 ? 30 : Math.round(m);

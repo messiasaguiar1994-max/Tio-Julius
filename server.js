@@ -1381,7 +1381,7 @@ const GRITOS_JOGO = {
   pausaAlonga: ['Ai, minhas costas... esse emprego ainda me mata.', 'Deixa eu esticar aqui, que a coluna já tá rangendo.', 'Uff... alongamento é de graça, pelo menos isso.'],
   pausaTchau: ['Ô pessoal da live! Tão me vendo trabalhar, né? Ajuda aí!', 'Oi, chat! Tô aqui no batente, ó!', 'Alô, alô, quem chegou agora? Bem-vindo!'],
   pausaComemora: ['Isso! Mais um pacote! Tô voando hoje!', 'Olha a produtividade! Quero aumento!'],
-  pausaBravo: ['Mil jornais! Quem inventou esse jornal tão pesado?!', 'Esse caminhão não enche nunca! Que absurdo!', 'E o salário que é bom, nada! Só trabalho!'],
+  pausaBravo: ['Dois mil jornais! Quem inventou esse jornal tão pesado?!', 'Esse caminhão não enche nunca! Que absurdo!', 'E o salário que é bom, nada! Só trabalho!'],
   ventoLevou2: ['Pronto... agora vou ter que carregar tudo de novo. Que prejuízo!', 'Lá se foram meus jornais... e o patrão vai descontar de mim!'],
   ventoPoste: ['Socorro! Eu vou sair voando! Segura no poste, Julius!', 'Não solta, Julius, não solta! O vento vai me levar!', 'Ai, meus jornais! Tão voando tudo!'],
   passarosCeu: ['Ué... que nuvem escura é aquela lá no céu?!', 'Minha Nossa Senhora... aquilo ali é passarinho?! É muito passarinho!', 'Eita! O que é aquilo vindo lá de cima?!'],
@@ -2140,12 +2140,12 @@ io.on('connection', (s) => {
       const nomes = (Array.isArray(d && d.nomes) ? d.nomes : []).slice(0, 5).map(n => limpaNome(String(n || '').slice(0, 30))).filter(Boolean);
       const lista = nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : (nomes[0] || '');
       const opcoes = lista ? [
-        `Caminhão cheio! Mil jornais! Obrigado, ${lista}! Minhas costas vão dormir sorrindo hoje!`,
+        `Caminhão cheio! Dois mil jornais! Obrigado, ${lista}! Minhas costas vão dormir sorrindo hoje!`,
         `Encheu o caminhão! ${lista}, muito obrigado! Sem vocês eu ia carregar até o ano que vem!`,
-        `Mil jornais no caminhão! Valeu, ${lista}! Hoje eu economizei força pra semana inteira!`,
+        `Dois mil jornais no caminhão! Valeu, ${lista}! Hoje eu economizei força pra semana inteira!`,
         `Acabou! Caminhão cheinho! Obrigado, ${lista}! O patrão nem vai acreditar, e o salário continua o mesmo!`,
       ] : [
-        'Caminhão cheio! Mil jornais! Carreguei tudo sozinho... minhas costas que o digam!',
+        'Caminhão cheio! Dois mil jornais! Carreguei tudo sozinho... minhas costas que o digam!',
         'Encheu o caminhão! Agora eu mereço um descanso. Daqueles de graça, bem demorado!',
       ];
       const resposta = opcoes[Math.floor(Math.random() * opcoes.length)];
