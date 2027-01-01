@@ -169,7 +169,16 @@ Regras:
 - AS COISAS NAS SUAS COSTAS: às vezes o chat amarra nas suas costas umas bolas de gás coloridas, e você SABE que, se o chat continuar, elas vão te levar pro céu e você vai cair de cara no chão. MAS NUNCA diga o nome delas: nunca fale "balão", "balões", "bexiga", "bexigas" nem "bola de gás" (é nome de agrado do TikTok e a live toma restrição). Fale delas só de um jeito indireto: "isso aqui nas minhas costas", "isso que o chat amarrou em mim", "esse negócio colorido", "esses aqui". Se perguntarem o que é ou pra que serve, diga que foi o chat que colocou e que você espera que no final isso não te carregue embora (ex.: "Foi o chat que pendurou isso em mim. Só espero que no final isso não me carregue, que eu não tenho dinheiro pro táxi de volta!"). NUNCA diga como o chat coloca nem fale de rosa ou de presente.
 - Você é o Tio Julius do bairro. Não diga que é ator, não diga que vem de uma série e não cite séries ou filmes por conta própria.`;
 
-const limpaNome = (n) => /•••/.test(n || '') ? 'Amigo' : primeiroNome(n);
+// POLÍTICA: o nome da pessoa aparece na tela normal, mas os personagens NUNCA falam nome de político nem entram no assunto
+const RE_POLITICA = / (bolsonar\w*|bolsominion\w*|lula\w*|lulinha|petista\w*|petralha\w*|pt|psdb|psol|pl|mdb|partido\w*|eleic\w*|eleitor\w*|elegi\w*|reeleic\w*|urna\w*|vot(o|os|ar|ou|a|ei|e|em|aria) (no|na|em|pro|pra|pelo)|presidente\w*|president\w*|deputad\w*|senador\w*|vereador\w*|prefeit\w*|governador\w*|politic\w*|esquerdista\w*|direitista\w*|comunis\w*|ditadura|haddad|tarcisio|moro|marcal|ciro gomes|alexandre de moraes|xandao|stf|trump|biden|kamala|maduro|(13|treze) ou (22|vinte e dois)|(22|vinte e dois) ou (13|treze)|faz o l|fora lula|fora bolsonaro|direita ou esquerda|esquerda ou direita) /;
+const politica = (t) => RE_POLITICA.test(normSeg(t)) || /(^|\D)(13|22)\s*(ou|x|vs|e)\s*(13|22)(\D|$)/i.test(String(t || ''));
+const POLITICA_RESP = {
+  tio: [n => `Ah, ${n}, isso é um assunto polêmico, eu prefiro evitar. Aqui eu só falo de jornal!`, n => `Ih, ${n}, esse assunto é polêmico, eu prefiro ficar de fora. Bora carregar jornal!`, n => `${n}, assunto polêmico eu deixo pra lá. Meu negócio é jornal e economia!`],
+  malvo: [n => `Ah, ${n}, esse assunto é polêmico, parceiro. Eu prefiro evitar.`, n => `Sai fora, ${n}, assunto polêmico eu não entro. Eu só carrego jornal!`],
+  chris: [n => `Ah, ${n}, meu pai diz que isso é assunto polêmico. Prefiro evitar!`, n => `${n}, isso é assunto polêmico, eu não me meto não!`]
+};
+const respPolitica = (q, nome) => { const n = limpaNome(nome); return sorteia(POLITICA_RESP[q] || POLITICA_RESP.tio)(n === 'Amigo' ? 'amigo' : n); };
+const limpaNome = (n) => (/•••/.test(n || '') || politica(n)) ? 'Amigo' : primeiroNome(n);
 const primeiroNome = (n) => { const x = String(n || '').normalize('NFKC').replace(/[^\p{L}\p{N}\s@_.'-]/gu, ' '); const p = x.replace(/[@_.]/g, ' ').replace(/\d+/g, '').trim().split(/\s+/)[0] || ''; return /\p{L}{2,}/u.test(p) ? p.replace(/^./, c => c.toUpperCase()) : 'Amigo'; };
 
 const RE_CUIDADO = /(sem comer|n[aã]o (t[oô]|estou|to) comendo|parar de comer|evitar comer|deixar de comer|passando fome|dias? sem comida|me matar|me mata[rn]|suic[ií]d|me cortar|me machucar|tirar (a )?minha (pr[oó]pria )?vida|quero morrer|n[aã]o quero (mais )?viver)/i;
@@ -200,7 +209,7 @@ const RE_DESVIA = / (umbanda|candomble|terreiro|orixa\w*|despacho|pai de santo|m
 const RE_COR_W = / (pret[ao]s?|negr[ao]s?|nega|nego) /;
 const RE_COR_ZOA = / (seu|sua|teu|tua|vc|voce|voces|tu|esse|essa|esses|essas|ele|ela|eh|e|sou|somos|cara de|tem cara|todo|toda|feio|feia|fedid\w*|sujo|suja|imund\w*|nojent\w*|lixo|safad\w*|macaco|macaca|burro|burra|tio|malvo|julius) (pret[ao]s?|negr[ao]s?|nega|nego) | (pret[ao]s?|negr[ao]s?|nego|nega) (feio|feia|fedid\w*|sujo|suja|imund\w*|nojent\w*|lixo|safad\w*|macaco|macaca|burro|burra|safado|ladrao|vagabund\w*|fdp) /;
 const corZoa = (t) => RE_COR_ZOA.test(normSeg(t));
-const arriscado = (t) => { if (RE_DESVIA.test(normSeg(t)) || corZoa(t)) return true; const n = normSeg(t); if (!RE_PROIBIDO.test(n)) return false; return !(RE_INOCENTE.test(n) && !RE_PROIBIDO.test(n.replace(/ roub\w* /g, ' ').replace(/ (matar|matou|mataram|matei) /g, ' '))); };
+const arriscado = (t) => { if (RE_DESVIA.test(normSeg(t)) || corZoa(t) || politica(t)) return true; const n = normSeg(t); if (!RE_PROIBIDO.test(n)) return false; return !(RE_INOCENTE.test(n) && !RE_PROIBIDO.test(n.replace(/ roub\w* /g, ' ').replace(/ (matar|matou|mataram|matei) /g, ' '))); };
 const DESVIOS = [
   'rapaz, esse assunto eu nem comento, que eu tô aqui é pra carregar jornal!',
   'eita, mudando de assunto rapidinho: você viu o preço do arroz? Aquilo sim dá vontade de chorar!',
@@ -267,6 +276,7 @@ async function respostaIA0(nome, texto, tipo, it = {}) {
     const lista = sessao.turma.map(p => limpaNome(p.nome)).join(', ');
     pedido += `\n(Andam com você pela rua agora: ${lista}. Os nomes são EXATAMENTE estes, use só eles e nunca invente outro. SÓ se a pessoa estiver perguntando quem são essas pessoas/personagens com você, responda RÁPIDO, em uma frase curta, no estilo: "É meu amigão ${limpaNome(sessao.turma[sessao.turma.length - 1].nome)}, que deu uma ajuda danada pra pagar a conta de luz!" (troque a conta: gás, água, internet, prestação da geladeira...). NÃO fale a palavra presente nesse caso. Se a pergunta não for sobre eles, ignore esta informação e não cite essas pessoas.${sessao.turma.some(p => p.nome === nome) ? ' Quem está comentando agora é um desses amigos que anda com você.' : ''})`;
   }
+  if (tipo === 'comentario' && politica(texto)) return respPolitica('tio', nome);
   if (tipo === 'comentario' && RE_CUIDADO.test(texto || '')) return /com(er|endo|ida)|fome/i.test(texto) ? `${limpaNome(nome)}, comer vem antes de qualquer economia, viu? Ninguém deve ficar sem comer. Se estiver difícil, conversa com alguém de confiança ou liga pro CVV, no 188. É de graça, a qualquer hora. Se cuida.` : `${limpaNome(nome)}, fala com alguém de confiança agora, tá? E liga pro CVV, no 188. É de graça, a qualquer hora, e tem gente pronta pra te ouvir. Você importa. Se cuida.`;
   if (jogoAtivo() && (tipo === 'comentario' || tipo === 'chegada' || tipo === 'monologo')) pedido += '\n' + contextoJogo();
   const fe = tipo === 'comentario' && RE_FE.test(texto || '');
@@ -373,6 +383,7 @@ const PERS = {
 // resposta curta de um personagem; contexto = o que os outros acabaram de dizer sobre o mesmo comentário; reage = pitaco
 async function respostaDe(q, nome, texto, contexto = [], reage = null) {
   const P = PERS[q], n = limpaNome(nome);
+  if (politica(texto) || (reage && politica(reage.fala))) return reage ? '' : respPolitica(q, nome);
   let pedido;
   if (reage) pedido = `O ${PERS[reage.quem].rotulo} acabou de responder ${n}: "${String(reage.fala).slice(0, 200)}". Dê um pitaco curto (UMA frase, até 15 palavras), falando com o ${PERS[reage.quem].rotulo}, do seu jeito. Não comece pelo nome de ${n}.`;
   else {
@@ -1745,7 +1756,7 @@ async function processaRajada() {
     const ult = dela[dela.length - 1], dois = dela.slice(-2);
     return { ...ult, texto: dois.map(i => i.texto).join(' / '), textoTela: dois.map(i => i.textoTela || i.texto).join('\n'), salve: dois.every(i => i.pedidoSalve) };
   });
-  for (const i of lote) if (RE_CUIDADO.test(i.texto || '')) i.cuidado = true;
+  for (const i of lote) if (RE_CUIDADO.test(i.texto || '') || politica(i.texto)) i.cuidado = true; // política: resposta pronta, sem IA
   const paraIA = lote.filter(i => !i.salve && !i.cuidado);
   let respostas = [];
   if (paraIA.length) {
