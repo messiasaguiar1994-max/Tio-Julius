@@ -546,7 +546,30 @@ function interrompeFalaAtual(forca) {
 // balãozinho da cena: quem mandou + imagem/nome do presente certo.
 // Corta a fala atual e some sozinho depois de alguns segundos (a cena segue);
 // o agradecimento no fim da cena reusa o balão com os mesmos dados.
+// CARTÃO DA CENA: foto + nome de quem mandou + presente e quantidade, na tela a cena inteira
+const NOME_CENA_CARD = { cafe: '☕ TURBO', vento: '🌪️ VENTANIA', passaros: '🐦 PASSARADA', carrinho: '🛒 CARRINHO', empilhadeira: '🚜 EMPILHADEIRA' };
+let cardCenaEl = null, cardCenaT = 0;
+function cardCena(f) {
+  try {
+    const tipo = f.evJogo || tipoJogoPresente(f.gift); if (!NOME_CENA_CARD[tipo]) return;
+    if (!cardCenaEl) { cardCenaEl = document.createElement('div'); cardCenaEl.id = 'cena-card'; (palco || document.body).appendChild(cardCenaEl);
+      setInterval(() => { if (cardCenaEl.classList.contains('mostra') && !window.__cenaAtual && performance.now() - cardCenaT > 4000) cardCenaEl.classList.remove('mostra'); }, 300); }
+    cardCenaEl.textContent = '';
+    const foto = document.createElement('img'); foto.className = 'cc-foto'; foto.onerror = () => { foto.onerror = null; foto.src = fotoInicial(f.nome); }; foto.src = f.foto || fotoInicial(f.nome);
+    const meio = document.createElement('div'); meio.className = 'cc-meio';
+    const nome = document.createElement('div'); nome.className = 'cc-nome'; nome.textContent = String(f.nome || f.arroba || '').slice(0, 22);
+    const oque = document.createElement('div'); oque.className = 'cc-oque'; oque.textContent = 'mandou ' + ((f.qtd || 1) > 1 ? (f.qtd + 'x ') : '') + (f.gift || 'um presente') + ' → ' + NOME_CENA_CARD[tipo];
+    meio.append(nome, oque);
+    const reserva = IMG_CENA_JOGO[f.evJogo] || IMG_CENA_JOGO[tipo] || IMG_CENA_JOGO.ajudante;
+    const pres = document.createElement('img'); pres.className = 'cc-pres'; pres.onerror = () => { pres.onerror = null; if (pres.src.indexOf(reserva) < 0) pres.src = reserva; else pres.style.display = 'none'; }; pres.src = f.presenteImg || f.giftImg || reserva;
+    const wrap = document.createElement('div'); wrap.className = 'cc-pwrap'; wrap.appendChild(pres);
+    if ((f.qtd || 1) > 1) { const q = document.createElement('span'); q.className = 'cc-qtd'; q.textContent = 'x' + f.qtd; wrap.appendChild(q); }
+    cardCenaEl.append(foto, meio, wrap);
+    cardCenaEl.classList.remove('mostra'); void cardCenaEl.offsetWidth; cardCenaEl.classList.add('mostra'); cardCenaT = performance.now();
+  } catch (e) { console.log('cartão da cena:', e.message); }
+}
 function mostraBalaoCena(f) {
+  cardCena(f);
   interrompeFalaAtual(true);
   const seq = ++balaoCenaSeq;
   bFoto.src = f.foto || fotoInicial(f.nome);

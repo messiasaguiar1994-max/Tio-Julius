@@ -54,6 +54,17 @@
   /* cena da capivara / do chapéu: o palco é de quem mandou — some todo o resto */
   body.cena-estrela #placa, body.cena-estrela #converse, body.cena-estrela #rosa-aj, body.cena-estrela #cardapio, body.cena-estrela #jogo-pops, body.cena-estrela #cont-baloes, body.cena-estrela #barra-baloes, body.cena-estrela #recado { opacity: 0 !important; transition: opacity .4s; }
   body.cena-estrela #balao { scale: 1.3; transform-origin: top left; }
+  #cena-card { position: absolute; left: 50%; top: 11%; transform: translate(-50%, -30px) scale(.9); opacity: 0; z-index: 70; display: flex; align-items: center; gap: calc(var(--u, 1vmin) * 1.6); padding: calc(var(--u, 1vmin) * 1.2) calc(var(--u, 1vmin) * 2.2); background: rgba(17, 24, 39, .88); border: calc(var(--u, 1vmin) * .45) solid #facc15; border-radius: calc(var(--u, 1vmin) * 3); box-shadow: 0 0 calc(var(--u, 1vmin) * 3) rgba(250, 204, 21, .55); transition: opacity .35s, transform .35s; pointer-events: none; max-width: 92vw; font-family: Arial, sans-serif; }
+  #cena-card.mostra { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  #cena-card .cc-foto { width: calc(var(--u, 1vmin) * 12); height: calc(var(--u, 1vmin) * 12); border-radius: 50%; border: calc(var(--u, 1vmin) * .4) solid #fff; object-fit: cover; flex: none; }
+  #cena-card .cc-meio { display: flex; flex-direction: column; min-width: 0; }
+  #cena-card .cc-nome { color: #facc15; font-weight: 900; font-size: calc(var(--u, 1vmin) * 5.2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 0 #000; }
+  #cena-card .cc-oque { color: #fff; font-weight: 700; font-size: calc(var(--u, 1vmin) * 3.6); white-space: nowrap; }
+  #cena-card .cc-pwrap { position: relative; flex: none; }
+  #cena-card .cc-pres { width: calc(var(--u, 1vmin) * 13); height: calc(var(--u, 1vmin) * 13); object-fit: contain; animation: cc-pula 1s ease-in-out infinite; }
+  #cena-card .cc-qtd { position: absolute; right: -6%; bottom: -4%; background: #ef4444; color: #fff; font-weight: 900; font-size: calc(var(--u, 1vmin) * 3); padding: 0 calc(var(--u, 1vmin) * .9); border-radius: calc(var(--u, 1vmin) * 2); border: 2px solid #fff; }
+  @keyframes cc-pula { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-8%) rotate(6deg); } }
+  .na-festa #cena-card { display: none; }
   #top3.mostra { opacity: 1; transform: translate(-50%, 0) scale(1); }
   .na-festa #rosa-aj { opacity: 0; transition: .4s; }
   /* cena rolando (ajudante da rosa ou qualquer outra): a cena fica por cima do

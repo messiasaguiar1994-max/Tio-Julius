@@ -108,19 +108,40 @@ export function criaTrabalho(C) {
   }, undefined, (e) => { relata('animação do trabalho falhou: ' + nome + ' ' + (e && e.message)); if (--faltam === 0) J.prontoAnim = true; });
 
   // ---------------- pacote de jornal (amarrado com barbante)
+  // TEMAS: a cada caminhão cheio (dia novo) as caixas e o caminhão mudam de cor e desenho
+  const TEMAS = [
+    { fundo: '#efe9db', faixa: '#1f3b73', txt: '#b3242a', nome: 'JORNAL', lado: '#e9e2d0', risca: '#d8cfb9', barb: '#7a5a33', cab: 0x1f3b73, bau: 0xf3eee2 },
+    { fundo: '#c9a06b', faixa: '#166534', txt: '#14532d', nome: 'ENTREGA', lado: '#b98d58', risca: '#a57c4a', barb: '#f8fafc', cab: 0xb91c1c, bau: 0xfde7c7 },
+    { fundo: '#f8fafc', faixa: '#ea580c', txt: '#c2410c', nome: 'EXPRESSO', lado: '#eef2f7', risca: '#d9e0ea', barb: '#ea580c', cab: 0x15803d, bau: 0xeafbe9 },
+    { fundo: '#fde047', faixa: '#6d28d9', txt: '#5b21b6', nome: 'NOTÍCIA', lado: '#fcd34d', risca: '#eab308', barb: '#6d28d9', cab: 0xea580c, bau: 0xfff3d6 },
+    { fundo: '#bae6fd', faixa: '#dc2626', txt: '#b91c1c', nome: 'EXTRA!', lado: '#a5d8f5', risca: '#7cc3ec', barb: '#1e3a8a', cab: 0xeab308, bau: 0xe8f6ff },
+    { fundo: '#fbcfe8', faixa: '#0f766e', txt: '#0f766e', nome: 'DO DIA', lado: '#f9bddd', risca: '#f29cc9', barb: '#0f766e', cab: 0x7c3aed, bau: 0xfdeff7 }
+  ];
+  const telas = {};
   function texPacote(topo) {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
+    const c = telas[topo ? 'topo' : 'lado'] = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; c.__tex = t; pintaPacote(topo, TEMAS[0]); return t;
+  }
+  function pintaPacote(topo, T) {
+    const c = telas[topo ? 'topo' : 'lado'], x = c.getContext('2d'); x.clearRect(0, 0, 256, 128);
     if (topo) {
-      x.fillStyle = '#efe9db'; x.fillRect(0, 0, 256, 128);
-      x.fillStyle = '#1f3b73'; x.fillRect(0, 0, 256, 18);
-      x.fillStyle = '#b3242a'; x.font = 'bold 30px Georgia, serif'; x.textAlign = 'center'; x.fillText('JORNAL', 128, 52);
-      x.fillStyle = '#333'; for (let i = 0; i < 6; i++) { x.fillRect(18, 66 + i * 9, 100, 4); x.fillRect(138, 66 + i * 9, 100, 4); }
+      x.fillStyle = T.fundo; x.fillRect(0, 0, 256, 128);
+      x.fillStyle = T.faixa; x.fillRect(0, 0, 256, 18); if (T !== TEMAS[0]) x.fillRect(0, 110, 256, 18);
+      x.fillStyle = T.txt; x.font = 'bold 30px Georgia, serif'; x.textAlign = 'center'; x.fillText(T.nome, 128, 52);
+      x.fillStyle = 'rgba(30,30,30,.75)'; for (let i = 0; i < 5; i++) { x.fillRect(18, 66 + i * 9, 100, 4); x.fillRect(138, 66 + i * 9, 100, 4); }
     } else {
-      x.fillStyle = '#e9e2d0'; x.fillRect(0, 0, 256, 128);
-      for (let i = 0; i < 128; i += 3) { x.fillStyle = i % 6 ? '#d8cfb9' : '#f6f1e4'; x.fillRect(0, i, 256, 1.5); }
+      x.fillStyle = T.lado; x.fillRect(0, 0, 256, 128);
+      for (let i = 0; i < 128; i += 3) { x.fillStyle = i % 6 ? T.risca : T.lado; x.fillRect(0, i, 256, 1.5); }
+      if (T !== TEMAS[0]) { x.fillStyle = T.faixa; x.fillRect(0, 50, 256, 10); }
     }
-    x.fillStyle = '#7a5a33'; x.fillRect(120, 0, 16, 128); if (topo) x.fillRect(0, 56, 256, 14); // barbante
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+    x.fillStyle = T.barb; x.fillRect(120, 0, 16, 128); if (topo) x.fillRect(0, 56, 256, 14); // barbante
+    c.__tex.needsUpdate = true;
+  }
+  function aplicaTema(n) {
+    const T = TEMAS[(Math.max(1, n) - 1) % TEMAS.length]; pintaPacote(true, T); pintaPacote(false, T);
+    if (caminhao) caminhao.traverse(o => { if (!o.isMesh) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+      if (!m || !m.color) return; if (m.userData.orig == null) m.userData.orig = m.color.getHex();
+      if (m.userData.orig === 0x1f3b73) m.color.setHex(T.cab); else if (m.userData.orig === 0xf3eee2) m.color.setHex(T.bau); }); });
   }
   const geoPac = new THREE.BoxGeometry(.5, .26, .38);
   const lado = new THREE.MeshStandardMaterial({ map: texPacote(false), roughness: .85 });
@@ -385,6 +406,7 @@ export function criaTrabalho(C) {
   }
   function novoDia() {
     J.nivel++; J.meta = metaDo(J.nivel); J.feitos = 0; J.fim = false;
+    aplicaTema(J.nivel); // caixas e caminhão com cara nova
     for (const c of J.chao) tiraPacote(c); J.chao = [];
     guarda(); placar(); desenhaPilha();
     // o caminhão novo chega de ré e estaciona (bip, bip)
@@ -707,7 +729,7 @@ export function criaTrabalho(C) {
   const naArea = (x, z) => J.fase === 'jornal' && x > RUA - 10.5 && x < RUA + 10.5 && z > AZ0 - 8 && z < AZ1 + 4;
 
   // ---------------- começa
-  montaCaminhao(); desenhaPilha(); placar();
+  montaCaminhao(); aplicaTema(J.nivel); if (qs && qs.get("teste")) window.__temaTeste = (n) => aplicaTema(n); desenhaPilha(); placar();
   moto = null;
   // junta o Malvo e o Chris do lado do tio (o corte de câmera esconde o pulo)
   const juntaTrio = () => { const yw = tio.yaw, rx = Math.cos(yw), rz = -Math.sin(yw); [[malvo, 1.1], [chris, -1.0]].forEach(([q, s]) => { if (q.pronto && q.pronto() && q.M) { q.M.pos.set(tio.pos.x + rx * s, tio.pos.y, tio.pos.z + rz * s); q.M.yaw = yw; } }); };
