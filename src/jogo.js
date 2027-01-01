@@ -546,30 +546,8 @@ function interrompeFalaAtual(forca) {
 // balãozinho da cena: quem mandou + imagem/nome do presente certo.
 // Corta a fala atual e some sozinho depois de alguns segundos (a cena segue);
 // o agradecimento no fim da cena reusa o balão com os mesmos dados.
-// CARTÃO DA CENA: foto + nome de quem mandou + presente e quantidade, na tela a cena inteira
-const NOME_CENA_CARD = { cafe: '☕ TURBO', vento: '🌪️ VENTANIA', passaros: '🐦 PASSARADA', carrinho: '🛒 CARRINHO', empilhadeira: '🚜 EMPILHADEIRA' };
-let cardCenaEl = null, cardCenaT = 0;
-function cardCena(f) {
-  try {
-    const tipo = f.evJogo || tipoJogoPresente(f.gift); if (!NOME_CENA_CARD[tipo]) return;
-    if (!cardCenaEl) { cardCenaEl = document.createElement('div'); cardCenaEl.id = 'cena-card'; (palco || document.body).appendChild(cardCenaEl);
-      setInterval(() => { if (cardCenaEl.classList.contains('mostra') && !window.__cenaAtual && performance.now() - cardCenaT > 4000) cardCenaEl.classList.remove('mostra'); }, 300); }
-    cardCenaEl.textContent = '';
-    const foto = document.createElement('img'); foto.className = 'cc-foto'; foto.onerror = () => { foto.onerror = null; foto.src = fotoInicial(f.nome); }; foto.src = f.foto || fotoInicial(f.nome);
-    const meio = document.createElement('div'); meio.className = 'cc-meio';
-    const nome = document.createElement('div'); nome.className = 'cc-nome'; nome.textContent = String(f.nome || f.arroba || '').slice(0, 22);
-    const oque = document.createElement('div'); oque.className = 'cc-oque'; oque.textContent = 'mandou ' + ((f.qtd || 1) > 1 ? (f.qtd + 'x ') : '') + (f.gift || 'um presente') + ' → ' + NOME_CENA_CARD[tipo];
-    meio.append(nome, oque);
-    const reserva = IMG_CENA_JOGO[f.evJogo] || IMG_CENA_JOGO[tipo] || IMG_CENA_JOGO.ajudante;
-    const pres = document.createElement('img'); pres.className = 'cc-pres'; pres.onerror = () => { pres.onerror = null; if (pres.src.indexOf(reserva) < 0) pres.src = reserva; else pres.style.display = 'none'; }; pres.src = f.presenteImg || f.giftImg || reserva;
-    const wrap = document.createElement('div'); wrap.className = 'cc-pwrap'; wrap.appendChild(pres);
-    if ((f.qtd || 1) > 1) { const q = document.createElement('span'); q.className = 'cc-qtd'; q.textContent = 'x' + f.qtd; wrap.appendChild(q); }
-    cardCenaEl.append(foto, meio, wrap);
-    cardCenaEl.classList.remove('mostra'); void cardCenaEl.offsetWidth; cardCenaEl.classList.add('mostra'); cardCenaT = performance.now();
-  } catch (e) { console.log('cartão da cena:', e.message); }
-}
+let balaoCenaVivo = 0; // o balão de quem ativou a cena fica visível durante ela
 function mostraBalaoCena(f) {
-  cardCena(f);
   interrompeFalaAtual(true);
   const seq = ++balaoCenaSeq;
   bFoto.src = f.foto || fotoInicial(f.nome);
@@ -578,7 +556,12 @@ function mostraBalaoCena(f) {
   bResp.textContent = '';
   balao.classList.remove('vip', 'sai'); balao.style.display = 'block'; bw = 0;
   void balao.offsetWidth; balao.classList.add('entra');
-  setTimeout(() => { if (seq === balaoCenaSeq && !falaAtual) { balao.classList.remove('entra'); balao.classList.add('sai'); setTimeout(() => { if (seq === balaoCenaSeq && !falaAtual) balao.style.display = 'none'; }, 350); } }, 7000);
+  // fica na tela A CENA INTEIRA (o chat vê quem mandou e qual presente); some quando a cena acaba
+  const t0 = performance.now(); balaoCenaVivo = seq;
+  const vigia = () => { if (seq !== balaoCenaSeq || falaAtual) { if (balaoCenaVivo === seq) balaoCenaVivo = 0; return; }
+    if (window.__cenaAtual || performance.now() - t0 < 7000) { setTimeout(vigia, 300); return; }
+    balaoCenaVivo = 0; balao.classList.remove('entra'); balao.classList.add('sai'); setTimeout(() => { if (seq === balaoCenaSeq && !falaAtual) balao.style.display = 'none'; }, 350); };
+  setTimeout(vigia, 300);
 }
 function fotoInicial(nome) {
   return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#f59e0b"/><text x="20" y="27" font-size="20" text-anchor="middle" fill="#fff" font-family="Arial">' + (nome || '?')[0].toUpperCase() + '</text></svg>');
@@ -2533,7 +2516,7 @@ function loop() {
   // O teto de quadros é o da tela (no OBS, 30 por segundo; no navegador, 60):
   // se o jogo não alcança o teto, desenha com menos detalhe; se sobra folga, volta a nitidez.
   // durante uma cena, o palco é só dela: o balão dos comentários some (fica só quem mandou o presente)
-  if (CFG.jogo) { const emCena = !!window.__cenaAtual && !(falaAtual && (falaAtual.tipo === 'presente' || falaAtual.cenaId || falaAtual.festa)); if (emCena !== balao.classList.contains('some-cena')) balao.classList.toggle('some-cena', emCena); }
+  if (CFG.jogo) { const emCena = !!window.__cenaAtual && !(balaoCenaVivo === balaoCenaSeq && !falaAtual) && !(falaAtual && (falaAtual.tipo === 'presente' || falaAtual.cenaId || falaAtual.festa)); if (emCena !== balao.classList.contains('some-cena')) balao.classList.toggle('some-cena', emCena); }
   perf.n++; perf.t += dt;
   if (perf.t > 1) { // confere a cada 1 s (reage rápido, antes de engasgar)
     const fps = perf.n / perf.t; perf.n = 0; perf.t = 0;
