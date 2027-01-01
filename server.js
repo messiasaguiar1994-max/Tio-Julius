@@ -172,12 +172,23 @@ Regras:
 // POLÍTICA: o nome da pessoa aparece na tela normal, mas os personagens NUNCA falam nome de político nem entram no assunto
 const RE_POLITICA = / (bolsonar\w*|bolsominion\w*|lula\w*|lulinha|petista\w*|petralha\w*|pt|psdb|psol|pl|mdb|partido\w*|eleic\w*|eleitor\w*|elegi\w*|reeleic\w*|urna\w*|vot(o|os|ar|ou|a|ei|e|em|aria) (no|na|em|pro|pra|pelo)|presidente\w*|president\w*|deputad\w*|senador\w*|vereador\w*|prefeit\w*|governador\w*|politic\w*|esquerdista\w*|direitista\w*|comunis\w*|ditadura|haddad|tarcisio|moro|marcal|ciro gomes|alexandre de moraes|xandao|stf|trump|biden|kamala|maduro|(13|treze) ou (22|vinte e dois)|(22|vinte e dois) ou (13|treze)|faz o l|fora lula|fora bolsonaro|direita ou esquerda|esquerda ou direita) /;
 const politica = (t) => RE_POLITICA.test(normSeg(t)) || /(^|\D)(13|22)\s*(ou|x|vs|e)\s*(13|22)(\D|$)/i.test(String(t || ''));
-const POLITICA_RESP = {
-  tio: [n => `Ah, ${n}, isso é um assunto polêmico, eu prefiro evitar. Aqui eu só falo de jornal!`, n => `Ih, ${n}, esse assunto é polêmico, eu prefiro ficar de fora. Bora carregar jornal!`, n => `${n}, assunto polêmico eu deixo pra lá. Meu negócio é jornal e economia!`],
-  malvo: [n => `Ah, ${n}, esse assunto é polêmico, parceiro. Eu prefiro evitar.`, n => `Sai fora, ${n}, assunto polêmico eu não entro. Eu só carrego jornal!`],
-  chris: [n => `Ah, ${n}, meu pai diz que isso é assunto polêmico. Prefiro evitar!`, n => `${n}, isso é assunto polêmico, eu não me meto não!`]
+const POLITICA_RESP = { // desvio com jeitinho: nunca repete o assunto nem fala nome de político
+  tio: {
+    fazL: [n => `${n}, ultimamente não tô fazendo nem café, tô sem tempo pra nada!`, n => `${n}, eu não faço nem hora extra, quanto mais isso aí!`],
+    num: [n => `${n}, número pra mim só os da conta de luz, e olhe lá!`, n => `${n}, o único número que eu gosto é o do desconto na padaria!`],
+    geral: [n => `Ah, ${n}, isso é um assunto polêmico, eu prefiro evitar.`, n => `${n}, eu mal consigo escolher qual pão comprar, imagina isso!`, n => `${n}, desse assunto eu passo longe. Bora carregar jornal!`] },
+  malvo: {
+    fazL: [n => `${n}, a única coisa que eu faço é carregar jornal, e mal feito!`],
+    num: [n => `${n}, parceiro, eu conto até dez nos dedos e já canso!`],
+    geral: [n => `Ah, ${n}, isso é assunto polêmico, parceiro. Eu prefiro evitar.`, n => `${n}, eu mal sei fazer conta de cabeça, me deixa fora dessa!`] },
+  chris: {
+    fazL: [n => `${n}, eu mal faço o dever de casa, imagina isso!`],
+    num: [n => `${n}, número pra mim só os da prova de matemática, e eu tiro nota baixa!`],
+    geral: [n => `${n}, meu pai disse que isso é assunto polêmico. Prefiro evitar!`, n => `${n}, eu sou criança, esse assunto não é comigo não!`] }
 };
-const respPolitica = (q, nome) => { const n = limpaNome(nome); return sorteia(POLITICA_RESP[q] || POLITICA_RESP.tio)(n === 'Amigo' ? 'amigo' : n); };
+const respPolitica = (q, nome, texto) => { const n0 = limpaNome(nome), n = n0 === 'Amigo' ? 'amigo' : n0, t = normSeg(texto), R = POLITICA_RESP[q] || POLITICA_RESP.tio;
+  const tipo = / faz o l /.test(t) ? 'fazL' : /(^|\D)(13|22)\s*(ou|x|vs|e)\s*(13|22)(\D|$)/i.test(String(texto || '')) ? 'num' : 'geral';
+  const r = sorteia(R[tipo]); return (n === 'amigo' ? r('amigo').replace(/^amigo/, 'Amigo') : r(n)); };
 const limpaNome = (n) => (/•••/.test(n || '') || politica(n)) ? 'Amigo' : primeiroNome(n);
 const primeiroNome = (n) => { const x = String(n || '').normalize('NFKC').replace(/[^\p{L}\p{N}\s@_.'-]/gu, ' '); const p = x.replace(/[@_.]/g, ' ').replace(/\d+/g, '').trim().split(/\s+/)[0] || ''; return /\p{L}{2,}/u.test(p) ? p.replace(/^./, c => c.toUpperCase()) : 'Amigo'; };
 
@@ -276,7 +287,7 @@ async function respostaIA0(nome, texto, tipo, it = {}) {
     const lista = sessao.turma.map(p => limpaNome(p.nome)).join(', ');
     pedido += `\n(Andam com você pela rua agora: ${lista}. Os nomes são EXATAMENTE estes, use só eles e nunca invente outro. SÓ se a pessoa estiver perguntando quem são essas pessoas/personagens com você, responda RÁPIDO, em uma frase curta, no estilo: "É meu amigão ${limpaNome(sessao.turma[sessao.turma.length - 1].nome)}, que deu uma ajuda danada pra pagar a conta de luz!" (troque a conta: gás, água, internet, prestação da geladeira...). NÃO fale a palavra presente nesse caso. Se a pergunta não for sobre eles, ignore esta informação e não cite essas pessoas.${sessao.turma.some(p => p.nome === nome) ? ' Quem está comentando agora é um desses amigos que anda com você.' : ''})`;
   }
-  if (tipo === 'comentario' && politica(texto)) return respPolitica('tio', nome);
+  if (tipo === 'comentario' && politica(texto)) return respPolitica('tio', nome, texto);
   if (tipo === 'comentario' && RE_CUIDADO.test(texto || '')) return /com(er|endo|ida)|fome/i.test(texto) ? `${limpaNome(nome)}, comer vem antes de qualquer economia, viu? Ninguém deve ficar sem comer. Se estiver difícil, conversa com alguém de confiança ou liga pro CVV, no 188. É de graça, a qualquer hora. Se cuida.` : `${limpaNome(nome)}, fala com alguém de confiança agora, tá? E liga pro CVV, no 188. É de graça, a qualquer hora, e tem gente pronta pra te ouvir. Você importa. Se cuida.`;
   if (jogoAtivo() && (tipo === 'comentario' || tipo === 'chegada' || tipo === 'monologo')) pedido += '\n' + contextoJogo();
   const fe = tipo === 'comentario' && RE_FE.test(texto || '');
@@ -383,7 +394,7 @@ const PERS = {
 // resposta curta de um personagem; contexto = o que os outros acabaram de dizer sobre o mesmo comentário; reage = pitaco
 async function respostaDe(q, nome, texto, contexto = [], reage = null) {
   const P = PERS[q], n = limpaNome(nome);
-  if (politica(texto) || (reage && politica(reage.fala))) return reage ? '' : respPolitica(q, nome);
+  if (politica(texto) || (reage && politica(reage.fala))) return reage ? '' : respPolitica(q, nome, texto);
   let pedido;
   if (reage) pedido = `O ${PERS[reage.quem].rotulo} acabou de responder ${n}: "${String(reage.fala).slice(0, 200)}". Dê um pitaco curto (UMA frase, até 15 palavras), falando com o ${PERS[reage.quem].rotulo}, do seu jeito. Não comece pelo nome de ${n}.`;
   else {
