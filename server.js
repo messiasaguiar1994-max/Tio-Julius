@@ -1392,6 +1392,7 @@ const GEMIDOS = ['Aiii... minhas costas... ai, ai, ai...', 'Ooowww... quebrei tu
 const gritoCache = new Map();
 // modo jogo: o tio xingando o cachorro e reclamando do tombo (voz guardada; cada frase só é gerada uma vez)
 const GRITOS_JOGO = {
+  tchauEmp: ['Valeu pela ajuda, parceiro! Aproveita a praia!', 'Obrigado pela força! Vai lá curtir o mar!', 'Valeu demais! Boa praia pra você!'],
   ventoEstranha: ['Ué... que vento é esse?', 'Hum... tá ventando de repente. Estranho...', 'Que ventinho esquisito é esse aí?'],
   ventoForte: ['Ai, ai, ai! Que ventania! Não consigo andar!', 'Segura, Julius! Esse vento tá me empurrando!', 'Meu Deus, que vento! Eu ando e não saio do lugar!'],
   ventoLevou: ['Meus jornais! O vento tá levando meus jornais!', 'Não! Volta aqui, jornal! Era tudo contado!', 'Ai, meu Deus! Lá se vai o meu trabalho todinho!'],

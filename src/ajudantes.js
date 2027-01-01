@@ -147,7 +147,7 @@ export function criaAjudantes(A) {
   function tapinha() { return lista.find(h => h.estado === 'tapinha') || null; }
   function vindo() { return lista.find(h => h.estado === 'vaiTio') || null; }
   let focoH = null;
-  function focoOk(h, a) { return (h.estado === 'entra' && (a - h.nasceu < 2300 || h.comTio)) || h.estado === 'vaiTio' || h.estado === 'tapinha' || (h.estado === 'danca' && h.t <= h.durDanca) || h.estado === 'tchau'; } // esperando o agradecimento: a câmera volta pro tio
+  function focoOk(h, a) { return (h.estado === 'entra' && (a - h.nasceu < 5300 || h.comTio)) || h.estado === 'vaiTio' || h.estado === 'tapinha' || (h.estado === 'danca' && h.t <= h.durDanca) || h.estado === 'tchau' || (h.estado === 'sai' && h.t < 3); } /* +3 s de câmera na entrada e na saída: o pessoal gosta de se ver */ // esperando o agradecimento: a câmera volta pro tio
   function foco() { const a = performance.now(); if (focoH && lista.includes(focoH) && focoOk(focoH, a)) return focoH; focoH = lista.find(h => focoOk(h, a)) || null; return focoH;
     return lista.find(h => (h.foco && a - h.nasceu < 2300 && h.estado === 'entra') || (h.foco && (h.estado === 'vaiTio' || h.estado === 'tapinha')) || (h.focoSai && h.estado === 'tchau')) || null; }
   function update(dt) {
@@ -216,7 +216,7 @@ export function criaAjudantes(A) {
         h.andar.timeScale = 0;
         if (h.t > (h.durTchau || 2.1)) { h.andar.timeScale = 1; h.estado = 'volta'; h.t = 0; h.focoSai = false; }
       } else if (h.estado === 'volta') {
-        if (anda(h, h.volta, dt)) h.estado = 'sai';
+        if (anda(h, h.volta, dt)) { h.estado = 'sai'; h.t = 0; }
       } else if (h.estado === 'sai') {
         if (anda(h, h.sai, dt)) { tira(h); lista.splice(i, 1); continue; }
       }

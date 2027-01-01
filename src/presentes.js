@@ -86,7 +86,8 @@ export function criaPresentes(P) {
   // (voz demorando, tela sem voz, servidor perdeu o pendente...): a cena
   // seguinte nunca fica presa para sempre.
   let esperandoAgradecimento = null; // { ids:Set, timer }
-  function poeNaFila(c) { fila.push(c); if (!cena && !esperandoAgradecimento) proxima(); }
+  const NOME_CENA = { cafe: '☕ Café', vento: '🌪️ Ventania', passaros: '🐦 Passarada', carrinho: '🛒 Carrinho', empilhadeira: '🚜 Empilhadeira' };
+  function poeNaFila(c) { fila.push(c); if (cena || esperandoAgradecimento || fila.length > 1 || (esperaResp && !(c.presente && c.presente.teste) && (window.__respostasTio || 0) <= esperaResp.base && performance.now() < esperaResp.ate)) { if (NOME_CENA[c.tipo]) P.pop('⏳ ' + NOME_CENA[c.tipo] + ' na fila (' + fila.length + ')', '#fde68a'); } if (!cena && !esperandoAgradecimento) proxima(); } // avisa na tela quando a cena vai esperar a vez
   function liberaAgradecimento() {
     if (!esperandoAgradecimento) return;
     clearTimeout(esperandoAgradecimento.timer); esperandoAgradecimento = null;
@@ -99,7 +100,7 @@ export function criaPresentes(P) {
   }
   let esperaResp = null; // depois de uma cena: a próxima só começa quando o tio responder pelo menos um comentário (ou 30 s sem comentário)
   function proxima() {
-    if (fila.length && esperaResp && (window.__respostasTio || 0) <= esperaResp.base && performance.now() < esperaResp.ate) {
+    if (fila.length && esperaResp && !(fila[0].presente && fila[0].presente.teste) && (window.__respostasTio || 0) <= esperaResp.base && performance.now() < esperaResp.ate) { // (nos botões de teste não espera)
       if (!proxima.respT) proxima.respT = setTimeout(() => { proxima.respT = 0; if (!cena && !esperandoAgradecimento) proxima(); }, 400); return; }
     if (fila.length) esperaResp = null;
     // a cena tem prioridade na fila, mas NUNCA entra no meio de uma fala: espera a resposta/agradecimento terminar
@@ -501,14 +502,26 @@ export function criaPresentes(P) {
             // o tio fica no caminho do carrinho (sem saber): vai levar um empurrão
             const a0 = car.position, b0 = V(ENTREGA.x, 0, ENTREGA.z + 1.6); this.lugar = V(a0.x + (b0.x - a0.x) * .55 + .35, 0, a0.z + (b0.z - a0.z) * .55); }
         } else if (est === 'leva') { // empurra correndo até o caminhão
+          if (this.emp) { // o tio está no caminho: para o carrinho, dá a volta nele, empurra o tio com as mãos e volta pro carrinho
+            const E = this.emp; E.t += dt; const fr = E.fr, lat = E.lat;
+            if (E.f === 'vai') { if (!E.p0) E.p0 = pe.g.position.clone(); const lado1 = V(E.p0.x + lat.x * .62, 0, E.p0.z + lat.z * .62); if (!E.desviou && pe.anda(lado1, 2.4, dt)) E.desviou = true; /* primeiro sai de trás do carrinho pro lado, depois vai até o tio */
+              const alvo = E.desviou ? V(tio.pos.x - fr.x * .72 + lat.x * .5, 0, tio.pos.z - fr.z * .72 + lat.z * .5) : lado1; pe.toca('andar', 1.4);
+              if ((E.desviou && pe.anda(alvo, 2.4, dt)) || E.t > 1.8) { E.f = 'empurra'; E.t = 0; pe.toca('andar', 0); P.pop('😵 ' + (f.nome || '').slice(0, 14) + ': sai da frente!', '#fca5a5'); tocar('sons/sai_da_frente.mp3', 1); } }
+            else if (E.f === 'empurra') { pe.yaw += Math.atan2(Math.sin(Math.atan2(tio.pos.x - pe.g.position.x, tio.pos.z - pe.g.position.z) - pe.yaw), Math.cos(Math.atan2(tio.pos.x - pe.g.position.x, tio.pos.z - pe.g.position.z) - pe.yaw)) * Math.min(1, dt * 10);
+              if (E.t > .32 && this.queda == null && !E.caiu) { E.caiu = true; this.queda = 0; this.qdir = lat.clone().negate(); this.lugar = null; }
+              if (E.t > 1.0) { E.f = 'volta'; E.t = 0; } }
+            else { const alvo = V(car.position.x - fr.x * .95, 0, car.position.z - fr.z * .95); pe.toca('andar', 1.4);
+              if (pe.anda(alvo, 2.4, dt) || E.t > 1.6) { pe.g.position.x = alvo.x; pe.g.position.z = alvo.z; pe.yaw = Math.atan2(fr.x, fr.z); pe.rk = null; this.emp = null; } }
+          } else {
           const chegou = pe.rota('leva', V(ENTREGA.x, 0, ENTREGA.z + 1.6), 4.4, dt);
           if (!chegou) pe.toca(pe.pe.acts.correndo ? 'correndo' : 'andar', 2.2);
           const fr = _a.set(Math.sin(pe.yaw), 0, Math.cos(pe.yaw));
           car.position.copy(pe.g.position).addScaledVector(fr, .95); car.position.y = chaoY(car.position.x); car.rotation.y = pe.yaw;
-          if (!this.empurrou && pe.g.position.distanceTo(tio.pos) < 1.35) { // "sai da frente!": empurrão e o tio vai ao chão
-            this.empurrou = true; this.queda = 0; this.qdir = V(tio.pos.x - pe.g.position.x, 0, tio.pos.z - pe.g.position.z).normalize(); this.lugar = null;
-            P.pop('😵 ' + (f.nome || '').slice(0, 14) + ': sai da frente!', '#fca5a5'); tocar('sons/sai_da_frente.mp3', 1); }
+          if (!this.empurrou && car.position.distanceTo(tio.pos) < 1.15) { // "sai da frente!": o carrinho para antes de encostar no tio
+            this.empurrou = true; const fw = fr.clone(); const lt = V(fw.z, 0, -fw.x); const lado = ((tio.pos.x - car.position.x) * lt.x + (tio.pos.z - car.position.z) * lt.z) > 0 ? -1 : 1;
+            this.emp = { f: 'vai', t: 0, fr: fw, lat: lt.multiplyScalar(lado) }; }
           if (chegou) { est = 'despeja'; te = 0; pe.toca('andar', 0); }
+          }
         } else if (est === 'despeja') {
           while (soltos < carga.length && te > soltos * .12) {
             const pc = carga[soltos++]; const w = pc.getWorldPosition(new THREE.Vector3()); scene.attach(pc);
@@ -531,6 +544,10 @@ export function criaPresentes(P) {
           if (te > 4) return false;
         }
         if (pe) pe.quadro(dt);
+        if (pe && this.emp && this.emp.f === 'empurra' && P.ossosBraco && P.ikBraco) { const os = pe.os || (pe.os = P.ossosBraco(pe.pe.inner)); // braços esticados, mãos no ombro do tio
+          if (os) { const k = Math.min(1, this.emp.t / .3), alvo = V(tio.pos.x, tio.pos.y + 1.25, tio.pos.z), dl = V(Math.cos(pe.yaw), 0, -Math.sin(pe.yaw));
+            const s = V(pe.g.position.x, tio.pos.y + 1.3, pe.g.position.z).lerp(alvo, .35 + .65 * k);
+            P.ikBraco([os.Rupperarm, os.Rforearm, os.Rhand], s.clone().addScaledVector(dl, -.16), dl.clone().negate()); P.ikBraco([os.Lupperarm, os.Lforearm, os.Lhand], s.clone().addScaledVector(dl, .16), dl.clone()); } }
         return t < 60;
       },
       tio(dt) { // sai do caminho e fica olhando a cena
@@ -666,12 +683,27 @@ export function criaPresentes(P) {
               for (const r of g.userData.rodas) r.rotation.x += vv * dt / .3; if (d < .3) this.saida.shift(); }
             motorNivel(.15 * Math.max(0, 1 - (te - 6.5) / 3), 1.25);
           }
-          if (te > 9.5 || (this.saida && !this.saida.length)) return false;
+          if (te > 9.5 || (this.saida && !this.saida.length)) { // GRAN FINALE: ela vai embora de costas rumo à praia e os três dão tchau
+            est = 'final'; te = 0; g.rotation.set(0, 0, 0); g.position.set(RUA - 1.6, 0, tio.pos.z + 6.5);
+            tio.yaw = Math.atan2(g.position.x - tio.pos.x, g.position.z - tio.pos.z); if (P.juntaTrio) P.juntaTrio();
+            window.__tchauAlvo = g.position; window.__tchauAte = performance.now() + 60000; window.__corteCam = true;
+            if (!this.placaPraia) { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#0e7490'; x.fillRect(0, 0, 256, 96); x.strokeStyle = '#fff'; x.lineWidth = 6; x.strokeRect(5, 5, 246, 86); x.fillStyle = '#fff'; x.font = 'bold 40px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('PRAIA ⬆', 128, 50);
+              const pl = new THREE.Group(); const tb = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.DoubleSide })); tb.position.y = 2.9; tb.rotation.y = Math.PI; pl.add(tb);
+              const poste = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 2.9, 8), new THREE.MeshStandardMaterial({ color: 0x9ca3af })); poste.position.y = 1.45; pl.add(poste);
+              pl.position.set(RUA - 4.3, 0, g.position.z + 14); scene.add(pl); this.placaPraia = pl; }
+            { const nm = String(f.nome || 'amigo').slice(0, 16); P.pop('👋 Tchau, ' + nm + '! Valeu pela ajuda!', '#fde68a');
+              grita('tchauEmp');
+              setTimeout(() => P.pop('🧒 Chris: Tchau, ' + nm + '! Valeu!', '#7dd3fc'), 1600); setTimeout(() => P.pop('😎 Malvo: Valeu, fera... mas eu carregava sozinho!', '#fca5a5'), 3200); }
+          }
+        } else if (est === 'final') { // indo devagar de costas pra praia, sem empinar
+          const v = 2.4; g.position.z += v * dt; for (const r of g.userData.rodas) r.rotation.x += v * dt / .3; motorNivel(.08, 1);
+          if (te > 6.5) { window.__tchauAte = 0; return false; }
         }
         if (g) { g.userData.sirene.material.color.setHex(Math.sin(performance.now() / 120) > 0 ? 0xff8800 : 0x552200); if (mot) mot.mixer.update(dt); if (sp) sp.position.copy(g.position).add(_a.set(0, 2.85, 0)); }
         return this.t < 70;
       },
       tio() {
+        if (est === 'final' && g) { P.anim('parado', .3); const y = Math.atan2(g.position.x - tio.pos.x, g.position.z - tio.pos.z); let d = y - tio.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); tio.yaw += d * .15; return; }
         const t = this.t, desde = this.caiuEm != null ? t - this.caiuEm : -1;
         if (desde < 0) { P.anim('parado', .25); if (g) tio.yaw = Math.atan2(g.position.x - tio.pos.x, g.position.z - tio.pos.z); else tio.yaw = Math.sin(t * 2) * .7; }
         else if (desde < .05) { tio.yaw = Math.PI / 2 + .4; P.anim('caindo_de_cara', .08, 1.5); }
@@ -685,12 +717,13 @@ export function criaPresentes(P) {
         if (est === 'vem' || est === 'pausa') { // câmera do lado do tio, olhando a outra pista
           cp.set(T0.x - 1.3, 1.6, T0.z - 3.8); const alvo = g ? g.position : V(RUA - 2.2, 0, T0.z + 14); cl.set(alvo.x, 1.4, alvo.z); return true; }
         if (est === 'ataca' && !caiu) { cp.set(T0.x + 1.6, 2.1, T0.z - 5.5); cl.set(T0.x - .5, 1.0, T0.z + 2); return true; }
+        if (est === 'final' && g) { cp.set(tio.pos.x + .1, 2.2, tio.pos.z - 5.6); cl.set(tio.pos.x * .7 + g.position.x * .3, 1.1, tio.pos.z + 4); return true; } /* atrás dos três: eles acenando e ela indo embora lá na frente */
         if (est === 'vai' && g && te > 1.4) { // indo embora empinando: câmera de lado, na frente dela
           const fw = _a.set(Math.sin(g.rotation.y), 0, Math.cos(g.rotation.y)), rt = _b.set(fw.z, 0, -fw.x);
           cp.copy(g.position).addScaledVector(fw, 6.8).addScaledVector(rt, 3.8 * (this.var ? this.var.lado : 1)); cp.y = 1.9; cl.copy(g.position).addScaledVector(fw, .6); cl.y = 1.15; return true; }
         return false;
       },
-      fim() {
+      fim() { window.__tchauAte = 0; if (this.placaPraia) { scene.remove(this.placaPraia); this.placaPraia = null; }
         ligaMotor(false); if (g) scene.remove(g); if (sp) P.rotulos.solta(nomeDe(f), sp);
         for (let i = soltos; i < pacs.length; i++) P.tiraPacote(pacs[i]);
         if (!entregou && soltos < pacs.length) { J.voando = Math.max(0, J.voando - n); P.chegouNoCaminhao(n); } // cena interrompida: o jornal conta mesmo assim

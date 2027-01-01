@@ -186,6 +186,17 @@ export function criaCompanheiro(A, O = {}) {
     { const x = t.pos.x + M.lado * DIST * rx * .6, z = t.pos.z + M.lado * DIST * rz * .6; if (livre(x, z)) return _alvo.set(x, 0, z); } // aperta um pouco mais perto do tio
     return _alvo.set(t.pos.x + M.lado * DIST * rx, 0, t.pos.z + M.lado * DIST * rz);
   }
+
+  // gran finale (empilhadeira indo embora): para, vira pra ela e dá tchau com a mão direita
+  const _wa = new THREE.Vector3(), _wf = new THREE.Vector3(), _wl = new THREE.Vector3();
+  function acenaAgora(agora) { return (window.__tchauAte || 0) > agora && window.__tchauAlvo; }
+  function acenaBraco() {
+    if (!ossos || !A.ikBraco) return;
+    ossos.Rup.getWorldPosition(_wa); _wf.set(Math.sin(M.yaw), 0, Math.cos(M.yaw)); _wl.set(-_wf.z, 0, _wf.x);
+    const alvo = _wa.clone().addScaledVector(_wl, .26 + Math.sin(performance.now() / 85) * .12).addScaledVector(_wf, .12).add(_wb.set(0, .46, 0));
+    A.ikBraco([ossos.Rup, ossos.Rfo, ossos.Rha], alvo, _wl.clone());
+  }
+  const _wb = new THREE.Vector3();
   function update(dt) {
     if (!M.pronto) return;
     const agora = performance.now();
@@ -194,7 +205,8 @@ export function criaCompanheiro(A, O = {}) {
     M.t += dt;
     const t = A.tio && A.tio();
     const cena = !!(A.emCena && A.emCena()) || (window.__festaAte || 0) > agora;
-    if (M.falando) { // falando com o chat: continua do lado do tio; quando para, gesticula virado pra câmera
+    if (acenaAgora(agora)) { largaPacote(); const a = window.__tchauAlvo; M.yaw += Math.atan2(Math.sin(Math.atan2(a.x - M.pos.x, a.z - M.pos.z) - M.yaw), Math.cos(Math.atan2(a.x - M.pos.x, a.z - M.pos.z) - M.yaw)) * Math.min(1, dt * 6); toca(PARADO, .3, 1); }
+    else if (M.falando) { // falando com o chat: continua do lado do tio; quando para, gesticula virado pra câmera
       const parou = t && !cena ? segue(lugarDoLado(t), dt, 2.9) : (praCamera(dt), true);
       if (parou) toca(M.obj ? PARADO : (M.falaClip || 'conversando'), .3, 1);
     } else if (cena) { // cena de presente / festa: só fica olhando
@@ -236,6 +248,7 @@ export function criaCompanheiro(A, O = {}) {
     g.position.copy(M.pos); g.rotation.y = M.yaw;
     if (cabeca && cabBase) cabeca.quaternion.copy(cabBase);
     mixer.update(dt);
+    if (acenaAgora(agora)) { g.updateMatrixWorld(true); acenaBraco(); }
     if (cabeca) { (cabBase = cabBase || new THREE.Quaternion()).copy(cabeca.quaternion); if (M.falando) { cabeca.rotateX(Math.sin(agora / 150) * .06); cabeca.rotateY(Math.sin(agora / 380) * .08); } }
     g.updateMatrixWorld(true);
     // braços seguram o pacote (andando com ele) — na hora de pegar e de jogar, quem manda é a animação

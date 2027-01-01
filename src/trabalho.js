@@ -570,6 +570,11 @@ export function criaTrabalho(C) {
   // ---------------- todo quadro (depois do esqueleto andar): pacote na mão, voos, caminhão
   const ossos = {};
   tio.obj.traverse(o => { if (o.isBone && /LeftHand$/.test(o.name)) ossos.e = o; if (o.isBone && /RightHand$/.test(o.name)) ossos.d = o; });
+  const _tw = new THREE.Vector3(), _tf = new THREE.Vector3(), _tl = new THREE.Vector3();
+  function acenaTio() { // braço direito do tio abanando (final da empilhadeira)
+    if (!osT.RightArm || !C.ikBraco) return; osT.RightArm.getWorldPosition(_tw); _tf.set(Math.sin(tio.yaw), 0, Math.cos(tio.yaw)); _tl.set(-_tf.z, 0, _tf.x);
+    C.ikBraco([osT.RightArm, osT.RightForeArm, osT.RightHand], _tw.clone().addScaledVector(_tl, .28 + Math.sin(performance.now() / 85) * .13).addScaledVector(_tf, .12).add(new THREE.Vector3(0, .5, 0)), _tl.clone());
+  }
   const osT = {}; tio.obj.traverse(o => { if (o.isBone) { const n = o.name.replace(/^mixamorig:?/, ''); if (!osT[n]) osT[n] = o; } });
   const _w = new THREE.Vector3(), _wo = new THREE.Vector3(), _wf = new THREE.Vector3();
   C.anima((dt) => {
@@ -584,6 +589,7 @@ export function criaTrabalho(C) {
       _w.copy(_wo).addScaledVector(_wf, .3 + Math.sin(a / 110) * .13).add(_wo.set(Math.sin(tio.yaw) * .12, .45, Math.cos(tio.yaw) * .12));
       C.ikBraco([osT.RightArm, osT.RightForeArm, osT.RightHand], _w, _wf);
     }
+    if ((window.__tchauAte || 0) > performance.now() && window.__tchauAlvo) { tio.obj.updateMatrixWorld(true); acenaTio(); } // final da empilhadeira: tchau!
     if (J.pausa && J.pausa.banco && osT.Hips) { osT.Hips.getWorldPosition(_w); J.pausa.banco.position.x += (_w.x - J.pausa.banco.position.x) * .3; J.pausa.banco.position.z += (_w.z - J.pausa.banco.position.z) * .3; J.pausa.banco.rotation.y = tio.yaw; }
     if (J.pausa && J.pausa.junto && J.pausa.h && osT.LeftArm && C.ikBraco) { const h = J.pausa.h;
       osT.LeftArm.getWorldPosition(_w); if (h.ossos && h.ossos.Rupperarm) h.ossos.Rupperarm.getWorldPosition(_wo); else _wo.copy(h.pos).setY(h.pos.y + 1.4);
@@ -703,7 +709,9 @@ export function criaTrabalho(C) {
   // ---------------- começa
   montaCaminhao(); desenhaPilha(); placar();
   moto = null;
-  const pres = criaPresentes({ nodePos, C, J, scene, tio, anim, pop, aviso, ruido, ctxSom, saida, somJogar, somPlim, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, restam, PACOTE, RUA, PILHA, PEGA, ENTREGA, BOCA, CAMINHAO, rotulos,
+  // junta o Malvo e o Chris do lado do tio (o corte de câmera esconde o pulo)
+  const juntaTrio = () => { const yw = tio.yaw, rx = Math.cos(yw), rz = -Math.sin(yw); [[malvo, 1.1], [chris, -1.0]].forEach(([q, s]) => { if (q.pronto && q.pronto() && q.M) { q.M.pos.set(tio.pos.x + rx * s, tio.pos.y, tio.pos.z + rz * s); q.M.yaw = yw; } }); };
+  const pres = criaPresentes({ juntaTrio, nodePos, C, J, scene, tio, anim, pop, aviso, ruido, ctxSom, saida, somJogar, somPlim, novoPacote, tiraPacote, bocaMundo, chegouNoCaminhao, restam, PACOTE, RUA, PILHA, PEGA, ENTREGA, BOCA, CAMINHAO, rotulos,
     criaAve: C.criaAve, mostraCena: C.cenaComecou, cenaAcabou: C.cenaAcabou, agradecimentoFim: C.agradecimentoFim, texturaJornal, grito: (t) => C.grito && C.grito(t), gritoForte: C.gritoForte, efeito: C.efeito, tiraJornais: (n) => { const t = Math.min(J.feitos, n); if (t > 0) { J.feitos -= t; desenhaCarga(); placar(); guarda(); } return t; }, AZ0, AZ1, AX1, montaCarrinho: (n) => ajud.montaCarrinho(n), turma: () => (C.turma && C.turma()), clonaPessoa: C.clonaPessoa, ossosBraco: C.ossosBraco, ikBraco: C.ikBraco, desenhaPilha });
   tio.pos.set((AX0 + AX1) / 2, .16, PEGA.z - 2); tio.yaw = 0; tio.yawAlvo = 0;
   setTimeout(() => aviso(`📰 DIA ${J.nivel}<small>carregar o caminhão do jornal</small>`, 4000), 1500);
